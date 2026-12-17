@@ -1,0 +1,80 @@
+# 03 · Heroes, Summons, Luck and Traits
+
+Part of the [GDD master](00-master.md). Odds and pity values live in `tools/economy.json` (`odds`, `pity_*`, `luck_cap`). `SummonOdds.luau` computes both the server roll and the odds the player sees, so the two cannot differ.
+
+## IP rule (fixed, not to be reopened)
+
+Heroes are **original archetypes**: a familiar anime trope (the calm swordsman, the hot-headed brawler, the masked rival, the sleepy genius), a colour scheme, and an attack style. No hero copies the name, face, outfit, or named technique of a real character. Every hero name is searched before shipping (Google + the Roblox wiki of the top 10 anime games) and changed if it collides with an existing name.
+Why: the documented removals of Anime Adventures and Anime Fighting Simulator X (Dec 2023) and Anime Rangers X (Apr 2025); Roblox terminates repeat infringers. Originals with lasting audiences: World // Zero (455M visits), Deepwoken (400M+), Blade Ball (6.6B). Sources: `docs/research/anime-ip-2026-12.md`.
+
+## Rarity ladder (names follow the pattern of the hits: RPG tiers plus a made-up top tier)
+
+| Rarity | Base chance | 1 in | Squad damage bonus | Dojo factor | Pity |
+|---|---|---|---|---|---|
+| Rare | 74.44% | 1.34 | +10% | 1 | |
+| Epic | 20% | 5 | +30% | 3 | |
+| Legendary | 5% | 20 | +80% | 10 | guaranteed within 50 summons (Anime Vanguards: 50) |
+| Mythic | 0.55% | 182 | +200% | 40 | guaranteed within 400 summons (AV: 400) |
+| Secret | 0.01% | 10,000 | +600% | 200 | none (AV and APL have no pity on their top tier); announced to the server |
+
+Saturday updates may add a tier above Secret (working name **Rootgod**); Steal a Brainrot added "Brainrot God" and "OG" the same way.
+
+Basis: AV odds are Rare 75.5 / Epic 20 / Legendary 4 / Mythic 0.5 / Vanguard 0.0075%; APL's normal-row Secret is 0.002%. We set Secret at 0.01% (1 in 10,000), which is 5× easier than AV's top tier and still a clip-worthy moment.
+
+## Luck (round-2 fix: potions add, they don't multiply)
+
+```
+FinalLuck = (1 + 0.05×Rebirths + Potion + ServerBoost) × LuckyPass(2) × VIP(1.2)     capped at 10
+weights   = base chance × FinalLuck for Legendary, Mythic and Secret; Rare and Epic keep their base chance
+odds      = weights / sum(weights)      (sums to exactly 100% at every luck value; self-tested)
+```
+
+Structure from Sol's RNG's published formula: `(((1 + Basic) × Bonus) + Special) × VIP`, with potions in the additive Special bucket and VIP ×1.2. At the cap (10), odds are Rare 49.6%, Epic 13.3%, Legendary 33.3%, Mythic 3.67%, Secret 0.067% (computed by `odds(10)` in the simulator). The summon screen shows these live odds plus the pity counters "Legendary in 23 · Mythic in 377", as required by Roblox's 26 May 2026 rules.
+
+## Two currencies (paid random items compliance)
+
+- **Gems**: earned only (playtime 4/min, aerial pods, bosses, daily login, quests, Mega-Pods). Summons with Gems are not paid random items.
+- **Crystals**: bought with Robux. 50 Crystals = 1 summon, with the same odds and **the same pity counters** as Gems (players keep their progress whichever currency they use).
+- If `PolicyService:GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted` is true: Crystal packs and paid Trait Scrolls are hidden for that player. The 49 R$ starter pack gives 500 **Gems** instead of Crystals, and that player can still buy passes. Restricted markets named by Roblox: AU, BE, NL, UK, BR.
+
+## Variants and traits
+
+- **Shiny** (rolled on each summon, 1 in 100): ×1.5 on that hero's bonus, plus a sparkle trail.
+- **Traits** (rolled with Trait Scrolls; a newly summoned hero has no trait). Values are **[TUNE]**; readiness review proposed the numbers:
+
+| Trait | Chance | Effect on that hero |
+|---|---|---|
+| Swift | 40% | +10% attack speed |
+| Sharp | 30% | +15% bonus |
+| Lucky | 20% | +10% personal luck (counts in the additive bucket) |
+| Titan | 9% | +35% bonus |
+| Ancient | 0.9% | +60% bonus, +10% speed |
+| Rootborn | 0.1% (1 in 1,000) | +100% bonus, +25% coins; pity at 1,500 rolls (one counter per account; AV's Monarch: 0.1%, pity 1,500) |
+
+- **Shiny Secret Rootborn** = 1 in 10,000 × 100 × 1,000 = 1 in 1,000,000,000.
+- **Announcements:** above 1 in 1,000,000 → message to the whole server plus a screen flash for everyone. Above 1 in 100,000,000 → a message on every server via MessagingService, limited to 1 per 10 s per server (the round-2 design review flagged the publish limits). Sol's RNG threshold for global messages: 1 in 99,999,998.
+
+## Duplicates and storage
+
+Duplicates merge into **Awakening stars** automatically (+25% bonus per star, max 5). Storage holds 100 heroes (round-2 structural review: no unbounded arrays in saves). This also removes duplicate-management menus.
+
+## Launch roster: 8 heroes (round 2 cut from 12; zoom-out asked for 6, design review for 16–20)
+
+Decision: 8 at launch, with 4 Ultimate templates (slash, projectile, dash, field), plus 2–3 heroes every Saturday. 8 is enough to fill every rarity and the 3-slot squad without a week-1 roster that is mostly one Mythic.
+
+| Rarity | Hero | Archetype | Ultimate template |
+|---|---|---|---|
+| Rare | Kenta Windstep | calm wandering swordsman | slash: 3-hit wind arc |
+| Rare | Mira Sparkfist | cheerful brawler | field: ground pound |
+| Rare | Yuki Frostbow | quiet ice archer | projectile: piercing arrow |
+| Epic | Ryo Thunderstep | lightning-fast rival | dash: 10 m lightning dash |
+| Epic | Shin Mirrorkin | prankster with clone swarm | field: 5 clones for 4 s |
+| Legendary | Hayate Tidecutter | disciplined water swordsman | slash: water-dragon arc |
+| Mythic | Sora Stillhour | sleepy genius | field: 5 s stop-time zone, ×2 damage |
+| Secret | Rootking Eon | the jungle's own god | dash: cuts the whole visible lane |
+
+Names are working names until the search check above.
+
+## Look (round 2: 6 of 7 reviewers chose Part rigs; final choice waits for the art research)
+
+One shared chibi rig built from Parts (head, torso, 4 limbs, a hair accessory, ~12 parts). Heroes differ by palette, 1–2 accessory shapes, and Trail/ParticleEmitter colours; Shiny swaps the particles. This keeps the art pipeline inside Studio (no Blender). The art research report may change this; see [12-art-style.md](12-art-style.md).

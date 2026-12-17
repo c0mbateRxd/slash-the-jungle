@@ -1,0 +1,39 @@
+# 10 · Launch and Analytics
+
+Part of the [GDD master](00-master.md). Sources: `docs/research/launch-2026-12.md`, `economy-2026-12.md`, `names-2026-12.md`.
+
+## What Roblox ranks (since 15 Jun 2026; window widened from 7 to 28 days)
+
+Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61–180 s), **play days per user**, and **playtime per user, capped at 60 min a day**. Each is measured for D1, D2–7 and D8–28. Second tier: co-play days, qualified play sessions, spend days, Robux per user. Ads and search add players but do not count in the ranking. A custom thumbnail is required for Home impressions. Near-duplicate titles or descriptions are shown less.
+
+| Signal | Our feature | Telemetry event |
+|---|---|---|
+| Bounce < 60 s | first cut in under 3 s, first upgrade at 23 s (sim), free Epic at 45 s | `ftue_step` 1–4 |
+| Bounce 61–180 s | Spore lesson 1:30, first bank + 50 Gems, second summon before 3:00 | `ftue_step` 5–8 |
+| Playtime | zone 1 boss at 14 min (sim) | `delve_end`, `boss_kill` |
+| Play days | 8 h Dojo cap, daily login (day 7 = Legendary), free summon every 4 h, Saturday updates | `session_start` with `days_since_last` |
+| Co-play | Mega-Pod, +10% coins per friend in the server (max +30%) | `megapod_join`, `friends_in_server` |
+| Spend days | daily shop (week 2), starter pack | `offer_view`, `offer_buy` |
+
+## Telemetry (`Telemetry.luau`, from M1; Roblox AnalyticsService funnels and custom events)
+
+Event families (round-2 details review): `ftue_step`, `delve_end` (`reason`: bank/death/recall, `depth`, `bag`, `is_auto`), `upgrade_buy`, `summon_roll` (`currency`, `final_luck`, `pity_leg`, `pity_myth`, `rarity`), `receipt` (`result`, `product`, `save_ms`), `dojo_claim` (`seconds_away`, `amount`), `cut_reject` (`reason`), `announce_fail`.
+Alert thresholds **[TUNE]**: `NotProcessedYet` above 1% of receipts; ProfileStore lock failures above 0.5% of joins.
+
+## Soft launch plan
+
+1. **Thumbnails:** 4 thumbnails through Roblox thumbnail personalization (each is shown to a random group of players and scored on qualified play-through). Two feature a Secret summon; two feature the giant slash.
+2. **Ads, used only to measure:** Roblox's Nov 2025 benchmark costs $0.0113 per play for retention campaigns. $110 buys about 10,000 plays. Read D1, the bounce bands, and the `ftue_step` funnel.
+3. **Decide:**
+   - If D1 is 12% or more **[TARGET]** and bounce under 60 s is below the peer median: open a Discord, run a creator contest of 10,000 R$ **[TUNE]** (APL ran 100,000 R$), and plan the seasonal update (Chop a Tree went from 1,159 to a 114,053 peak after its 30 Nov Christmas update).
+   - If D1 is below 12%: fix the first 3 minutes, test again, and spend nothing on growth.
+4. **Why not spend more on ads:** DevForum postmortems report 20k–25k R$ of ads ending at 10 concurrent players once the campaign stopped; ads do not fix retention.
+
+## KPIs to beat
+
+| KPI | Target | Benchmark |
+|---|---|---|
+| D1 retention | ≥ 12% | Roblox dashboard example peer median 12.11%, p90 18.73% |
+| 30-day keep after a spike | ≥ 26% | median 2026 breakout (rolearn) |
+| Payer conversion (daily) | ≥ 1.3% | platform Q3 2026 |
+| Revenue per daily payer | ≥ $0.72 | GameAnalytics 2025 median |

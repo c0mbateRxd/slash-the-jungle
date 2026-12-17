@@ -1,0 +1,37 @@
+# 11 · Risks and Rejected Alternatives
+
+Part of the [GDD master](00-master.md). Mistakes made while designing are logged in [docs/LESSONS.md](../LESSONS.md).
+
+## Top risks (ranked by the chance × damage of each)
+
+| # | Risk | Evidence | Mitigation | Signal to watch |
+|---|---|---|---|---|
+| 1 | The side view reads as cheap; players leave in the first minute | Roblox players expect 3D; APL proves a 2D side view can work (1.53M peak) but in pixel art | First cut in under 3 s; big slashes and numbers; thumbnail tests | `ftue_step` 1 → 2 drop-off; bounce < 60 s |
+| 2 | Content runs out | Rebirth 5 at about day 6–7 (sim); droughts killed interest in PS99 and GAG | Weekly Saturday content as config rows | D8–28 play days |
+| 3 | The hero layer is "another gacha game" | Anime gacha is crowded (AV, ALS, Defenders, APL) | Active control is the difference; slam and boss weak points reward skill | `is_auto` share; session length |
+| 4 | Saved-economy imbalance | DevForum "Liftoff" case: D1 10% and an unfixable economy once data was saved | Values in `economy.json`, the simulator, `SchemaVersion` with additive keys only | Rebirth timing against the simulator |
+| 5 | Paid random items violation | Roblox's 26 May 2026 rules | Single `SummonOdds` module; live odds; restricted-market check; self-test | moderator notes |
+| 6 | Copyright claim | Anime Adventures, AFS X, Anime Rangers X removals | Archetype heroes, name search before shipping | none should arrive |
+| 7 | Purchase loss or data loss | Grow a Garden buyer complaints | ProfileStore with a PurchaseId cache (50) and a 10 s wait for the save | `receipt` telemetry |
+| 8 | Mobile frame drops in crowded events | 12 players × 4 heroes in the hub | Level-of-detail limits above 6 players nearby or 16.6 ms frames; pooling | frame-time telemetry |
+| 9 | Exploits on cuts | GrassChopper attack-rate exploit | Server-side vine HP, batch checks, rejection counters | `cut_reject` |
+| 10 | Solo-dev burnout on a weekly cadence | GAG has 12 devs; SAB has about 12 | Config-only content; conductor workers build | missed Saturdays |
+
+## Rejected alternatives
+
+| Alternative | Rejected because |
+|---|---|
+| Renamed real anime characters (the AV / APL / Jujutsu Shenanigans approach) | Copying specific characters is a line this project will not cross; documented removals; repeat-infringer bans risk the whole account. Archetype heroes keep the trope appeal |
+| Grass cutting as the hook (GAME_BRIEF) | Roblox grass games peak at 182–7,013 concurrent players |
+| Concept B, the reef dive | low-gravity mobile controls are the riskiest feel; fish collections earn less than heroes |
+| Concept C, theft and PvP | 2–3× the code, exploit surface, reads as a Steal a Brainrot copy |
+| Sprouts as the collection | heroes lead the 2026 charts; one collection system means fewer menus |
+| A pure AFK auto-battler like APL | APL's top complaint is "AFK slop"; ranking caps playtime at 60 min. Auto-Delve at 50% instead |
+| Multiplicative ×3 Rebirth | the simulator showed a rebirth every 2 minutes |
+| Unlimited Dojo | offline income was 2.4× active income in the simulator |
+| A free Recall teleport | it cancels the regrowth tension |
+| Slam by thumbstick-down | misfires on phones; slam = jump in the air |
+| Trading at launch | duplication and scam risk (SAB needed a Trade Machine); APL's P2W backlash came from trading |
+| Old `PlayerModule:GetMoveVector()` | removed in mid-2027 when the Input Action System becomes mandatory |
+| Near-miss reveal sounds on paid summons | misleads minors about odds; this project will not use it |
+| Timed purchase pop-ups | players ask Roblox for a mute after prompts every 30 s; offers appear at decision points instead |
