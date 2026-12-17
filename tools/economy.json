@@ -1,0 +1,21 @@
+{
+  "_note": "Single source of economy numbers, display units. Moves to src/shared/Config/Economy.json at M1 (Rojo syncs JSON as a ModuleScript). tools/econ_sim.py reads this file.",
+  "walk_mps": 8.0,
+  "vine_hp0": 60.0, "vine_hp_growth": 1.091,
+  "coin0": 15.0, "coin_growth": 1.0745, "depth_bonus_div": 25.0,
+  "regrow_s": 20.0, "regrow_hp": 0.25, "regrow_coin": 2.0,
+  "spore_base_s": 25, "spore_per_lungs_s": 4, "drain_div": 40.0,
+  "blade_dmg0": 20.0, "blade_dmg_growth": 1.148, "blade_cost0": 90, "blade_cost_growth": 1.226,
+  "width_every": 5, "width_max": 6,
+  "lungs_cost0": 200, "lungs_cost_growth": 1.276,
+  "speed_cost0": 500, "speed_cost_growth": 1.35, "speed_max": 20, "swing_base": 2.0, "swing_per_lvl": 0.05,
+  "crit_chance": 0.05, "crit_mult": 2.0,
+  "zone_len_m": 100, "boss_cols": 80, "blade_tier_mult": 7.0,
+  "rebirth_cost0": 190000000000.0, "rebirth_cost_growth": 7.0, "rebirth_add": 0.5, "rebirth_luck": 0.05,
+  "gems_per_min": 4, "gems_boss_first": 150, "gems_boss_repeat": 25, "gems_daily": 300, "gems_first_bank": 50,
+  "summon_cost": 50,
+  "odds": [["Rare", 0.7444, 0.10, 1], ["Epic", 0.20, 0.30, 3], ["Legendary", 0.05, 0.80, 10], ["Mythic", 0.0055, 2.0, 40], ["Secret", 0.0001, 6.0, 200]],
+  "luck_affects_from": "Legendary", "luck_cap": 10.0,
+  "pity_legendary": 50, "pity_mythic": 400,
+  "squad_size": 3, "dojo_slots": 6, "dojo_rate": 0.0005, "offline_share_target": 0.25, "offline_cap_h": 8, "play_min_per_day": 60, "pass_coin_mult": 1.0, "pass_luck_mult": 1.0
+}

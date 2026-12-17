@@ -1,99 +1,137 @@
-"""Rootbound economy sim v2: big numbers, hero summons, rebirth.
-A greedy bot plays delve runs; prints milestone times + coin magnitudes.
-python econ_sim2.py [hours] [seed]"""
-import math, random, sys
+"""Rootbound Heroes economy simulator v3. Reads tools/economy.json (the single source of numbers).
+A greedy bot plays delve runs second by second, 60 min of play per day, with offline Dojo income between days.
+Usage: python tools/econ_sim.py [seeds=20] [play_hours=10]
+Self-check: python tools/econ_sim.py --test"""
+import json, math, os, random, statistics, sys
 
+E = json.load(open(os.path.join(os.path.dirname(__file__), "economy.json"), encoding="utf-8"))
 SUF = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "De"]
+
 def fmt(x):
     if x < 1000: return f"{x:.0f}"
     e = min(int(math.log10(x) // 3), len(SUF) - 1)
     return f"{x / 10 ** (3 * e):.3g}{SUF[e]}"
-def round3(x):  # costs stored at 3 significant digits -> shown number == charged number
+
+def round3(x):  # store costs at 3 significant digits so shown == charged
     if x < 1000: return math.ceil(x)
     p = 10 ** (int(math.log10(x)) - 2); return math.ceil(x / p) * p
 
-C = dict(  # all tunables -> Config/Economy.luau
-    WALK=8.0, HP0=6.0, HP_G=1.10, COIN0=1.5, COIN_G=1.095, DEPTH_BONUS=25.0,
-    REGROW_S=20.0, REGROW_HP=0.25, REGROW_COIN=2.0, DRAIN_DIV=40.0,
-    BLADE_DMG_G=1.13, BLADE_COST0=12, BLADE_COST_G=1.21,
-    LUNG_COST0=20, LUNG_COST_G=1.23, LUNG_S=4,
-    SPEED_COST0=50, SPEED_COST_G=1.35, SPEED_MAX=20,
-    ZONE_LEN=100, BOSS_COLS=80,
-    REBIRTH_DEPTH=200, REBIRTH_ADD=0.5, RB_COST0=1e9, RB_COST_G=6.0,  # Treasure-Hunt style: +0.5x per rebirth, cost x6 each
-    GEMS_PER_MIN=4, GEMS_BOSS=150, PULL=50, DAILY_GEMS=300,     # gems
-)
-ODDS = [("Rare", 0.7445, 0.10), ("Epic", 0.20, 0.30), ("Legendary", 0.05, 0.80),
-        ("Mythic", 0.005, 2.0), ("Secret", 0.0005, 6.0)]   # name, chance, dmg bonus
-PITY_LEG, PITY_MYTH = 50, 400
+def odds(luck):
+    """Luck multiplies Legendary+ weights, then all weights are normalised to sum to 1 (policy: odds sum to 100%)."""
+    luck = min(luck, E["luck_cap"]); start = [o[0] for o in E["odds"]].index(E["luck_affects_from"])
+    w = [o[1] * (luck if i >= start else 1) for i, o in enumerate(E["odds"])]
+    s = sum(w); return [x / s for x in w]
 
-class P:
-    def __init__(s): s.blade = s.lungs = s.speed = 0; s.rebirths = 0; s.heroes = []; s.pulls_since_leg = s.pulls_since_myth = 0
-    def hero_mult(s): return 1 + sum(sorted(s.heroes, reverse=True)[:3])
-    def dmg(s): return 2 * C["BLADE_DMG_G"] ** s.blade * s.hero_mult() * (1 + C["REBIRTH_ADD"] * s.rebirths)
-    def width(s): return min(6, 1 + s.blade // 5)
-    def spore(s): return 25 + C["LUNG_S"] * s.lungs
-    def sps(s): return 2 * (1 + 0.05 * min(C["SPEED_MAX"], s.speed))
-    def coin_mult(s): return (1 + C["REBIRTH_ADD"] * s.rebirths)
+hp = lambda d: E["vine_hp0"] * E["vine_hp_growth"] ** d
+coin = lambda d: E["coin0"] * E["coin_growth"] ** d * (1 + d / E["depth_bonus_div"])
+drain = lambda d: 1 + d / E["drain_div"]
+COST = ("blade", "lungs", "speed")
+cost = lambda n, l: round3(E[f"{n}_cost0"] * E[f"{n}_cost_growth"] ** l)  # read live so tuning takes effect
 
-def hp(d): return C["HP0"] * C["HP_G"] ** d
-def coin(d): return C["COIN0"] * C["COIN_G"] ** d * (1 + d / C["DEPTH_BONUS"])
-def drain(d): return 1 + d / C["DRAIN_DIV"]
-COST = {"blade": ("BLADE_COST0", "BLADE_COST_G"), "lungs": ("LUNG_COST0", "LUNG_COST_G"), "speed": ("SPEED_COST0", "SPEED_COST_G")}
-def cost(n, l): b, g = COST[n]; return round3(C[b] * C[g] ** l)
+class Player:
+    def __init__(s):
+        s.lv = dict(blade=0, lungs=0, speed=0); s.rebirths = 0; s.heroes = []
+        s.pity_l = s.pity_m = 0; s.offline_share = []; s.day_active = 0.0; s.coins = s.gems = 0.0; s.zone_cleared = 0; s.best = 0
+    def squad(s): return sorted(s.heroes, reverse=True)[:E["squad_size"]]
+    def dps(s):
+        dmg = E["blade_dmg0"] * E["blade_dmg_growth"] ** s.lv["blade"]
+        dmg *= (1 + sum(E["odds"][h][2] for h in s.squad())) * (1 + E["rebirth_add"] * s.rebirths)
+        dmg *= E["blade_tier_mult"] ** min(s.zone_cleared, 2)  # each zone boss drops a new Blade Tier
+        dmg *= 1 + E["crit_chance"] * (E["crit_mult"] - 1)
+        sps = E["swing_base"] * (1 + E["swing_per_lvl"] * min(E["speed_max"], s.lv["speed"]))
+        return dmg * sps * min(E["width_max"], 1 + s.lv["blade"] // E["width_every"])
+    def spore(s): return E["spore_base_s"] + E["spore_per_lungs_s"] * s.lv["lungs"]
+    def coin_mult(s): return (1 + E["rebirth_add"] * s.rebirths) * E.get("pass_coin_mult", 1.0)
+    def luck(s): return (1 + E["rebirth_luck"] * s.rebirths) * E.get("pass_luck_mult", 1.0)
+    def dojo_per_s(s):
+        idle = sorted(s.heroes, reverse=True)[E["squad_size"]:E["squad_size"] + E["dojo_slots"]]
+        return sum(E["odds"][h][3] for h in idle) * E["dojo_rate"] * coin(s.best)
 
-def run(p, cap):
-    t, d, bag, s, cut = 0.0, 0, 0.0, p.spore(), {}
-    dps = p.dmg() * p.sps() * p.width()
+def delve(p):
+    """One run. Returns seconds used; banks coins; may kill the zone boss."""
+    cap = (p.zone_cleared + 1) * E["zone_len_m"] if p.zone_cleared < 2 else 10 ** 9
+    t, d, bag, s, cut, dps = 0.0, 0, 0.0, float(p.spore()), {}, p.dps()
     while d < cap:
-        need = hp(d) / dps
-        back = d / C["WALK"]
+        need = hp(d) / dps; back = d / E["walk_mps"]
         if need > 3 or s - need * drain(d) < back * drain(d) * 1.2: break
         s -= need * drain(d); t += need; bag += coin(d); cut[d] = t; d += 1
+    if d >= cap:  # boss: fight budget is the Spore left after keeping the walk home
+        need = E["boss_cols"] * hp(cap) / dps
+        if (s - (cap / E["walk_mps"]) * drain(cap) * 1.2) / drain(cap) >= need:
+            t += need; p.zone_cleared += 1
+            p.gems += E["gems_boss_first"] if p.rebirths == 0 else E["gems_boss_repeat"]
     for x in range(d - 1, -1, -1):
-        if t - cut[x] > C["REGROW_S"]:
-            t += C["REGROW_HP"] * hp(x) / dps; bag += C["REGROW_COIN"] * C["REGROW_HP"] * coin(x)
-        t += 1 / C["WALK"]
-    return t + 3, bag * p.coin_mult(), d
+        if t - cut[x] > E["regrow_s"]:
+            t += E["regrow_hp"] * hp(x) / dps; bag += E["regrow_coin"] * E["regrow_hp"] * coin(x)
+        t += 1 / E["walk_mps"]
+    p.coins += bag * p.coin_mult(); p.best = max(p.best, d)
+    return t + 3
 
-def pull(p, rng):
-    p.pulls_since_leg += 1; p.pulls_since_myth += 1
-    r, acc = rng.random(), 0
-    for name, ch, b in ODDS:
-        acc += ch
+def summon(p, rng):
+    p.pity_l += 1; p.pity_m += 1; r, acc = rng.random(), 0.0
+    for i, pr in enumerate(odds(p.luck())):
+        acc += pr
         if r < acc: break
-    if p.pulls_since_myth >= PITY_MYTH and b < 2.0: name, b = "Mythic", 2.0
-    elif p.pulls_since_leg >= PITY_LEG and b < 0.8: name, b = "Legendary", 0.8
-    if b >= 0.8: p.pulls_since_leg = 0
-    if b >= 2.0: p.pulls_since_myth = 0
-    p.heroes.append(b)
+    if p.pity_m >= E["pity_mythic"] and i < 3: i = 3
+    elif p.pity_l >= E["pity_legendary"] and i < 2: i = 2
+    if i >= 2: p.pity_l = 0
+    if i >= 3: p.pity_m = 0
+    p.heroes.append(i)
 
-def sim(hours=6, seed=1, quiet=False):
-    rng = random.Random(seed); p = P(); coins = gems = 0.0; T = 0.0
-    best = 0; marks = {}; first = None; bosses_this_life = 0
+def sim(seed=1, hours=10.0):
+    rng = random.Random(seed); p = Player(); T = 0.0; marks = {}; first = None; banked_once = False
+    day_len = E["play_min_per_day"] * 60; next_day = 0.0
+    def mark(k):
+        marks.setdefault(k, T / 60)
     while T < hours * 3600:
-        cap = min(bosses_this_life + 1, 2) * C["ZONE_LEN"] + (10**9 if bosses_this_life >= 2 else 0)   # can't pass a zone until its boss dies
-        dt, g, d = run(p, cap); T += dt; coins += g; gems += C["GEMS_PER_MIN"] * dt / 60
-        best = max(best, d)
-        if d >= cap and p.dmg() * p.sps() * p.width() * 45 >= C["BOSS_COLS"] * hp(cap):
-            bosses_this_life += 1; gems += C["GEMS_BOSS"] if p.rebirths == 0 else 25
-            k = f"boss{bosses_this_life}_r{p.rebirths}"; marks.setdefault(k, (T / 60, fmt(coins)))
-        if int((T - dt) // 86400) != int(T // 86400) or T == dt: gems += C["DAILY_GEMS"]
-        while gems >= C["PULL"]: gems -= C["PULL"]; pull(p, rng)
+        if T >= next_day:  # new play day: daily gems + offline Dojo income (8 h cap)
+            if next_day > 0:
+                off = p.dojo_per_s() * E["offline_cap_h"] * 3600; p.coins += off
+                p.offline_share.append(off / max(1.0, p.day_active))
+            p.day_active = 0.0
+            p.gems += E["gems_daily"]; next_day += day_len
+        if T >= 45 and not any(h >= 1 for h in p.heroes) and "ftue_epic" not in marks:
+            p.heroes.append(1); mark("ftue_epic")  # scripted guaranteed Epic at 45 s
+        c0 = p.coins; dt = delve(p); T += dt; p.day_active += p.coins - c0; p.gems += E["gems_per_min"] * dt / 60
+        if not banked_once: p.gems += E["gems_first_bank"]; banked_once = True
+        while p.gems >= E["summon_cost"]: p.gems -= E["summon_cost"]; summon(p, rng)
         while True:
-            opts = [(cost(n, getattr(p, n)), n) for n in COST if not (n == "speed" and p.speed >= C["SPEED_MAX"])]
+            opts = [(cost(n, p.lv[n]), n) for n in COST if not (n == "speed" and p.lv[n] >= E["speed_max"])]
             c, n = min(opts)
-            if c > coins: break
-            coins -= c; setattr(p, n, getattr(p, n) + 1); first = first or T
-        rbc = C["RB_COST0"] * C["RB_COST_G"] ** p.rebirths
-        if bosses_this_life >= 2 and coins >= rbc:   # rebirth: reset coins/upgrades/zones, keep heroes
-            p.rebirths += 1; marks[f"rebirth{p.rebirths}"] = (T / 60, fmt(coins))
-            coins = 0; p.blade = p.lungs = p.speed = 0; bosses_this_life = 0; best = 0
+            if c > p.coins: break
+            p.coins -= c; p.lv[n] += 1; first = first or T
+        if p.zone_cleared >= 1: mark(f"boss1_r{p.rebirths}")
+        if p.zone_cleared >= 2: mark(f"boss2_r{p.rebirths}")
+        rb = E["rebirth_cost0"] * E["rebirth_cost_growth"] ** p.rebirths
+        if p.zone_cleared >= 2 and p.coins >= rb:
+            p.rebirths += 1; mark(f"rebirth{p.rebirths}")
+            p.coins = 0.0; p.lv = dict(blade=0, lungs=0, speed=0); p.zone_cleared = 0; p.best = 0
         for m in (1e3, 1e6, 1e9, 1e12, 1e15):
-            if coins >= m: marks.setdefault(f"hold {fmt(m)}", (T / 60, ""))
-    if not quiet:
-        print(f"first upgrade {first:.0f}s; heroes pulled {len(p.heroes)}, best3 mult x{p.hero_mult():.2f}")
-        for k, (m, c) in sorted(marks.items(), key=lambda kv: kv[1][0]): print(f"  {k:14} {m:7.1f} min {c}")
-    return first, marks
+            if p.coins >= m: mark(f"hold {fmt(m)}")
+    return first, marks, p
+
+def report(seeds=20, hours=10.0):
+    keys = ["hold 1K", "hold 1M", "boss1_r0", "hold 1B", "boss2_r0", "rebirth1", "rebirth2", "hold 1T", "rebirth3", "rebirth5", "hold 1Qa"]
+    runs = [sim(s, hours) for s in range(1, seeds + 1)]
+    print(f"first upgrade (s): median {statistics.median(r[0] for r in runs):.0f}")
+    for k in keys:
+        v = sorted(r[1].get(k, float("inf")) for r in runs)
+        q = lambda f: v[min(len(v) - 1, int(f * len(v)))]
+        f = lambda x: "  never" if x == float("inf") else f"{x:7.1f}"
+        print(f"{k:10} p10 {f(q(0.1))}  median {f(q(0.5))}  p90 {f(q(0.9))} min   (reached by {sum(x != float('inf') for x in v)}/{len(v)})")
+    sh = [x for r in runs for x in r[2].offline_share]
+    print(f"offline Dojo income / previous day's active income: median {statistics.median(sh):.2f}, p90 {sorted(sh)[int(0.9*len(sh))]:.2f}")
+    print(f"summons by end (median): {statistics.median(len(r[2].heroes) for r in runs)}")
+
+def _test():
+    for luck in (1, 5, 10, 50):
+        o = odds(luck); assert abs(sum(o) - 1) < 1e-12 and min(o) > 0, (luck, o)
+    assert round3(123456) == 124000 and round3(999) == 999 and cost("blade", 0) == 90
+    assert fmt(1.5e12) == "1.5T"
+    print("self-test ok; odds at luck 10:", [f"{x:.4%}" for x in odds(10)])
 
 if __name__ == "__main__":
-    sim(float(sys.argv[1]) if len(sys.argv) > 1 else 6, int(sys.argv[2]) if len(sys.argv) > 2 else 1)
+    for arg in [a for a in sys.argv[1:] if "=" in a]:  # --set style overrides: key=value (number)
+        k, v = arg.split("=", 1); assert k in E, k; E[k] = float(v); sys.argv.remove(arg)
+    if "--test" in sys.argv: _test()
+    else: report(int(sys.argv[1]) if len(sys.argv) > 1 else 20, float(sys.argv[2]) if len(sys.argv) > 2 else 10.0)

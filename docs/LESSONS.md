@@ -1,0 +1,42 @@
+# Rootbound Heroes: Lessons, Dos and Don'ts
+
+Read this before planning or building. Add a line whenever a mistake costs a rerun, a review round or a rollback. Format: what happened → the rule that prevents it.
+
+## Project dos
+
+- Quote a number only if it is sourced (`docs/research/*.md`), produced by `tools/econ_sim.py`, or tagged **[TARGET]** / **[TUNE]**.
+- Keep every economy number in `tools/economy.json` (it moves to `src/shared/Config/Economy.json` at M1). The game and the simulator read the same file.
+- After changing `economy.json`, run `python tools/econ_sim.py --test` and then `python tools/econ_sim.py 30 10`, and paste the new table into the GDD.
+- Design every feature against Roblox's June 2026 ranking signals: bounce under 60 s and 61–180 s, play days, playtime (capped at 60 min a day), co-play days, spend days.
+- Keep 2 custom combat buttons plus Jump on mobile. A new action must reuse Jump or Skill, or replace something.
+- Show offers at the moment of need (out of Spore with a full bag, just missed a pity milestone), not on a timer.
+- Heroes are original archetypes: a trope, colours and an attack style. Search every hero name for collisions before shipping.
+
+## Project don'ts
+
+- Don't copy, rename or lightly redraw real anime characters or their named techniques. This is fixed; don't reopen it.
+- Don't fake near-misses on paid summons. The reveal escalates only to the rarity actually rolled.
+- Don't show odds that can exceed 100% or go negative: luck is normalised (`odds()` in the simulator, `SummonOdds.luau` in the game).
+- Don't add a reset loop (Rebirth or similar) without a rising cost.
+- Don't let offline income beat active play. The target is about 25% of a day's active income, measured by the simulator.
+- Don't edit synced `.luau` through Studio MCP (Rojo overwrites it).
+- Don't spawn Opus subagents for research or review. Use conductor `spawn.ps1` (free tiers; agy-medium for reviewers).
+
+## Mistakes and fixes (newest first)
+
+| Date | What went wrong | Root cause | Rule now |
+|---|---|---|---|
+| 2026-12-18 | The tuner reported good pacing, but the real config gave a 12-min zone 2 boss | `econ_sim.py` copied cost constants into a dict when the script loaded; tuning changed `E` but costs never changed | Read config values live inside functions; never cache config at import |
+| 2026-12-18 | 7 of 7 round-2 reviewers found the brief's formulas did not match the simulator | Values were tuned in a scratch script and typed into the brief without saving them to the sim | One shared `economy.json`; the brief quotes only numbers produced from it |
+| 2026-12-18 | Luck ×20 made odds total 131% (a policy violation) | Luck multiplied Legendary+ chances with no normalisation; Sol's RNG formula was misquoted (its potions add, they don't multiply) | Normalise weights; luck = (1 + rebirth + potion + server) × pass × VIP; cap 10; self-test checks the sum |
+| 2026-12-18 | The revenue model was wrong by 2–4× | Multiplied a **daily** payer rate by a **12-month** revenue-per-payer figure | Check the time base of every rate before multiplying |
+| 2026-12-18 | The bot rebirthed every 2 minutes | Rebirth had no cost and gave a ×3 multiplier | Additive +0.5 per Rebirth, cost ×7.5–9.5 each |
+| 2026-12-18 | Offline Dojo income was 2.4× a day of active play | Unlimited idle heroes × a coin rate tied to depth | Dojo capped at 6 slots; rate tuned to a ~25% offline share |
+| 2026-12-18 | The first concept pitched grass cutting as the hook | Assumed GrassChopper's appeal transfers; research showed Roblox grass games peak at 182–7K concurrent | Research demand on Roblox itself before choosing a hook |
+
+## Tooling notes
+
+- Conductor workers exit with code 1 after closing their own pane (`hc kill`); this is normal. Check that the report file exists.
+- "blocked (permission/auth)" alerts at worker start usually clear on their own; read the pane (`hc read <id>`) before acting.
+- Worker shells run bash, while task `# Check` lines are PowerShell; write checks that run in both or call `powershell -Command` explicitly.
+- Python search-and-replace edits must `assert old in text` so a missed match fails loudly.

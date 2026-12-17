@@ -1,0 +1,14 @@
+first upgrade (s): median 23
+hold 1K    p10     2.3  median     2.9  p90     4.0 min   (reached by 30/30)
+hold 1M    p10     8.3  median    12.2  p90    13.4 min   (reached by 30/30)
+boss1_r0   p10     8.4  median    14.2  p90    18.1 min   (reached by 30/30)
+hold 1B    p10    19.6  median    30.0  p90    36.7 min   (reached by 30/30)
+boss2_r0   p10    61.5  median    97.4  p90   136.5 min   (reached by 30/30)
+rebirth1   p10    74.1  median   112.2  p90   146.7 min   (reached by 30/30)
+rebirth2   p10   117.2  median   163.0  p90   213.1 min   (reached by 30/30)
+hold 1T    p10   114.0  median   181.5  p90   235.4 min   (reached by 30/30)
+rebirth3   p10   162.1  median   216.1  p90   281.8 min   (reached by 30/30)
+rebirth5   p10   290.7  median   369.7  p90   443.4 min   (reached by 30/30)
+hold 1Qa   p10   373.2  median   486.2  p90   550.1 min   (reached by 30/30)
+offline Dojo income / previous day's active income: median 0.28, p90 0.57
+summons by end (median): 121.0
