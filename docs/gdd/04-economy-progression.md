@@ -1,10 +1,10 @@
 # 04 · Economy and Progression
 
-Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v3-results.txt`.
+Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v4-results.txt`.
 
 ## Upgrade cards (one vertical list; Buy and Buy Max; cheapest affordable card on top)
 
-| Card | Effect per level | Cost of level L (stored at 3 significant digits) |
+| Card | Effect per level | Cost of the next level when L levels are owned (L starts at 0, so the first Blade level costs 90; stored at 3 significant digits) |
 |---|---|---|
 | Blade | damage ×1.148; every 5th level +1 cut width (max 6) | `90 × 1.226^L` |
 | Lungs | +4 s Spore | `200 × 1.276^L` |
@@ -16,50 +16,54 @@ Buy Max uses the closed-form sum from Kongregate's "Math of Idle Games": `cost =
 
 | Currency | Earned from | Spent on |
 |---|---|---|
-| Coins (K…Qa) | cutting, banking, Dojo, regrown columns ×2 | upgrade cards, Rebirth |
-| Gems | 4/min of active play, 150 per first boss kill (25 after a Rebirth), 300 daily, 50 at the first bank, aerial pods, Mega-Pods | summons (50) |
+| Coins (K…Qa) | cutting, banking, Dojo, regrown columns (50% coins for 25% HP) | upgrade cards, Rebirth |
+| Gems | 4/min of active play, 150 per first boss kill (25 after a Rebirth), 300 daily, 50 at the first bank, aerial pods, Mega-Pods, duplicate overflow (10–500), VIP +25% and 500/day | summons (50) |
+| Free summons | a scripted Epic at 45 s (FTUE), 1 free summon every 4 h (simulator assumes 2 claimed a day), a Legendary on login day 7 (Hayate Tidecutter, a fixed hero) | |
 | Crystals (paid) | Robux packs, the starter pack | summons (50); same odds and pity as Gems |
-| Trait Scrolls | bosses, Mega-Pods, packs | trait rolls |
+| Trait Scrolls | 5 per first-time boss kill, Mega-Pods, packs | trait rolls |
 
 ## Rebirth
 
-Unlocked after the zone 2 boss. Cost `1.9e11 × 7^n` coins. It resets coins, upgrades, zones and Blade Tiers. It keeps heroes, Gems and passes. Reward: +0.5× coins and damage per Rebirth (additive) and +5% luck.
+Unlocked after the zone 2 boss. Cost `1.9e11 × 7^n` coins, where n = Rebirths already done (the first costs 190B). It resets coins, upgrades, zones and Blade Tiers. It keeps heroes, Gems and passes. Best depth also resets, which lowers Dojo income until the player pushes deep again; the Rebirth confirm screen says so in one line. Reward: +0.5× coins and damage per Rebirth (additive) and +5% luck.
 Basis: Treasure Hunt Simulator (+0.5× per rebirth; cost ×1.9–2.0 at first) and PS99 (+75% pet strength per rebirth, capped at 9). Our cost step is steeper because V1 has fewer steps. A free ×3 Rebirth in sim v2 let the bot rebirth every 2 minutes; this design replaced it (LESSONS.md).
 
 ## Offline Dojo
 
-Up to 6 heroes outside the squad earn coins: `Σ dojo factor × 0.0005 × ColumnCoins(best depth)` per second, capped at 8 h **[TUNE]**. The return popup on join ("Your Dojo earned 4.2B while you were away") is the only screen shown at join (§06).
-Simulator check: offline income is a median 0.28× the previous day's active income (p90 0.57). Target 0.25. Grow a Garden and PS99's Daycare prove the pull of offline progress. The cap at 8 h, not Bee Swarm's 24 h, is meant to bring players back about 3 times a day (play days are a ranking signal) **[TARGET]**.
+The 6 strongest heroes outside the squad fill the Dojo automatically and earn coins: `Σ dojo factor × 0.003 × ColumnCoins(best depth this life)` per second, capped at 8 h **[TUNE]**. The dojo factor is the base rarity factor only (1/3/10/40/200); stars, Shiny and traits do not change it. The rate rose from 0.0005 to 0.003 in sim v4: merging duplicates left only the 5 non-squad launch heroes in the Dojo. The return popup on join ("Your Dojo earned 4.2B while you were away") is the only screen shown at join (§06).
+Simulator check (v4): offline income is a median 0.26× the previous day's active income (p90 0.67). Target 0.25. Grow a Garden and PS99's Daycare prove the pull of offline progress. The cap at 8 h, not Bee Swarm's 24 h, is meant to bring players back about 3 times a day (play days are a ranking signal) **[TARGET]**.
 
 ## Simulated pacing: 30 bots, 60 min of play per day, greedy buying, no purchases
 
 | Milestone | p10 | median | p90 |
 |---|---|---|---|
-| First upgrade | | 23 s | |
-| Hold 1K | 2.3 min | 2.9 min | 4.0 min |
-| Hold 1M | 8.3 | 12.2 | 13.4 |
-| Zone 1 boss | 8.4 | 14.2 | 18.1 |
-| Hold 1B | 19.6 | 30.0 | 36.7 |
-| Zone 2 boss | 61.5 | 97.4 | 136.5 |
-| Rebirth 1 | 74.1 | 112.2 | 146.7 |
-| Rebirth 3 | 162.1 | 216.1 | 281.8 |
-| Hold 1T | 114.0 | 181.5 | 235.4 |
-| Rebirth 5 | 290.7 | 369.7 | 443.4 |
-| Hold 1Qa | 373.2 | 486.2 | 550.1 |
+| First upgrade | | 22 s | |
+| Hold 1K | 2.0 min | 2.5 min | 3.6 min |
+| Hold 1M | 9.2 | 11.5 | 12.7 |
+| Zone 1 boss | 10.2 | 13.5 | 15.9 |
+| Hold 1B | 20.6 | 27.6 | 31.4 |
+| Zone 2 boss | 61.6 | 78.9 | 118.4 |
+| Rebirth 1 | 70.6 | 93.7 | 122.2 |
+| Rebirth 2 | 105.9 | 142.5 | 176.9 |
+| Hold 1T | 117.0 | 144.5 | 180.9 |
+| Rebirth 3 | 143.7 | 183.7 | 226.4 |
+| Rebirth 5 | 268.2 | 326.8 | 365.8 |
+| Hold 1Qa | 356.1 | 423.4 | 463.7 |
 
-At 60 min a day (the ranking cap), Rebirth 5 lands on about day 6–7. **The first Saturday update (zone 3) must ship by day 7.**
+At 60 min a day (the ranking cap), Rebirth 5 lands on about day 5–6. **The first Saturday update (zone 3) must ship by day 7.**
 
 ### Pass effects measured in the simulator (median minutes to Rebirth 5)
 
 | Setup | Rebirth 5 | Change |
 |---|---|---|
-| No passes | 369.7 | |
-| 2× Coins | 246.5 | −33% |
-| Lucky Summoner ×2 | 342.4 | −7% |
-| 2× Coins + Lucky + VIP (luck ×2.4) | 205.4 | −44% |
+| No passes | 326.8 | |
+| 2× Coins | 212.3 | −35% |
+| Lucky Summoner ×2 | 300.2 | −8% |
+| Deep Lungs (Spore ×1.5) | 219.8 | −33% |
+| VIP (Gems +25%, 500/day) | 295.4 | −10% |
+| 2× Coins + Lucky + VIP luck (×2.4) | 188.7 | −42% |
 
 Reading: 2× Coins is a real speed-up but gates nothing (a free player gets the same content about 2 days later). Lucky Summoner barely changes progress; its value is chasing Secret heroes, so the shop text sells it as "rarer heroes", not "faster".
 
 ## What the simulator does not model yet (known gaps)
 
-Jumping and aerial pod Gems, Auto-Delve at 50%, Mega-Pod rewards, Shiny and traits, potions and server boosts, the friend bonus, and real player skill. Each one speeds progress, so real players will be faster than the table. That is the safe side for a game whose risk is running out of content. Recheck with telemetry from the soft launch (§10).
+Jumping, Slam and aerial pod Gems, Auto-Delve at 50%, Mega-Pod rewards, potions and server boosts, the friend bonus, and real player skill. (Since v4 the simulator models hero identity, Awakening stars, duplicate overflow, Shiny, traits, the 45 s Epic, free summons, the day-7 Legendary and VIP Gems.) Each one speeds progress, so real players will be faster than the table. That is the safe side for a game whose risk is running out of content. Recheck with telemetry from the soft launch (§10).

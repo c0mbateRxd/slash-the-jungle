@@ -16,9 +16,9 @@ Part of the [GDD master](00-master.md). How offers are shown is in [06](06-ux-hu
 |---|---|---|---|
 | VIP | 299 | luck ×1.2, +25% Gems, 500 Gems a day, name tag | AV VIP 299; APL VIP 199 (+25% gems, 500/day) |
 | 2× Coins | 399 | coins ×2 (sim: Rebirth 5 33% sooner) | APL 2× Drops 399 |
-| Lucky Summoner | 449 | luck ×2 (sim: progress −7%; sold as "rarer heroes") | AV Shiny Hunter 1,299 |
+| Lucky Summoner | 449 | luck ×2 (sim v4: progress −8%; sold as "rarer heroes") | AV Shiny Hunter 1,299 |
 | +1 Squad Slot | 299 | a 4th hero follows you | APL fields 4 heroes |
-| Deep Lungs | 199 | +50% Spore | APL Bigger Bag 149 |
+| Deep Lungs | 199 | +50% Spore (sim v4: progress −33%, as strong as 2× Coins at half the price; the cheap entry pass on purpose) | APL Bigger Bag 149 |
 | Skip Summon Animation | 99 | instant summons | APL 99 |
 
 All six: 1,744 R$ (APL's seven: 1,243; PS99's ten: 9,050).
@@ -27,10 +27,10 @@ All six: 1,744 R$ (APL's seven: 1,243; PS99's ten: 9,050).
 
 | Product | R$ | Notes |
 |---|---|---|
-| Starter Pack (once; offered after the zone 1 boss; real 24 h expiry) | 49 | 1 guaranteed Legendary + 500 Crystals (500 Gems for restricted players). Sol's RNG starter: 49 |
+| Starter Pack (once; offered after the zone 1 boss; real 24 h expiry) | 49 | Hayate Tidecutter (a fixed Legendary, so the pack contains nothing random) + 500 Crystals (500 Gems for restricted players). Sol's RNG starter: 49 |
 | Crystals 300 / 900 / 2,000 / 4,500 / 10,000 | 79 / 199 / 399 / 799 / 1,599 | bigger packs give more per Robux (price anchoring); APL: 300 = 79, 900 = 199 |
 | Luck Potion +50% / +100% (15 min, additive) | 99 / 199 | AV potions 99 / 199. Shown greyed out when luck is already at the cap, so nobody wastes Robux (structural review) |
-| Server Luck ×2 (15 min, buyer named in the server) | 199 | the PSX server boost pattern; helps everyone, which adds social proof |
+| +100% Server Luck (15 min, buyer named in the server; adds 1.0 to the additive luck bucket, see 03) | 199 | the PSX server boost pattern; helps everyone, which adds social proof |
 | Keep Loot | 29 | only on the out-of-Spore screen; free once a day by rewarded video when the game is eligible |
 | Trait Scrolls 10 / 50 | 99 / 399 | the AV reroll model |
 

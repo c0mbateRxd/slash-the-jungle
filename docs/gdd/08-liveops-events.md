@@ -15,14 +15,14 @@ Part of the [GDD master](00-master.md). Sources: `docs/research/launch-2026-12.m
 
 Ship every week, from week 1; daily hotfixes in the first 4 weeks (APL shipped 10 updates in 30 days). The bracket tag in the title changes each update (`[⚔️ZONE 3]`), while the name stays fixed (Roblox warns against frequent renames).
 
-| Week | Content (all as config rows, no logic changes) |
+| Week | Content (**C** = config rows only; **Code** = new code, built and tested before launch week, hidden behind a flag) |
 |---|---|
-| 1 | Zone 3 (darkness: hero light radius matters) + 2 heroes + Blood Bloom weather |
-| 2 | 3 heroes + daily shop |
-| 3 | Season pass (4 weeks) + 2 heroes |
-| 4 | Zone 4 (aerial crystals) + Rebirth shrine milestones |
-| 5 | Event zone (limited, 1 week) + Rootgod tier |
-| 6 | Zone 5 + boss rush |
+| 1 | **C** Zone 3 rows + 2 hero rows; **Code** (pre-built in M5): darkness light radius, Blood Bloom weather |
+| 2 | **C** 3 heroes; **Code**: daily shop |
+| 3 | **C** 2 heroes; **Code**: season pass (4 weeks) |
+| 4 | **C** Zone 4 rows; **Code**: aerial crystals, Rebirth shrine milestones |
+| 5 | **C** event zone rows + Rootgod rarity row |
+| 6 | **C** Zone 5 rows; **Code**: boss rush |
 
 Warnings from the research:
 - Content droughts kill games: "PS99 has been ABANDONED"; Grow a Garden reviews say "nothing to do".
@@ -31,4 +31,6 @@ Warnings from the research:
 
 ## Event switching without republishing
 
-Event state comes from one DataStore key, `LiveOps/Schedule`, read at server start and every 5 min. The developer edits it through Open Cloud. The key holds `{eventId, startUtc, endUtc, params}` using only the 6 event options in ZoneConfig (yield ×, luck ×, hazard on/off, mutation weight, light radius, gravity). New content (heroes, zones) still needs a publish; switching events on and off does not.
+Event state comes from one DataStore key, `LiveOps/Schedule`, read at server start and every 5 min inside `pcall`. The developer edits it through Open Cloud. The key holds a list of `{eventId, startUtc, endUtc, minSchemaVersion, params}`. `params` may only use the 6 keys defined in `src/shared/Config/Events.luau`: `yieldMult`, `luckAdd`, `hazardEnabled`, `shinyMult` (Blood Bloom = 3), `lightRadius`, `gravityScale`. Missing keys take the defaults in `Events.luau`; a server older than `minSchemaVersion` ignores the event; a failed read keeps the last good schedule and logs `liveops_fetch_fail`. New content (heroes, zones) still needs a publish; switching events on and off does not.
+
+Why a weekly plan is possible for one developer: GAG and SAB have about 12 developers each. Every **Code** item above is built before launch (M5) and only switched on later, so launch weeks need only config rows plus fixes.

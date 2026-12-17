@@ -17,8 +17,9 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61â
 
 ## Telemetry (`Telemetry.luau`, from M1; Roblox AnalyticsService funnels and custom events)
 
-Event families (round-2 details review): `ftue_step`, `delve_end` (`reason`: bank/death/recall, `depth`, `bag`, `is_auto`), `upgrade_buy`, `summon_roll` (`currency`, `final_luck`, `pity_leg`, `pity_myth`, `rarity`), `receipt` (`result`, `product`, `save_ms`), `dojo_claim` (`seconds_away`, `amount`), `cut_reject` (`reason`), `announce_fail`.
-Alert thresholds **[TUNE]**: `NotProcessedYet` above 1% of receipts; ProfileStore lock failures above 0.5% of joins.
+Every event carries the same envelope: `session_id`, `place_version`, `schema_version` (so a spike can be traced to one build at 3 AM).
+Event families: `ftue_step`, `delve_end` (`reason`: bank/death/recall, `depth`, `bag`, `is_auto`), `boss_kill`, `rebirth`, `upgrade_buy`, `summon_roll` (`currency`, `final_luck`, `pity_leg`, `pity_myth`, `rarity`), `receipt` (`result`, `product`, `save_ms`), `offer_view`, `offer_buy`, `dojo_claim` (`seconds_away`, `amount`), `cut_reject` (`reason`), `announce_fail`, `liveops_fetch_fail`, `schema_mismatch_kick`, `perf_sample` (p95 frame ms, sampled once a minute). That is 16 event names, inside the limit of 100 (13).
+Alert thresholds **[TUNE]**: `NotProcessedYet` above 1% of receipts; ProfileStore lock failures above 0.5% of joins; `cut_reject` above 2% of batches; `announce_fail` above 5%; `liveops_fetch_fail` 3 polls in a row.
 
 ## Soft launch plan
 

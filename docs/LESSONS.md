@@ -26,11 +26,15 @@ Read this before planning or building. Add a line whenever a mistake costs a rer
 
 | Date | What went wrong | Root cause | Rule now |
 |---|---|---|---|
+| 2026-12-18 | Adding duplicate merging cut offline income from 0.28 to 0.04 of active income | The sim used rarity as hero identity, so all Rares merged into one hero and the Dojo had almost no heroes left | Model real identities (roster per rarity) before tuning anything that counts heroes; rerun the offline share after any hero change |
+| 2026-12-18 | 4 of 7 round-3 reviewers found the hero formula multiplied the whole damage by hero mods, and 01 said heroes attack on their own | The doc formula was written by hand, not copied from the sim; the "visual only" decision was never written down | Write each formula once in 02 in the sim's exact shape; state what is visual |
+| 2026-12-18 | The receipt flow would time out most purchases | Waited for ProfileStore's periodic auto-save without calling `Profile:Save()` | After granting, call `Profile:Save()` and then wait for `LastSavedData` |
+| 2026-12-18 | Research workers sat stalled for many minutes | OpenCode free quota ran out; agy waits on a folder-trust prompt at start | Run a watchdog every 2 min: press Enter on trust prompts, respawn on another model on quota errors |
 | 2026-12-18 | The tuner reported good pacing, but the real config gave a 12-min zone 2 boss | `econ_sim.py` copied cost constants into a dict when the script loaded; tuning changed `E` but costs never changed | Read config values live inside functions; never cache config at import |
 | 2026-12-18 | 7 of 7 round-2 reviewers found the brief's formulas did not match the simulator | Values were tuned in a scratch script and typed into the brief without saving them to the sim | One shared `economy.json`; the brief quotes only numbers produced from it |
 | 2026-12-18 | Luck ×20 made odds total 131% (a policy violation) | Luck multiplied Legendary+ chances with no normalisation; Sol's RNG formula was misquoted (its potions add, they don't multiply) | Normalise weights; luck = (1 + rebirth + potion + server) × pass × VIP; cap 10; self-test checks the sum |
 | 2026-12-18 | The revenue model was wrong by 2–4× | Multiplied a **daily** payer rate by a **12-month** revenue-per-payer figure | Check the time base of every rate before multiplying |
-| 2026-12-18 | The bot rebirthed every 2 minutes | Rebirth had no cost and gave a ×3 multiplier | Additive +0.5 per Rebirth, cost ×7.5–9.5 each |
+| 2026-12-18 | The bot rebirthed every 2 minutes | Rebirth had no cost and gave a ×3 multiplier | Additive +0.5 per Rebirth, cost ×7 each (current economy.json; earlier note said 7.5–9.5) |
 | 2026-12-18 | Offline Dojo income was 2.4× a day of active play | Unlimited idle heroes × a coin rate tied to depth | Dojo capped at 6 slots; rate tuned to a ~25% offline share |
 | 2026-12-18 | The first concept pitched grass cutting as the hook | Assumed GrassChopper's appeal transfers; research showed Roblox grass games peak at 182–7K concurrent | Research demand on Roblox itself before choosing a hook |
 

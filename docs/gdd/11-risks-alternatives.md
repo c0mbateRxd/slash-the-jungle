@@ -35,3 +35,13 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Old `PlayerModule:GetMoveVector()` | removed in mid-2027 when the Input Action System becomes mandatory |
 | Near-miss reveal sounds on paid summons | misleads minors about odds; this project will not use it |
 | Timed purchase pop-ups | players ask Roblox for a mute after prompts every 30 s; offers appear at decision points instead |
+
+## Rejected in round 3 (reviewer proposals not taken)
+
+| Proposal | Rejected because |
+|---|---|
+| Cut Awakening stars from V1 (zoom-out) | duplicate merging is the standard in the hero games we copy (AV, APL) and it removes duplicate menus; the simulator now models it |
+| Defer traits and Trait Scrolls (zoom-out) | traits are a proven repeat purchase (AV's reroll model); V1 traits were simplified to one number each instead |
+| Cut the `LiveOps/Schedule` poller (zoom-out) | Admin Abuse events without republishing are part of the weekly cadence; it is one `pcall`ed read every 5 min |
+| Starter Pack at the first bank instead of the zone 1 boss (inventive) | a reward moment converts better than an interruption at minute 2, and the boss at ~13.5 min still lands inside the first session |
+| Auto-Delve fuelled by active play (inventive) | adds a timer and HUD state; the flat 50% rate is simpler and measured by `is_auto` |

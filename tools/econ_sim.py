@@ -31,21 +31,23 @@ cost = lambda n, l: round3(E[f"{n}_cost0"] * E[f"{n}_cost_growth"] ** l)  # read
 class Player:
     def __init__(s):
         s.lv = dict(blade=0, lungs=0, speed=0); s.rebirths = 0; s.heroes = []
-        s.pity_l = s.pity_m = 0; s.offline_share = []; s.day_active = 0.0; s.coins = s.gems = 0.0; s.zone_cleared = 0; s.best = 0
-    def squad(s): return sorted(s.heroes, reverse=True)[:E["squad_size"]]
+        s.pity_l = s.pity_m = 0; s.scrolls = 0; s.offline_share = []; s.day_active = 0.0; s.coins = s.gems = 0.0; s.zone_cleared = 0; s.best = 0
+    def hero_bonus(s, h):  # h = [rarity, shiny, stars, trait_mult]; mods apply to that hero's bonus only
+        return E["odds"][h[0]][2] * (E["shiny_mult"] if h[1] else 1) * (1 + E["awaken_per_star"] * h[2]) * h[3]
+    def squad(s): return sorted(s.heroes, key=s.hero_bonus, reverse=True)[:E["squad_size"]]
     def dps(s):
         dmg = E["blade_dmg0"] * E["blade_dmg_growth"] ** s.lv["blade"]
-        dmg *= (1 + sum(E["odds"][h][2] for h in s.squad())) * (1 + E["rebirth_add"] * s.rebirths)
+        dmg *= (1 + sum(s.hero_bonus(h) for h in s.squad())) * (1 + E["rebirth_add"] * s.rebirths)
         dmg *= E["blade_tier_mult"] ** min(s.zone_cleared, 2)  # each zone boss drops a new Blade Tier
         dmg *= 1 + E["crit_chance"] * (E["crit_mult"] - 1)
         sps = E["swing_base"] * (1 + E["swing_per_lvl"] * min(E["speed_max"], s.lv["speed"]))
         return dmg * sps * min(E["width_max"], 1 + s.lv["blade"] // E["width_every"])
-    def spore(s): return E["spore_base_s"] + E["spore_per_lungs_s"] * s.lv["lungs"]
+    def spore(s): return (E["spore_base_s"] + E["spore_per_lungs_s"] * s.lv["lungs"]) * E["pass_spore_mult"]
     def coin_mult(s): return (1 + E["rebirth_add"] * s.rebirths) * E.get("pass_coin_mult", 1.0)
     def luck(s): return (1 + E["rebirth_luck"] * s.rebirths) * E.get("pass_luck_mult", 1.0)
     def dojo_per_s(s):
-        idle = sorted(s.heroes, reverse=True)[E["squad_size"]:E["squad_size"] + E["dojo_slots"]]
-        return sum(E["odds"][h][3] for h in idle) * E["dojo_rate"] * coin(s.best)
+        idle = sorted(s.heroes, key=s.hero_bonus, reverse=True)[E["squad_size"]:E["squad_size"] + E["dojo_slots"]]
+        return sum(E["odds"][h[0]][3] for h in idle) * E["dojo_rate"] * coin(s.best)  # base rarity factor only
 
 def delve(p):
     """One run. Returns seconds used; banks coins; may kill the zone boss."""
@@ -60,6 +62,7 @@ def delve(p):
         if (s - (cap / E["walk_mps"]) * drain(cap) * 1.2) / drain(cap) >= need:
             t += need; p.zone_cleared += 1
             p.gems += E["gems_boss_first"] if p.rebirths == 0 else E["gems_boss_repeat"]
+            if p.rebirths == 0: p.scrolls += E["trait_scrolls_per_boss_first"]
     for x in range(d - 1, -1, -1):
         if t - cut[x] > E["regrow_s"]:
             t += E["regrow_hp"] * hp(x) / dps; bag += E["regrow_coin"] * E["regrow_hp"] * coin(x)
@@ -76,7 +79,27 @@ def summon(p, rng):
     elif p.pity_l >= E["pity_legendary"] and i < 2: i = 2
     if i >= 2: p.pity_l = 0
     if i >= 3: p.pity_m = 0
-    p.heroes.append(i)
+    add_hero(p, i, rng.random() < E["shiny_chance"], rng)
+
+def add_hero(p, rarity, shiny, rng=None):
+    """Picks one roster hero of that rarity. Duplicates (same hero, same shiny) merge into
+    Awakening stars (max 5); overflow converts to Gems. h = [rarity, shiny, stars, trait_mult, hero_idx]."""
+    idx = (rng or random).randrange(E["roster"][rarity])
+    for h in p.heroes:
+        if h[0] == rarity and h[1] == shiny and h[4] == idx:
+            if h[2] < E["awaken_max"]: h[2] += 1
+            else: p.gems += E["dupe_overflow_gems"][rarity]
+            return
+    p.heroes.append([rarity, shiny, 0, 1.0, idx])
+
+def roll_traits(p, rng):
+    """Spend trait scrolls on the best squad hero; keep the better trait."""
+    while p.scrolls > 0 and p.heroes:
+        p.scrolls -= 1; h = p.squad()[0]; r, acc = rng.random(), 0.0
+        for name, ch, mult in E["traits"]:
+            acc += ch
+            if r < acc: break
+        h[3] = max(h[3], mult)
 
 def sim(seed=1, hours=10.0):
     rng = random.Random(seed); p = Player(); T = 0.0; marks = {}; first = None; banked_once = False
@@ -89,12 +112,15 @@ def sim(seed=1, hours=10.0):
                 off = p.dojo_per_s() * E["offline_cap_h"] * 3600; p.coins += off
                 p.offline_share.append(off / max(1.0, p.day_active))
             p.day_active = 0.0
-            p.gems += E["gems_daily"]; next_day += day_len
-        if T >= 45 and not any(h >= 1 for h in p.heroes) and "ftue_epic" not in marks:
-            p.heroes.append(1); mark("ftue_epic")  # scripted guaranteed Epic at 45 s
-        c0 = p.coins; dt = delve(p); T += dt; p.day_active += p.coins - c0; p.gems += E["gems_per_min"] * dt / 60
+            p.gems += E["gems_daily"] + E["vip_daily_gems"]; next_day += day_len
+            if int(next_day // day_len) == 7: add_hero(p, 2, False)  # login streak day 7: Legendary
+            for _ in range(int(E["free_summons_per_day_assumed"])): summon(p, rng)  # free summon every 4 h; assume 2 claimed/day
+        if T >= E["ftue_epic_s"] and "ftue_epic" not in marks:
+            add_hero(p, 1, False); mark("ftue_epic")  # scripted guaranteed Epic at 45 s
+        c0 = p.coins; dt = delve(p); T += dt; p.day_active += p.coins - c0; p.gems += E["gems_per_min"] * E["vip_gem_mult"] * dt / 60
         if not banked_once: p.gems += E["gems_first_bank"]; banked_once = True
         while p.gems >= E["summon_cost"]: p.gems -= E["summon_cost"]; summon(p, rng)
+        roll_traits(p, rng)
         while True:
             opts = [(cost(n, p.lv[n]), n) for n in COST if not (n == "speed" and p.lv[n] >= E["speed_max"])]
             c, n = min(opts)
@@ -102,7 +128,7 @@ def sim(seed=1, hours=10.0):
             p.coins -= c; p.lv[n] += 1; first = first or T
         if p.zone_cleared >= 1: mark(f"boss1_r{p.rebirths}")
         if p.zone_cleared >= 2: mark(f"boss2_r{p.rebirths}")
-        rb = E["rebirth_cost0"] * E["rebirth_cost_growth"] ** p.rebirths
+        rb = round3(E["rebirth_cost0"] * E["rebirth_cost_growth"] ** p.rebirths)
         if p.zone_cleared >= 2 and p.coins >= rb:
             p.rebirths += 1; mark(f"rebirth{p.rebirths}")
             p.coins = 0.0; p.lv = dict(blade=0, lungs=0, speed=0); p.zone_cleared = 0; p.best = 0
@@ -121,7 +147,8 @@ def report(seeds=20, hours=10.0):
         print(f"{k:10} p10 {f(q(0.1))}  median {f(q(0.5))}  p90 {f(q(0.9))} min   (reached by {sum(x != float('inf') for x in v)}/{len(v)})")
     sh = [x for r in runs for x in r[2].offline_share]
     print(f"offline Dojo income / previous day's active income: median {statistics.median(sh):.2f}, p90 {sorted(sh)[int(0.9*len(sh))]:.2f}")
-    print(f"summons by end (median): {statistics.median(len(r[2].heroes) for r in runs)}")
+    print(f"unique heroes owned (median): {statistics.median(len(r[2].heroes) for r in runs)}")
+    print(f"squad bonus sum (median): {statistics.median(sum(r[2].hero_bonus(h) for h in r[2].squad()) for r in runs):.2f}")
 
 def _test():
     for luck in (1, 5, 10, 50):

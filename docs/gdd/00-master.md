@@ -1,0 +1,69 @@
+# Slash the Jungle: Game Design Document (master)
+
+Working title **Slash the Jungle** with a rotating update tag, e.g. `Slash the Jungle [⚔️HEROES]` ([names research](../research/names-2026-12.md)). Internal codename: Rootbound Heroes. Concept locked 2026-12-18: the "A+ Rootbound lean".
+
+## One paragraph
+
+A 2.5D side-view delve game for Roblox. The player walks right through a lane of jungle vines that their blade cuts automatically, pushing deeper while a Spore bar runs out, then walks back to bank the loot before it's lost. Coins buy upgrades; Gems summon anime-archetype heroes who follow the player and multiply their damage. Zone bosses give Blade Tiers, Rebirth resets for a permanent bonus, and an offline Dojo earns while the player is away. Built for phones first: two custom buttons plus Jump.
+
+## Files
+
+| # | File | What it decides |
+|---|---|---|
+| 01 | [Core loop](01-core-loop.md) | delve → push → retreat → bank; Recall; jumping; zones; squad; Auto-Delve; Mega-Pod |
+| 02 | [Combat math](02-combat-math.md) | damage, HP, coins, Spore formulas; big numbers; server checks |
+| 03 | [Heroes and summons](03-heroes-summons.md) | rarities, luck, pity, two currencies, Shiny, traits, duplicates, roster |
+| 04 | [Economy and progression](04-economy-progression.md) | upgrade costs, currencies, Rebirth, Dojo, simulated pacing, pass effects |
+| 05 | [Monetization](05-monetization.md) | passes, products, prices, revenue bands |
+| 06 | [UX: HUD, buttons, settings, offers](06-ux-hud-offers.md) | button budget, layout, UI style, settings, offer rules, FTUE |
+| 07 | [Audio](07-audio.md) | sound per moment, mixing numbers |
+| 08 | [Live ops](08-liveops-events.md) | events, weekly updates, event switching |
+| 09 | [Tech architecture](09-tech-architecture.md) | folders, remotes, save data, receipts, performance, input, camera |
+| 10 | [Launch and analytics](10-launch-analytics.md) | ranking signals, telemetry, soft launch, KPIs |
+| 11 | [Risks and alternatives](11-risks-alternatives.md) | top 10 risks, rejected options |
+| 12 | [Art style](12-art-style.md) | look, palette, thumbnails, mobile budget |
+| 13 | [Toolchain](13-toolchain.md) | software, accounts, keys, limits, worker models |
+
+Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/econ_sim.py`](../../tools/econ_sim.py); results in [`docs/research/sim-v4-results.txt`](../research/sim-v4-results.txt). Research: [`docs/research/`](../research/). Mistakes and lessons: [`docs/LESSONS.md`](../LESSONS.md). Build milestones: [`conductor/tracks/`](../../conductor/tracks/).
+
+## Locked decisions (do not reopen without new data)
+
+1. Original archetype heroes only; no copied anime characters ([03](03-heroes-summons.md)).
+2. Phones first: Skill + Recall + Jump, no other combat buttons ([06](06-ux-hud-offers.md)).
+3. Server owns every number with value; the client only plays effects ([02](02-combat-math.md), [09](09-tech-architecture.md)).
+4. Paid random items follow Roblox's 26 May 2026 rules: live odds, shown pity, Gems vs Crystals, restricted markets get no paid randomness ([03](03-heroes-summons.md)).
+5. No pop-up offers: offers appear only inside screens that already exist ([06](06-ux-hud-offers.md)).
+6. No fake near-miss sounds or fake timers ([07](07-audio.md), [06](06-ux-hud-offers.md)).
+7. Every number lives in `economy.json` and is simulated before it ships.
+8. Weekly Saturday updates; every code feature for weeks 1–6 is built before launch ([08](08-liveops-events.md)).
+
+## Key numbers (sim v4, median bot, 60 min a day, no purchases)
+
+First upgrade 22 s · zone 1 boss 13.5 min · 1B coins 27.6 min · zone 2 boss 78.9 min · Rebirth 1 93.7 min · Rebirth 5 326.8 min (about day 5–6) · offline income 0.26× active.
+
+## Tags used in every file
+
+- **[TARGET]**: a goal we will measure, not a fact.
+- **[TUNE]**: a starting value to be changed after playtests.
+- **ASSUMED** / **UNVERIFIED**: no source found; treat with care.
+- Everything else is sourced (research files) or simulated (economy.json + econ_sim.py).
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| AV | Anime Vanguards (Roblox tower defense with heroes) |
+| APL | Anime Pixel Legends (2D side-view hero game, 1.53M peak players) |
+| PS99 / PSX | Pet Simulator 99 / Pet Simulator X |
+| GAG | Grow a Garden |
+| SAB | Steal a Brainrot |
+| DAU / CCU | daily active users / concurrent users (players online at once) |
+| D1 | share of new players who come back the next day |
+| FTUE | first-time user experience (the first minutes) |
+| p10 / median / p90 | 10% of bots were faster than p10; 90% were faster than p90 |
+| R$ | Robux |
+| DevEx | Developer Exchange: turning earned Robux into dollars |
+| Pity | a guaranteed result after N summons without it |
+| Rebirth | reset progress for a permanent bonus |
+| Spore | the timer bar that drains while delving |
+| Dojo | where idle heroes earn coins while the player is offline |

@@ -17,5 +17,13 @@
   "odds": [["Rare", 0.7444, 0.10, 1], ["Epic", 0.20, 0.30, 3], ["Legendary", 0.05, 0.80, 10], ["Mythic", 0.0055, 2.0, 40], ["Secret", 0.0001, 6.0, 200]],
   "luck_affects_from": "Legendary", "luck_cap": 10.0,
   "pity_legendary": 50, "pity_mythic": 400,
-  "squad_size": 3, "dojo_slots": 6, "dojo_rate": 0.0005, "offline_share_target": 0.25, "offline_cap_h": 8, "play_min_per_day": 60, "pass_coin_mult": 1.0, "pass_luck_mult": 1.0
+  "squad_size": 3, "roster": [3, 2, 1, 1, 1], "dojo_slots": 6, "dojo_rate": 0.003, "offline_share_target": 0.25, "offline_cap_h": 8, "play_min_per_day": 60, "pass_coin_mult": 1.0, "pass_luck_mult": 1.0, "pass_spore_mult": 1.0, "vip_gem_mult": 1.0, "vip_daily_gems": 0,
+  "awaken_per_star": 0.25, "awaken_max": 5, "shiny_chance": 0.01, "shiny_mult": 1.5,
+  "traits": [["Keen", 0.40, 1.10], ["Sharp", 0.30, 1.20], ["Fierce", 0.20, 1.35], ["Titan", 0.09, 1.60], ["Ancient", 0.009, 2.00], ["Rootborn", 0.001, 3.00]],
+  "trait_pity": 1500, "trait_scrolls_per_boss_first": 5,
+  "ftue_epic_s": 45, "free_summon_h": 4, "login_day7_rarity": "Legendary",
+  "slam_cooldown_s": 1.0, "slam_mult": 3.0, "boss_weakpoint_mult": 3.0,
+  "regrow_coin_note": "regrown column pays regrow_coin x regrow_hp = 0.5x a full column's coins (2x coins per HP)",
+  "boss_note": "bosses are a wall: cut width applies, like vine columns",
+  "dupe_overflow_gems": [10, 25, 50, 150, 500], "free_summons_per_day_assumed": 2
 }

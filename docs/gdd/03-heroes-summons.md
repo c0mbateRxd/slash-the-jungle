@@ -25,6 +25,7 @@ Basis: AV odds are Rare 75.5 / Epic 20 / Legendary 4 / Mythic 0.5 / Vanguard 0.0
 
 ```
 FinalLuck = (1 + 0.05×Rebirths + Potion + ServerBoost) × LuckyPass(2) × VIP(1.2)     capped at 10
+            Potion: +0.5 or +1.0; ServerBoost: +1.0 (product or Mega-Pod; sold as "+100% Server Luck", not "×2")
 weights   = base chance × FinalLuck for Legendary, Mythic and Secret; Rare and Epic keep their base chance
 odds      = weights / sum(weights)      (sums to exactly 100% at every luck value; self-tested)
 ```
@@ -40,23 +41,28 @@ Structure from Sol's RNG's published formula: `(((1 + Basic) × Bonus) + Special
 ## Variants and traits
 
 - **Shiny** (rolled on each summon, 1 in 100): ×1.5 on that hero's bonus, plus a sparkle trail.
-- **Traits** (rolled with Trait Scrolls; a newly summoned hero has no trait). Values are **[TUNE]**; readiness review proposed the numbers:
+- **Traits** (rolled with Trait Scrolls; a newly summoned hero has no trait; a roll replaces the trait only if the player confirms, and the screen shows both). V1 traits change **one number only**, the hero's bonus (round 3: speed and luck traits had no formula and broke the luck cap). Values in `economy.json` `traits`, **[TUNE]**:
 
-| Trait | Chance | Effect on that hero |
+| Trait | Chance | Hero bonus × |
 |---|---|---|
-| Swift | 40% | +10% attack speed |
-| Sharp | 30% | +15% bonus |
-| Lucky | 20% | +10% personal luck (counts in the additive bucket) |
-| Titan | 9% | +35% bonus |
-| Ancient | 0.9% | +60% bonus, +10% speed |
-| Rootborn | 0.1% (1 in 1,000) | +100% bonus, +25% coins; pity at 1,500 rolls (one counter per account; AV's Monarch: 0.1%, pity 1,500) |
+| Keen | 40% | 1.10 |
+| Sharp | 30% | 1.20 |
+| Fierce | 20% | 1.35 |
+| Titan | 9% | 1.60 |
+| Ancient | 0.9% | 2.00 |
+| Rootborn | 0.1% (1 in 1,000) | 3.00; pity at 1,500 rolls (one counter per account; AV's Monarch: 0.1%, pity 1,500) |
+
+Trait Scrolls: 5 for each first-time boss kill (simulated), plus Mega-Pods and packs.
 
 - **Shiny Secret Rootborn** = 1 in 10,000 × 100 × 1,000 = 1 in 1,000,000,000.
-- **Announcements:** above 1 in 1,000,000 → message to the whole server plus a screen flash for everyone. Above 1 in 100,000,000 → a message on every server via MessagingService, limited to 1 per 10 s per server (the round-2 design review flagged the publish limits). Sol's RNG threshold for global messages: 1 in 99,999,998.
+- **Announcements:** above 1 in 1,000,000 → message to the whole server plus a screen flash for everyone. Above 1 in 100,000,000 → a message on every server via MessagingService. To stay inside publish limits at any server count, a server must first win a 10 s lock (`MemoryStoreService` sorted map key `GlobalAnnounce`, written with `UpdateAsync` only when empty, 10 s expiry); only the winner publishes, so the whole game sends at most 1 global message per 10 s. A losing server still shows its own in-server message. Sol's RNG threshold for global messages: 1 in 99,999,998.
 
 ## Duplicates and storage
 
-Duplicates merge into **Awakening stars** automatically (+25% bonus per star, max 5). Storage holds 100 heroes (round-2 structural review: no unbounded arrays in saves). This also removes duplicate-management menus.
+- Each owned hero is one entry `{uid, heroId, shiny, stars, trait}`; `uid` comes from a per-player counter `NextHeroUid`. Squad and Dojo store uids, never list positions.
+- A duplicate (same `heroId` **and** same shiny flag) adds an **Awakening star** (+25% bonus per star, max 5). A shiny and a normal copy are separate entries. After 5 stars, a copy converts to Gems: Rare 10, Epic 25, Legendary 50, Mythic 150, Secret 500 (`dupe_overflow_gems`).
+- Storage holds 100 entries (no unbounded arrays in saves). With merging, 8 launch heroes fill at most 16 entries; the cap matters only after many Saturday heroes.
+- The **Dojo auto-fills** with the 6 strongest heroes not in the squad; there is no Dojo menu. The simulator models all of this (sim v4).
 
 ## Launch roster: 8 heroes (round 2 cut from 12; zoom-out asked for 6, design review for 16–20)
 

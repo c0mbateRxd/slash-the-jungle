@@ -1,0 +1,106 @@
+# 06 · UX: HUD, Buttons, Settings and Offers
+
+Part of the [GDD master](00-master.md). Sources: `docs/research/ui-2026-12.md`, `settings-2026-12.md`, `complaints-offers-2026-12.md`, `launch-2026-12.md`. Values tagged **[TUNE]** are starting points for playtests; untagged rules come from Roblox docs or the research.
+
+## Button budget (fixed: 2 custom combat buttons + Jump)
+
+| Input | Phone (landscape) | PC | Gamepad |
+|---|---|---|---|
+| Move (left/right only) | Roblox thumbstick, bottom-left | A/D or ←/→ | left stick |
+| Jump (Slam = Jump again in the air) | Roblox Jump button, bottom-right | Space | A |
+| **Skill**: fires the lead hero's Ultimate at 100% charge | 72 px **[TUNE]** circle left of Jump, with a charge ring | E | X |
+| **Recall**: hold 2.5 s; one tap costs 25% of the bag while Spore is red | 60 px **[TUNE]** above Skill; reads "Recall −25%" while Spore is red | R (hold) | B (hold) |
+
+All touch targets are at least 44 × 44 px with at least 8 px between them (research: 44 px minimum; the Roblox top bar also moved to 44 px). Bindings go through the Input Action System, so one action serves touch, keys and gamepad ([09](09-tech-architecture.md)). There is no attack button: swinging is automatic while walking into vines.
+
+## Screen layout (phone landscape; info stays in the top 40%)
+
+```
+┌───────────────────────────────────────────────────────────────┐
+│[Roblox menu]   ███████ SPORE 18s ███████       🪙 12.4B  💎 340 │  top bar: Spore bar centred,
+│                 42 m · best 87 m · Bag 3.1M                 [≡] │  currencies top-right, [≡] More
+│                                                        [⬆] [✦] │  hub only: Upgrades, Summon,
+│                                                        [👥] [🛒]│  Squad, Shop (hidden in the lane)
+│                                                               │
+│               (lane: player, squad, vines)                    │
+│                                                    [Recall]   │
+│  ( stick )                                    [Skill] (Jump)  │
+└───────────────────────────────────────────────────────────────┘
+```
+
+- **In the lane** only the top bar and the three combat buttons show. Menu buttons hide, so nothing can be tapped by mistake mid-run.
+- **In the hub** the 4 menu buttons appear on the right edge, and the **Upgrades panel opens by itself** as a side panel after each bank (not a pop-up; it collapses with one tap and stays collapsed if the player collapses it twice). Bank → buy an upgrade = 1 tap.
+- **More [≡]** drawer: Settings, Codes, Index (hero collection), Quests, Update notes. APL puts its secondary items in a "More" menu; DevForum creators report cluttered mobile HUDs using 40–50% of the screen.
+- `ScreenGui.ScreenInsets = CoreUISafeInsets` on every interactive ScreenGui, so nothing sits under a notch or the Roblox menu.
+
+### Tap counts **[TARGET]**
+
+| Task | Taps |
+|---|---|
+| Bank, then buy an upgrade | 1 |
+| Summon ×1 or ×10 | 2 (Summon → ×1/×10) |
+| Equip a hero into the squad | 2 (Squad → tap hero; the best hero is auto-suggested) |
+| Buy a pass | 2 + Roblox's own confirm |
+
+## Visual style of UI (from the research on 2025–26 simulator UIs)
+
+| Element | Rule |
+|---|---|
+| Buttons | `UICorner` (scale-based), `UIStroke` 3 px dark outline **[TUNE, research range 2–5 px]**, `UIGradient` lighter top / darker bottom; native drop shadows (new UI capability) instead of 9-slice images |
+| Press feedback | a `UIScale` child tweened 1 → 0.9 in 0.1 s (`Quad`, `Out`) on press, back to 1 on release or leave; the button's `AnchorPoint` is (0.5, 0.5) so layouts don't shift; plus the UI tap sound ([07](07-audio.md)) |
+| Fonts | **Fredoka** for titles and button labels; **Builder Sans** for numbers and small labels (heavy strokes on Luckiest Guy cause overlap artifacts). Minimum 16 px |
+| Text sizing | fixed `TextSize` + `AutomaticSize`. No `TextScaled` on damage numbers or any animated text (it rebuilds glyphs at every size and spikes the frame time) |
+| Theme | one `StyleSheet` with design tokens (Roblox UI Styling, fully released), so colours and corner sizes change in one place |
+| Colours | Coins gold, Gems cyan, Crystals magenta. Buy buttons green, close × red. Rarity: Rare blue, Epic purple, Legendary gold, Mythic red, Secret rainbow gradient |
+| Colour-blind rule | colour never carries meaning alone: every rarity also has its own frame shape and icon, and the Spore bar's states also change the icon (more than 5% of people have colour-vision deficiency, Roblox accessibility guide) |
+| Contrast | every text/background pair passes a contrast ratio of at least 4.5 via `Color3:GetContrastRatio`, checked by a Studio self-test over the StyleSheet tokens **[TARGET]** |
+| Red dots | appear only for something **free to claim** (daily reward, free summon, quest reward, new hero in the index), never for a sale, so the dot keeps its meaning. PS99 uses red badges `#F71053` |
+
+## Settings (More → Settings; saved in the profile's `Settings`)
+
+Chosen from what the top games offer and what players ask for most (separate volume sliders, a low-graphics mode):
+
+| Setting | Default | Notes |
+|---|---|---|
+| Music volume / SFX volume | 50% / 80% **[TUNE]** | separate sliders, as asked on DevForum; Master volume is Roblox's own |
+| Low graphics mode | off; on automatically if `UserGameSettings.SavedQualityLevel` ≤ 3 **[TUNE]** | removes particles, other players' heroes and shadows (PS99 "Potato Mode", Blox Fruits "Fast Mode") |
+| Hide other players' heroes | off | PS99 "Show Other Pets" |
+| Damage numbers | on | Blox Fruits "Damage Counter" |
+| Screen shake and hit-stop | follows `GuiService.ReducedMotionEnabled` | Roblox reduced-motion guidance |
+| Skip summon animation below | Legendary | Sol's RNG "cutscene skip rarity"; Mythic and Secret always play |
+| Show other players' rare pulls | on | turns off server announcements for that player only |
+
+The game also reads `GuiService.PreferredTextSize` (scales text through the StyleSheet) and `GuiService.PreferredTransparency` (multiplies panel background transparency). Language: Roblox automatic translation; all text goes through string keys so it can be localized later.
+
+## Offers without pop-up spam
+
+Roblox's guidance prefers a shop players open themselves over interruptions, and allows timed offers only with true timers. Value-triggered offers convert about 3.2× time-triggered ones (a mobile figure, secondhand, not Roblox data). Our rules:
+
+1. **One screen at join**, and it is never an offer: Dojo earnings + the daily login reward on one card with one "Collect" button. Update notes appear as a red dot on More, not a pop-up.
+2. **Offers only at decision points**, shown as one card inside a screen that appears anyway:
+
+| Trigger (the screen already open) | Card | Limit |
+|---|---|---|
+| Out-of-Spore screen | Keep Loot 29 R$ (or free by rewarded video once a day, when eligible) | every time; it is the screen's choice |
+| Out of Spore 3 times in a row within 10 m of the same depth | Deep Lungs pass card on the same screen (replaces nothing; Keep Loot stays) | once a day **[TUNE]** |
+| Zone 1 boss victory screen, at least 60 s after join | Starter Pack 49 R$ with a real 24 h timer | once per account |
+| Upgrades panel when no card is affordable after 3 banks in a row | 2× Coins pass card at the bottom of the panel | once per session **[TUNE]** |
+| Summon screen | Crystal packs in a strip under the summon buttons (hidden for restricted players) | always there; it is the shop |
+
+3. **Never during a delve, never covering the combat buttons, never more than one product card per 5 minutes outside the shop [TUNE].** Every card closes with one tap on a 44 px ×.
+4. **Shop** is a destination: passes, Crystals, potions, Server Luck, Trait Scrolls; season pass from update 3.
+5. **Timers are real** (no reset countdowns), as Roblox policy requires. Purchases cannot complete in the first 60 s in-experience (Roblox), which the rules above already respect.
+
+## FTUE (first 3 minutes), screen by screen
+
+| Time | What happens | What is shown |
+|---|---|---|
+| 0 s | spawn facing the lane | one arrow "→ Hold to cut" on the stick side |
+| < 3 s | first vine cut, coin pop and blip | coin counter appears |
+| 22 s (sim median) | first upgrade affordable | Upgrades card glows (no pop-up; the player is in the lane, so a small arrow points back to the hub) |
+| 45 s | free Epic summon (scripted) | summon reveal, then the hero joins the squad |
+| ~1:30 | first Spore warning | Spore bar pulses; one-line hint "Walk back to bank!" |
+| first bank | +50 Gems, Summon button appears | |
+| < 3:00 | second summon affordable | Summon button red dot (free to claim = allowed) |
+
+Each step is an `ftue_step` event ([10](10-launch-analytics.md)).

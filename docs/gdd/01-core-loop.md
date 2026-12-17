@@ -8,14 +8,14 @@ Part of the [GDD master](00-master.md). Numbers come from `tools/economy.json` a
 |---|---|---|
 | 1. Delve | Holds right (stick or D) in their own lane | Auto-swing cuts the vine columns in front of them. A column's HP is `60 × 1.091^d` and its coins are `15 × 1.0745^d × (1 + d/25)` at depth `d` metres. |
 | 2. Push or turn | Watches the Spore bar | Spore drains `1 + d/40` per second. Capacity is `25 + 4 × Lungs` seconds. The bar turns yellow at 50% and red at 30%. |
-| 3. Retreat | Walks left | Columns cut more than 20 s ago **[TUNE]** have grown back with 25% HP and pay 2× coins. Walking speed is 8 m/s. |
+| 3. Retreat | Walks left | Columns cut more than 20 s ago **[TUNE]** grow back with 25% of their HP and pay 50% of a fresh column's coins (twice the coins per HP; `regrow_hp` × `regrow_coin` in economy.json). Walking speed is 8 m/s. |
 | 4. Bank | Reaches the hub (x ≤ 0) | Banking is automatic: "+12.4M banked" pops up with a coin-burst sound (see [07](07-audio.md)). |
 | 5. Spend | Taps Upgrades / Summon | Buy or Buy Max on one vertical card list; see [04](04-economy-progression.md). |
 | 6. Boss | Reaches 100 m in the current zone | Heartroot fight. HP = 80 columns at the boss depth. The fight uses the Spore left after keeping enough for the walk home. |
 
 Running out of Spore: the player is pulled back to the hub and loses 100% of the unbanked bag. The out-of-Spore screen offers **Keep Loot** (29 R$, or free once a day by rewarded video when the game is eligible). This screen appears anyway; it is not a pop-up added for selling.
 
-Recall: hold Skill for 2.5 s standing still (cancelled if hit) to return with the full bag. Or tap **Recall Now** on the red-Spore warning and pay 25% of the bag. Both options sit on the existing Skill button, so no new button is added.
+**Recall** is the second custom button (the button budget is Skill + Recall + Jump; see [06](06-ux-hud-offers.md)). Hold it 2.5 s while standing still (cancelled if hit) to return with the full bag. While Spore is red (under 30%) a single tap is enough, but the trip costs 25% of the bag; the button then reads "Recall −25%". Skill only fires the Ultimate, so the two actions can never be confused.
 
 ## Why jumping matters (fixes GrassChopper's "jump is useless")
 
@@ -23,7 +23,7 @@ Recall: hold Skill for 2.5 s standing still (cancelled if hit) to return with th
 |---|---|---|
 | Thorn waves | From zone 1 at 40 m, a ground wave rolls toward the player every 6–9 s **[TUNE]** | Getting hit costs 4 s of Spore |
 | Aerial gem pods | Floating pods at 3–5 studs height, 1 per ~15 m | 5–15 Gems each; the main free Gem source besides playtime |
-| Slam | Press Jump again in the air | Damage = 3 × swing damage over a 6-stud width; the only attack that hits the boss's glowing weak point (×3) |
+| Slam | Press Jump again in the air | Damage = 3 × swing damage over a 6-stud width; the only attack that hits the boss's glowing weak point (×3). Server check: player in Freefall and at least 1 s (`slam_cooldown_s`) since the last Slam |
 
 ## Zones (V1 ships zones 1–2)
 
@@ -33,11 +33,11 @@ Recall: hold Skill for 2.5 s standing still (cancelled if hit) to return with th
 | 2 Thornmarsh | 100–200 m | thorn waves + hanging thorns (jump timing) | Heartroot Elder | Blade Tier 3 (×7) + Rebirth unlocked |
 | 3–5 | Saturday updates | darkness, aerial crystals, boss rush | | |
 
-The Blade Tier jump came from the simulator. Without it, zone 2 took 209 minutes (median), a GrassChopper-style grind. With ×7, the median player beats zone 2's boss at 97 min.
+The Blade Tier jump came from the simulator. Without it, zone 2 took 209 minutes (median), a GrassChopper-style grind. With ×7, the median player beats zone 2's boss at 79 min (sim v4).
 
 ## Squad behaviour
 
-Up to 3 heroes (4 with the pass) walk behind the player in a line, 2 studs apart. Each attacks the nearest column in front of the player every 0.8 s with its archetype effect, adding its rarity bonus to damage ([03](03-heroes-summons.md)). The lead hero's Ultimate charges by 1% per column cut. At 100% the Skill button glows, and tapping it fires the Ultimate.
+Up to 3 heroes (4 with the pass) walk behind the player in a line, 2 studs apart. Each plays its archetype attack on the nearest column every 0.8 s. **These attacks are visual only:** a hero's damage is already counted in the swing formula as its hero bonus ([02](02-combat-math.md)), so the server runs no separate hero loop and the simulator matches the game. The lead hero's Ultimate charges by 1% per column cut. At 100% the Skill button glows, and tapping it fires the Ultimate.
 
 ## Auto-Delve (decided in round 2: 5 of 7 reviewers for free, 1 for a battery, 1 against)
 
@@ -47,4 +47,4 @@ Up to 3 heroes (4 with the pass) walk behind the player in a line, 2 studs apart
 
 ## Server event: Mega-Pod (every 15 min **[TUNE]**)
 
-A shared lane opens in the hub for 90 s. A giant pod must be carried from 60 m to the hub (the carrier moves 30% slower, and anyone can take over carrying). Players clear the vines ahead. Reward for everyone present: 50 Gems + 15 min of ×2 server luck. Every player gets the same reward, so there is nothing to steal.
+A shared lane opens in the hub for 90 s. A giant pod must be carried from 60 m to the hub (the carrier moves 30% slower, and anyone can take over carrying). Players clear the vines ahead. Reward for everyone present: 50 Gems + 15 min of +100% server luck (added to the additive luck bucket, see [03](03-heroes-summons.md)). Every player gets the same reward, so there is nothing to steal.
