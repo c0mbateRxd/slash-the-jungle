@@ -1,0 +1,30 @@
+first upgrade (s): median 22
+hold 1K    p10     2.0  median     2.8  p90     3.6 min   (reached by 30/30)
+hold 1M    p10     9.3  median    11.6  p90    12.7 min   (reached by 30/30)
+boss1_r0   p10    10.2  median    13.4  p90    15.9 min   (reached by 30/30)
+hold 1B    p10    20.6  median    27.6  p90    31.8 min   (reached by 30/30)
+boss2_r0   p10    61.6  median    76.4  p90   118.4 min   (reached by 30/30)
+rebirth1   p10    70.6  median    90.3  p90   122.2 min   (reached by 30/30)
+rebirth2   p10   105.9  median   142.5  p90   180.6 min   (reached by 30/30)
+hold 1T    p10   119.6  median   144.4  p90   180.9 min   (reached by 30/30)
+rebirth3   p10   143.1  median   184.0  p90   226.4 min   (reached by 30/30)
+rebirth5   p10   268.0  median   330.2  p90   376.4 min   (reached by 30/30)
+hold 1Qa   p10   354.9  median   422.7  p90   466.5 min   (reached by 30/30)
+offline Dojo income / previous day's active income: median 0.26, p90 0.67
+unique heroes owned (median): 8.0
+squad bonus sum (median): 5.43
+== pass_coin_mult=2
+boss1_r0   p10     6.3  median     7.9  p90     9.3 min   (reached by 30/30)
+rebirth5   p10   174.2  median   212.3  p90   246.9 min   (reached by 30/30)
+== pass_luck_mult=2
+boss1_r0   p10     9.1  median    11.7  p90    15.7 min   (reached by 30/30)
+rebirth5   p10   242.6  median   301.1  p90   351.3 min   (reached by 30/30)
+== pass_spore_mult=1.5
+boss1_r0   p10     8.8  median    11.4  p90    12.7 min   (reached by 30/30)
+rebirth5   p10   182.2  median   213.2  p90   241.3 min   (reached by 30/30)
+== vip_luck_mult=1.2 vip_gem_mult=1.25 vip_daily_gems=500
+boss1_r0   p10     7.5  median    10.3  p90    13.4 min   (reached by 30/30)
+rebirth5   p10   242.8  median   288.8  p90   310.4 min   (reached by 30/30)
+== pass_coin_mult=2 pass_luck_mult=2 vip_luck_mult=1.2 vip_gem_mult=1.25 vip_daily_gems=500
+boss1_r0   p10     4.6  median     6.1  p90     7.0 min   (reached by 30/30)
+rebirth5   p10   144.8  median   166.6  p90   183.6 min   (reached by 30/30)

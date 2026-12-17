@@ -1,6 +1,6 @@
 # 04 · Economy and Progression
 
-Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v4-results.txt`.
+Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v5-results.txt` (every row below is in that file).
 
 ## Upgrade cards (one vertical list; Buy and Buy Max; cheapest affordable card on top)
 
@@ -18,7 +18,9 @@ Buy Max uses the closed-form sum from Kongregate's "Math of Idle Games": `cost =
 |---|---|---|
 | Coins (K…Qa) | cutting, banking, Dojo, regrown columns (50% coins for 25% HP) | upgrade cards, Rebirth |
 | Gems | 4/min of active play, 150 per first boss kill (25 after a Rebirth), 300 daily, 50 at the first bank, aerial pods, Mega-Pods, duplicate overflow (10–500), VIP +25% and 500/day | summons (50) |
-| Free summons | a scripted Epic at 45 s (FTUE), 1 free summon every 4 h (simulator assumes 2 claimed a day), a Legendary on login day 7 (Hayate Tidecutter, a fixed hero) | |
+| Free summons | a scripted Epic at 45 s (FTUE), 1 free summon every 4 h (simulator assumes 2 claimed a day) | |
+| Login streak | days 1–6: 300 Gems each; day 7: Hayate Tidecutter the first week, 1,000 Gems after; a missed day restarts at day 1 | |
+| Codes | Gems from codes listed in `LiveOps/Schedule` (player-count codes, 08); one use per account | |
 | Crystals (paid) | Robux packs, the starter pack | summons (50); same odds and pity as Gems |
 | Trait Scrolls | 5 per first-time boss kill, Mega-Pods, packs | trait rolls |
 
@@ -37,17 +39,17 @@ Simulator check (v4): offline income is a median 0.26× the previous day's activ
 | Milestone | p10 | median | p90 |
 |---|---|---|---|
 | First upgrade | | 22 s | |
-| Hold 1K | 2.0 min | 2.5 min | 3.6 min |
-| Hold 1M | 9.2 | 11.5 | 12.7 |
-| Zone 1 boss | 10.2 | 13.5 | 15.9 |
-| Hold 1B | 20.6 | 27.6 | 31.4 |
-| Zone 2 boss | 61.6 | 78.9 | 118.4 |
-| Rebirth 1 | 70.6 | 93.7 | 122.2 |
-| Rebirth 2 | 105.9 | 142.5 | 176.9 |
-| Hold 1T | 117.0 | 144.5 | 180.9 |
-| Rebirth 3 | 143.7 | 183.7 | 226.4 |
-| Rebirth 5 | 268.2 | 326.8 | 365.8 |
-| Hold 1Qa | 356.1 | 423.4 | 463.7 |
+| Hold 1K | 2.0 min | 2.8 min | 3.6 min |
+| Hold 1M | 9.3 | 11.6 | 12.7 |
+| Zone 1 boss | 10.2 | 13.4 | 15.9 |
+| Hold 1B | 20.6 | 27.6 | 31.8 |
+| Zone 2 boss | 61.6 | 76.4 | 118.4 |
+| Rebirth 1 | 70.6 | 90.3 | 122.2 |
+| Rebirth 2 | 105.9 | 142.5 | 180.6 |
+| Hold 1T | 119.6 | 144.4 | 180.9 |
+| Rebirth 3 | 143.1 | 184.0 | 226.4 |
+| Rebirth 5 | 268.0 | 330.2 | 376.4 |
+| Hold 1Qa | 354.9 | 422.7 | 466.5 |
 
 At 60 min a day (the ranking cap), Rebirth 5 lands on about day 5–6. **The first Saturday update (zone 3) must ship by day 7.**
 
@@ -55,15 +57,15 @@ At 60 min a day (the ranking cap), Rebirth 5 lands on about day 5–6. **The fir
 
 | Setup | Rebirth 5 | Change |
 |---|---|---|
-| No passes | 326.8 | |
-| 2× Coins | 212.3 | −35% |
-| Lucky Summoner ×2 | 300.2 | −8% |
-| Deep Lungs (Spore ×1.5) | 219.8 | −33% |
-| VIP (Gems +25%, 500/day) | 295.4 | −10% |
-| 2× Coins + Lucky + VIP luck (×2.4) | 188.7 | −42% |
+| No passes | 330.2 | |
+| 2× Coins | 212.3 | −36% |
+| Lucky Summoner ×2 | 301.1 | −9% |
+| Deep Lungs (Spore ×1.5) | 213.2 | −35% |
+| VIP (luck ×1.2, Gems +25%, 500/day) | 288.8 | −13% |
+| 2× Coins + Lucky + VIP | 166.6 | −50% |
 
 Reading: 2× Coins is a real speed-up but gates nothing (a free player gets the same content about 2 days later). Lucky Summoner barely changes progress; its value is chasing Secret heroes, so the shop text sells it as "rarer heroes", not "faster".
 
 ## What the simulator does not model yet (known gaps)
 
-Jumping, Slam and aerial pod Gems, Auto-Delve at 50%, Mega-Pod rewards, potions and server boosts, the friend bonus, and real player skill. (Since v4 the simulator models hero identity, Awakening stars, duplicate overflow, Shiny, traits, the 45 s Epic, free summons, the day-7 Legendary and VIP Gems.) Each one speeds progress, so real players will be faster than the table. That is the safe side for a game whose risk is running out of content. Recheck with telemetry from the soft launch (§10).
+Jumping, Slam and aerial pod Gems, Auto-Delve at 50%, Mega-Pod rewards, potions and server boosts, the friend bonus, and real player skill. (Since v4–v5 the simulator models trait pity, VIP luck, hero identity, Awakening stars, duplicate overflow, Shiny, traits, the 45 s Epic, free summons, the day-7 Legendary and VIP Gems.) Each one speeds progress, so real players will be faster than the table. That is the safe side for a game whose risk is running out of content. Recheck with telemetry from the soft launch (§10).

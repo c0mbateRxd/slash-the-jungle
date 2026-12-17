@@ -26,6 +26,8 @@ Read this before planning or building. Add a line whenever a mistake costs a rer
 
 | Date | What went wrong | Root cause | Rule now |
 |---|---|---|---|
+| 2026-12-18 | 6 of 7 round-4 reviewers found pass numbers in 04 that no saved sim file contained | Ran variants in the terminal and typed results into the doc | Every number quoted from the sim must be in the saved results file; run variants with `> results.txt` |
+| 2026-12-18 | Round 4 found ~20 gameplay numbers only in prose (hazards, Ultimates, Mega-Pod) | Wrote mechanics as text first and never moved values to economy.json | Write the number into economy.json first, then quote it |
 | 2026-12-18 | Adding duplicate merging cut offline income from 0.28 to 0.04 of active income | The sim used rarity as hero identity, so all Rares merged into one hero and the Dojo had almost no heroes left | Model real identities (roster per rarity) before tuning anything that counts heroes; rerun the offline share after any hero change |
 | 2026-12-18 | 4 of 7 round-3 reviewers found the hero formula multiplied the whole damage by hero mods, and 01 said heroes attack on their own | The doc formula was written by hand, not copied from the sim; the "visual only" decision was never written down | Write each formula once in 02 in the sim's exact shape; state what is visual |
 | 2026-12-18 | The receipt flow would time out most purchases | Waited for ProfileStore's periodic auto-save without calling `Profile:Save()` | After granting, call `Profile:Save()` and then wait for `LastSavedData` |

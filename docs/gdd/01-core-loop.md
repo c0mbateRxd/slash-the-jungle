@@ -41,10 +41,11 @@ Up to 3 heroes (4 with the pass) walk behind the player in a line, 2 studs apart
 
 ## Auto-Delve (decided in round 2: 5 of 7 reviewers for free, 1 for a battery, 1 against)
 
-**Decision:** unlocked free after the zone 1 boss. It walks to 80% of your best depth and returns safely, earning **50% [TUNE]** of what active play earns. It appears as a toggle in the hub's Delve panel, not as a combat button.
+**Decision:** unlocked free after the zone 1 boss. It can be switched on or off only in the hub, from a toggle in the Delve panel (not a combat button). While on, the client's autopilot holds Move right to `max(10 m, 80% of best depth this life)`, then walks home with a 1.2× Spore safety margin, banks and repeats. Cuts go through the normal `CutBatch` checks; the server pays **50% [TUNE]** of the coins and **no** playtime Gems while the flag is set. Auto skips bosses, Ultimates, pods and regrown columns, and stops if a hazard hits twice in one run (the player must be playing to dodge).
 **Why:** APL players expect Auto, and Mega-Pod events need players online. Ranking ignores playtime past 60 min a day, so AFK time doesn't help ranking but doesn't hurt it either. Half-rate earnings keep active play the best way to progress (this answers APL's "AFK slop" complaint).
 **Counter-argument kept on record:** zoom-out said Auto weakens our "active control" difference. The 50% rate is our answer. Telemetry tags every run `is_auto` so the split can be measured.
 
 ## Server event: Mega-Pod (every 15 min **[TUNE]**)
 
-A shared lane opens in the hub for 90 s. A giant pod must be carried from 60 m to the hub (the carrier moves 30% slower, and anyone can take over carrying). Players clear the vines ahead. Reward for everyone present: 50 Gems + 15 min of +100% server luck (added to the additive luck bucket, see [03](03-heroes-summons.md)). Every player gets the same reward, so there is nothing to steal.
+A shared lane opens from a portal in the hub for 90 s; players already delving see a timer in the top bar and can walk back to join (nobody is pulled out of a run). The 60 m lane has 60 columns that each need **6 hits** whatever the damage, so a new player and a Rebirth 5 player help equally. The pod sits at 60 m: whoever touches it first carries it (30% slower). If the carrier stands still for 3 s, the pod drops and anyone can pick it up. The server owns the shared lane and sends `MegaPodState` to everyone at 5 Hz.
+Reward if the pod reaches the hub in time, for every player who cut at least 1 column or carried for 5 s: 50 Gems, 2 Trait Scrolls and 15 min of +100% server luck. If the timer ends first, nobody gets anything. Every player gets the same reward, so there is nothing to steal.

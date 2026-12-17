@@ -30,7 +30,7 @@ All touch targets are at least 44 × 44 px with at least 8 px between them (rese
 
 - **In the lane** only the top bar and the three combat buttons show. Menu buttons hide, so nothing can be tapped by mistake mid-run.
 - **In the hub** the 4 menu buttons appear on the right edge, and the **Upgrades panel opens by itself** as a side panel after each bank (not a pop-up; it collapses with one tap and stays collapsed if the player collapses it twice). Bank → buy an upgrade = 1 tap.
-- **More [≡]** drawer: Settings, Codes, Index (hero collection), Quests, Update notes. APL puts its secondary items in a "More" menu; DevForum creators report cluttered mobile HUDs using 40–50% of the screen.
+- **More [≡]** drawer: Settings, Codes, Index (hero collection), Update notes. (Quests are cut from V1; round 4.) APL puts its secondary items in a "More" menu; DevForum creators report cluttered mobile HUDs using 40–50% of the screen.
 - `ScreenGui.ScreenInsets = CoreUISafeInsets` on every interactive ScreenGui, so nothing sits under a notch or the Roblox menu.
 
 ### Tap counts **[TARGET]**
@@ -54,7 +54,7 @@ All touch targets are at least 44 × 44 px with at least 8 px between them (rese
 | Colours | Coins gold, Gems cyan, Crystals magenta. Buy buttons green, close × red. Rarity: Rare blue, Epic purple, Legendary gold, Mythic red, Secret rainbow gradient |
 | Colour-blind rule | colour never carries meaning alone: every rarity also has its own frame shape and icon, and the Spore bar's states also change the icon (more than 5% of people have colour-vision deficiency, Roblox accessibility guide) |
 | Contrast | every text/background pair passes a contrast ratio of at least 4.5 via `Color3:GetContrastRatio`, checked by a Studio self-test over the StyleSheet tokens **[TARGET]** |
-| Red dots | appear only for something **free to claim** (daily reward, free summon, quest reward, new hero in the index), never for a sale, so the dot keeps its meaning. PS99 uses red badges `#F71053` |
+| Red dots | appear only for something **free to claim** (daily reward, free summon, new hero in the index), never for a sale, so the dot keeps its meaning. PS99 uses red badges `#F71053` |
 
 ## Settings (More → Settings; saved in the profile's `Settings`)
 
@@ -70,7 +70,7 @@ Chosen from what the top games offer and what players ask for most (separate vol
 | Skip summon animation below | Legendary | Sol's RNG "cutscene skip rarity"; Mythic and Secret always play |
 | Show other players' rare pulls | on | turns off server announcements for that player only |
 
-The game also reads `GuiService.PreferredTextSize` (scales text through the StyleSheet) and `GuiService.PreferredTransparency` (multiplies panel background transparency). Language: Roblox automatic translation; all text goes through string keys so it can be localized later.
+The Squad panel shows a one-line Dojo summary ("Dojo: 6 heroes · 1.2M an hour") so players can see what the auto-filled Dojo earns. The game also reads `GuiService.PreferredTextSize` (scales text through the StyleSheet) and `GuiService.PreferredTransparency` (multiplies panel background transparency). Language: Roblox automatic translation (AutoLocalize) only in V1.
 
 ## Offers without pop-up spam
 
@@ -87,9 +87,10 @@ Roblox's guidance prefers a shop players open themselves over interruptions, and
 | Upgrades panel when no card is affordable after 3 banks in a row | 2× Coins pass card at the bottom of the panel | once per session **[TUNE]** |
 | Summon screen | Crystal packs in a strip under the summon buttons (hidden for restricted players) | always there; it is the shop |
 
-3. **Never during a delve, never covering the combat buttons, never more than one product card per 5 minutes outside the shop [TUNE].** Every card closes with one tap on a 44 px ×.
-4. **Shop** is a destination: passes, Crystals, potions, Server Luck, Trait Scrolls; season pass from update 3.
-5. **Timers are real** (no reset countdowns), as Roblox policy requires. Purchases cannot complete in the first 60 s in-experience (Roblox), which the rules above already respect.
+3. Offer state ("3 banks in a row", "collapsed twice") is kept for the session only; the Starter Pack and the once-a-day Deep Lungs card are saved (`StarterPack`, `LastLungsOfferUtc`).
+4. **Never during a delve, never covering the combat buttons, never more than one product card per 5 minutes outside the shop [TUNE].** Every card closes with one tap on a 44 px ×.
+5. **Shop** is a destination: passes, Crystals, potions, Server Luck, Trait Scrolls; season pass from update 3.
+6. **Timers are real** (no reset countdowns), as Roblox policy requires. Purchases cannot complete in the first 60 s in-experience (Roblox), which the rules above already respect.
 
 ## FTUE (first 3 minutes), screen by screen
 
@@ -97,7 +98,7 @@ Roblox's guidance prefers a shop players open themselves over interruptions, and
 |---|---|---|
 | 0 s | spawn facing the lane | one arrow "→ Hold to cut" on the stick side |
 | < 3 s | first vine cut, coin pop and blip | coin counter appears |
-| 22 s (sim median) | first upgrade affordable | Upgrades card glows (no pop-up; the player is in the lane, so a small arrow points back to the hub) |
+| 22 s (sim median) | first upgrade affordable | a small arrow at the screen edge points back to the hub (menus are hidden in the lane); the Upgrades card glows when the player arrives |
 | 45 s | free Epic summon (scripted) | summon reveal, then the hero joins the squad |
 | ~1:30 | first Spore warning | Spore bar pulses; one-line hint "Walk back to bank!" |
 | first bank | +50 Gems, Summon button appears | |

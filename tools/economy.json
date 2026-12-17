@@ -1,29 +1,326 @@
 {
-  "_note": "Single source of economy numbers, display units. Moves to src/shared/Config/Economy.json at M1 (Rojo syncs JSON as a ModuleScript). tools/econ_sim.py reads this file.",
-  "walk_mps": 8.0,
-  "vine_hp0": 60.0, "vine_hp_growth": 1.091,
-  "coin0": 15.0, "coin_growth": 1.0745, "depth_bonus_div": 25.0,
-  "regrow_s": 20.0, "regrow_hp": 0.25, "regrow_coin": 2.0,
-  "spore_base_s": 25, "spore_per_lungs_s": 4, "drain_div": 40.0,
-  "blade_dmg0": 20.0, "blade_dmg_growth": 1.148, "blade_cost0": 90, "blade_cost_growth": 1.226,
-  "width_every": 5, "width_max": 6,
-  "lungs_cost0": 200, "lungs_cost_growth": 1.276,
-  "speed_cost0": 500, "speed_cost_growth": 1.35, "speed_max": 20, "swing_base": 2.0, "swing_per_lvl": 0.05,
-  "crit_chance": 0.05, "crit_mult": 2.0,
-  "zone_len_m": 100, "boss_cols": 80, "blade_tier_mult": 7.0,
-  "rebirth_cost0": 190000000000.0, "rebirth_cost_growth": 7.0, "rebirth_add": 0.5, "rebirth_luck": 0.05,
-  "gems_per_min": 4, "gems_boss_first": 150, "gems_boss_repeat": 25, "gems_daily": 300, "gems_first_bank": 50,
-  "summon_cost": 50,
-  "odds": [["Rare", 0.7444, 0.10, 1], ["Epic", 0.20, 0.30, 3], ["Legendary", 0.05, 0.80, 10], ["Mythic", 0.0055, 2.0, 40], ["Secret", 0.0001, 6.0, 200]],
-  "luck_affects_from": "Legendary", "luck_cap": 10.0,
-  "pity_legendary": 50, "pity_mythic": 400,
-  "squad_size": 3, "roster": [3, 2, 1, 1, 1], "dojo_slots": 6, "dojo_rate": 0.003, "offline_share_target": 0.25, "offline_cap_h": 8, "play_min_per_day": 60, "pass_coin_mult": 1.0, "pass_luck_mult": 1.0, "pass_spore_mult": 1.0, "vip_gem_mult": 1.0, "vip_daily_gems": 0,
-  "awaken_per_star": 0.25, "awaken_max": 5, "shiny_chance": 0.01, "shiny_mult": 1.5,
-  "traits": [["Keen", 0.40, 1.10], ["Sharp", 0.30, 1.20], ["Fierce", 0.20, 1.35], ["Titan", 0.09, 1.60], ["Ancient", 0.009, 2.00], ["Rootborn", 0.001, 3.00]],
-  "trait_pity": 1500, "trait_scrolls_per_boss_first": 5,
-  "ftue_epic_s": 45, "free_summon_h": 4, "login_day7_rarity": "Legendary",
-  "slam_cooldown_s": 1.0, "slam_mult": 3.0, "boss_weakpoint_mult": 3.0,
-  "regrow_coin_note": "regrown column pays regrow_coin x regrow_hp = 0.5x a full column's coins (2x coins per HP)",
-  "boss_note": "bosses are a wall: cut width applies, like vine columns",
-  "dupe_overflow_gems": [10, 25, 50, 150, 500], "free_summons_per_day_assumed": 2
+ "_note": "Single source of economy numbers, display units. Moves to src/shared/Config/Economy.json at M1 (Rojo syncs JSON as a ModuleScript). tools/econ_sim.py reads this file.",
+ "walk_mps": 8.0,
+ "vine_hp0": 60.0,
+ "vine_hp_growth": 1.091,
+ "coin0": 15.0,
+ "coin_growth": 1.0745,
+ "depth_bonus_div": 25.0,
+ "regrow_s": 20.0,
+ "regrow_hp": 0.25,
+ "regrow_coin": 2.0,
+ "spore_base_s": 25,
+ "spore_per_lungs_s": 4,
+ "drain_div": 40.0,
+ "blade_dmg0": 20.0,
+ "blade_dmg_growth": 1.148,
+ "blade_cost0": 90,
+ "blade_cost_growth": 1.226,
+ "width_every": 5,
+ "width_max": 6,
+ "lungs_cost0": 200,
+ "lungs_cost_growth": 1.276,
+ "speed_cost0": 500,
+ "speed_cost_growth": 1.35,
+ "speed_max": 20,
+ "swing_base": 2.0,
+ "swing_per_lvl": 0.05,
+ "crit_chance": 0.05,
+ "crit_mult": 2.0,
+ "zone_len_m": 100,
+ "boss_cols": 80,
+ "blade_tier_mult": 7.0,
+ "rebirth_cost0": 190000000000.0,
+ "rebirth_cost_growth": 7.0,
+ "rebirth_add": 0.5,
+ "rebirth_luck": 0.05,
+ "gems_per_min": 4,
+ "gems_boss_first": 150,
+ "gems_boss_repeat": 25,
+ "gems_daily": 300,
+ "gems_first_bank": 50,
+ "summon_cost": 50,
+ "odds": [
+  [
+   "Rare",
+   0.7444,
+   0.1,
+   1
+  ],
+  [
+   "Epic",
+   0.2,
+   0.3,
+   3
+  ],
+  [
+   "Legendary",
+   0.05,
+   0.8,
+   10
+  ],
+  [
+   "Mythic",
+   0.0055,
+   2.0,
+   40
+  ],
+  [
+   "Secret",
+   0.0001,
+   6.0,
+   200
+  ]
+ ],
+ "luck_affects_from": "Legendary",
+ "luck_cap": 10.0,
+ "pity_legendary": 50,
+ "pity_mythic": 400,
+ "squad_size": 3,
+ "roster": [
+  3,
+  2,
+  1,
+  1,
+  1
+ ],
+ "dojo_slots": 6,
+ "dojo_rate": 0.003,
+ "offline_share_target": 0.25,
+ "offline_cap_h": 8,
+ "play_min_per_day": 60,
+ "pass_coin_mult": 1.0,
+ "pass_luck_mult": 1.0,
+ "pass_spore_mult": 1.0,
+ "vip_gem_mult": 1.0,
+ "vip_daily_gems": 0,
+ "awaken_per_star": 0.25,
+ "awaken_max": 5,
+ "shiny_chance": 0.01,
+ "shiny_mult": 1.5,
+ "traits": [
+  [
+   "Keen",
+   0.4,
+   1.1
+  ],
+  [
+   "Sharp",
+   0.3,
+   1.2
+  ],
+  [
+   "Fierce",
+   0.2,
+   1.35
+  ],
+  [
+   "Titan",
+   0.09,
+   1.6
+  ],
+  [
+   "Ancient",
+   0.009,
+   2.0
+  ],
+  [
+   "Rootborn",
+   0.001,
+   3.0
+  ]
+ ],
+ "trait_pity": 1500,
+ "trait_scrolls_per_boss_first": 5,
+ "ftue_epic_s": 45,
+ "free_summon_h": 4,
+ "login_day7_rarity": "Legendary",
+ "slam_cooldown_s": 1.0,
+ "slam_mult": 3.0,
+ "boss_weakpoint_mult": 3.0,
+ "regrow_coin_note": "regrown column pays regrow_coin x regrow_hp = 0.5x a full column's coins (2x coins per HP)",
+ "boss_note": "bosses are a wall: cut width applies, like vine columns",
+ "dupe_overflow_gems": [
+  10,
+  25,
+  50,
+  150,
+  500
+ ],
+ "free_summons_per_day_assumed": 2,
+ "vip_luck_mult": 1.0,
+ "_doc_live_keys": "Keys below are used by the game (not all by the simulator). Pass values in sim runs are overrides, e.g. pass_luck_mult=2.",
+ "passes": {
+  "vip": {
+   "luck_mult": 1.2,
+   "gem_mult": 1.25,
+   "daily_gems": 500
+  },
+  "coins2x": {
+   "coin_mult": 2
+  },
+  "lucky": {
+   "luck_mult": 2
+  },
+  "extra_slot": {
+   "squad_add": 1
+  },
+  "deep_lungs": {
+   "spore_mult": 1.5
+  }
+ },
+ "potions": {
+  "luck50": {
+   "luck_add": 0.5,
+   "seconds": 900
+  },
+  "luck100": {
+   "luck_add": 1.0,
+   "seconds": 900
+  },
+  "max_remaining_s": 3600
+ },
+ "server_luck": {
+  "luck_add": 1.0,
+  "seconds": 900
+ },
+ "admin_abuse_luck_add": 4.0,
+ "recall": {
+  "hold_s": 2.5,
+  "red_spore_frac": 0.3,
+  "tap_fee": 0.25
+ },
+ "auto_delve": {
+  "coin_mult": 0.5,
+  "depth_frac": 0.8,
+  "min_depth_m": 10,
+  "gems_per_min": 0
+ },
+ "hazards": {
+  "thorn_start_m": 40,
+  "thorn_interval_s": [
+   6,
+   9
+  ],
+  "thorn_speed_mps": 12,
+  "thorn_height_studs": 2.5,
+  "thorn_spore_loss_s": 4,
+  "thorn_warn_s": 0.8,
+  "hanging_spacing_m": 18,
+  "hanging_height_studs": 7,
+  "hanging_spore_loss_s": 4,
+  "hit_window_s": 0.3
+ },
+ "pods": {
+  "first_m": 10,
+  "spacing_m": 15,
+  "height_studs": 4,
+  "gems_base": 5,
+  "gems_per_20m": 1,
+  "gems_max": 15,
+  "claim_reach_studs": 6
+ },
+ "ultimate": {
+  "cuts_to_charge": 100,
+  "rarity_mult": [
+   1,
+   1.5,
+   2,
+   3,
+   5
+  ],
+  "templates": {
+   "slash": {
+    "mult": 4,
+    "range_m": 12
+   },
+   "projectile": {
+    "mult": 4,
+    "range_m": 20
+   },
+   "dash": {
+    "mult": 3,
+    "move_m": 10
+   },
+   "field": {
+    "damage_mult": 2,
+    "seconds": 5
+   }
+  },
+  "overrides": {
+   "rootking_eon": {
+    "move_m": 40
+   }
+  }
+ },
+ "boss": {
+  "weak_open_s": 2.5,
+  "weak_cycle_s": 8,
+  "weak_height_studs": 4,
+  "weak_hits_per_window": 1,
+  "hp_resets_on_leave": true
+ },
+ "megapod": {
+  "interval_s": 900,
+  "duration_s": 90,
+  "lane_m": 60,
+  "hits_per_column": 6,
+  "carrier_slow": 0.3,
+  "drop_after_idle_s": 3,
+  "min_carry_s": 5,
+  "reward_gems": 50,
+  "reward_scrolls": 2,
+  "reward_luck_add": 1.0,
+  "reward_luck_s": 900
+ },
+ "friends": {
+  "coin_bonus_each": 0.1,
+  "coin_bonus_max": 0.3
+ },
+ "login": {
+  "day_gems": 300,
+  "day7_first_week": "hayate_tidecutter",
+  "day7_after_gems": 1000
+ },
+ "zones": [
+  {
+   "id": 1,
+   "depth": [
+    0,
+    100
+   ],
+   "drain_mult": 1.0,
+   "tier_mult": 7,
+   "hazard": "thorn_wave"
+  },
+  {
+   "id": 2,
+   "depth": [
+    100,
+    200
+   ],
+   "drain_mult": 1.0,
+   "tier_mult": 7,
+   "hazard": "thorn_wave+hanging"
+  }
+ ],
+ "offers": {
+  "min_gap_s": 300,
+  "lungs_card_runs": 3,
+  "lungs_card_depth_m": 10,
+  "coins_card_banks": 3
+ },
+ "limits": {
+  "cut_batches_per_s": 5,
+  "reach_slack_studs": 4,
+  "kick_slack_studs": 20,
+  "kick_count": 10,
+  "kick_window_s": 10,
+  "bucket_s": 2,
+  "maxx_speed_slack": 1.15,
+  "summon_per_s": 2,
+  "code_per_s": 0.5,
+  "trait_roll_per_s": 2
+ },
+ "receipt_wait_s": 15
 }

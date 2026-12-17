@@ -8,7 +8,7 @@ Part of the [GDD master](00-master.md). Sources: `docs/research/launch-2026-12.m
 |---|---|---|---|
 | Mega-Pod escort | every 15 min **[TUNE]**, 90 s | shared lane, carry a pod home, same reward for everyone | round 1; co-play days are a ranking signal |
 | Blood Bloom weather | every 60 min **[TUNE]**, 5 min | Shiny chance ×3 | Grow a Garden weather (Gold 1% ×20, Rainbow 0.1% ×50). Saturday update 1, not V1 |
-| Admin Abuse | Saturday, 30 min before the update | developer-triggered server luck ×5, a Mega-Pod rain | Steal a Brainrot, Grow a Garden. Caution: only 11% of GAG players liked its December admin event, so keep it short and generous |
+| Admin Abuse | Saturday, 30 min before the update | developer-triggered +4 server luck (additive, so base luck 1 becomes 5), Mega-Pods every 5 min | Steal a Brainrot, Grow a Garden. Caution: only 11% of GAG players liked its December admin event, so keep it short and generous |
 | Player-count codes | at 1K, 10K, 50K, 100K concurrent | Gem codes | APL |
 
 ## Weekly update (Saturday 20:00 UTC)
@@ -31,6 +31,6 @@ Warnings from the research:
 
 ## Event switching without republishing
 
-Event state comes from one DataStore key, `LiveOps/Schedule`, read at server start and every 5 min inside `pcall`. The developer edits it through Open Cloud. The key holds a list of `{eventId, startUtc, endUtc, minSchemaVersion, params}`. `params` may only use the 6 keys defined in `src/shared/Config/Events.luau`: `yieldMult`, `luckAdd`, `hazardEnabled`, `shinyMult` (Blood Bloom = 3), `lightRadius`, `gravityScale`. Missing keys take the defaults in `Events.luau`; a server older than `minSchemaVersion` ignores the event; a failed read keeps the last good schedule and logs `liveops_fetch_fail`. New content (heroes, zones) still needs a publish; switching events on and off does not.
+Event state comes from one DataStore key, `LiveOps/Schedule`, read at server start and every 5 min inside `pcall`. The developer edits it through Open Cloud. The key holds a list of `{eventId, startUtc, endUtc, minSchemaVersion, params}`. `params` may only use the keys defined in `src/shared/Config/Events.luau`: `yieldMult`, `luckAdd`, `hazardEnabled`, `shinyMult` (Blood Bloom = 3), `lightRadius` (darkness, week 1), and `enabledFeatures` (a list of pre-built feature flags such as `daily_shop`, `season_pass`, `boss_rush`). The same key also holds `codes: [{code, gems, expiresUtc}]`, so codes need no publish. Missing keys take the defaults in `Events.luau`; a server older than `minSchemaVersion` ignores the event; a failed read keeps the last good schedule and logs `liveops_fetch_fail`. New content (heroes, zones) still needs a publish; switching events on and off does not.
 
 Why a weekly plan is possible for one developer: GAG and SAB have about 12 developers each. Every **Code** item above is built before launch (M5) and only switched on later, so launch weeks need only config rows plus fixes.

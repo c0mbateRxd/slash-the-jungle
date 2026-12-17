@@ -45,3 +45,12 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Cut the `LiveOps/Schedule` poller (zoom-out) | Admin Abuse events without republishing are part of the weekly cadence; it is one `pcall`ed read every 5 min |
 | Starter Pack at the first bank instead of the zone 1 boss (inventive) | a reward moment converts better than an interruption at minute 2, and the boss at ~13.5 min still lands inside the first session |
 | Auto-Delve fuelled by active play (inventive) | adds a timer and HUD state; the flat 50% rate is simpler and measured by `is_auto` |
+
+## Rejected in round 4
+
+| Proposal | Rejected because |
+|---|---|
+| Turn luck above the cap into extra pity ticks (inventive) | adds hidden odds logic that must also be disclosed; greying out potions at the cap is simpler and honest |
+| Floor Dojo depth at 10 m after Rebirth (design) | `ColumnCoins(10)` is tiny either way; the confirm screen already warns |
+| Server-run Auto-Delve in `Lane.luau` (round 3 readiness) | the client autopilot reuses all `CutBatch` checks; the server only switches the coin rate |
+| Quests in V1 | no design existed and 4 reviewers flagged the gap; cut until a Saturday update designs them |

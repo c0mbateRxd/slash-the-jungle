@@ -34,7 +34,7 @@ Structure from Sol's RNG's published formula: `(((1 + Basic) × Bonus) + Special
 
 ## Two currencies (paid random items compliance)
 
-- **Gems**: earned only (playtime 4/min, aerial pods, bosses, daily login, quests, Mega-Pods). Summons with Gems are not paid random items.
+- **Gems**: earned only (playtime 4/min, aerial pods, bosses, daily login, Mega-Pods, codes, duplicate overflow). Summons with Gems are not paid random items.
 - **Crystals**: bought with Robux. 50 Crystals = 1 summon, with the same odds and **the same pity counters** as Gems (players keep their progress whichever currency they use).
 - If `PolicyService:GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted` is true: Crystal packs and paid Trait Scrolls are hidden for that player. The 49 R$ starter pack gives 500 **Gems** instead of Crystals, and that player can still buy passes. Restricted markets named by Roblox: AU, BE, NL, UK, BR.
 
@@ -52,7 +52,8 @@ Structure from Sol's RNG's published formula: `(((1 + Basic) × Bonus) + Special
 | Ancient | 0.9% | 2.00 |
 | Rootborn | 0.1% (1 in 1,000) | 3.00; pity at 1,500 rolls (one counter per account; AV's Monarch: 0.1%, pity 1,500) |
 
-Trait Scrolls: 5 for each first-time boss kill (simulated), plus Mega-Pods and packs.
+Trait Scrolls: 5 for each first-ever boss kill (simulated; tracked by `MaxZoneEverCleared`, which Rebirth never resets), 2 per Mega-Pod, and packs.
+Rolling: `RollTrait {uid}` spends a scroll and stores the result in `PendingTrait` (saved, so a disconnect never loses a paid roll). The player then keeps or discards it with `ConfirmTrait {accept}`; a new roll is blocked until the pending one is resolved. `Pity.trait` counts every roll, resets on any Rootborn, and at 1,500 the roll is Rootborn (simulated in v5).
 
 - **Shiny Secret Rootborn** = 1 in 10,000 × 100 × 1,000 = 1 in 1,000,000,000.
 - **Announcements:** above 1 in 1,000,000 → message to the whole server plus a screen flash for everyone. Above 1 in 100,000,000 → a message on every server via MessagingService. To stay inside publish limits at any server count, a server must first win a 10 s lock (`MemoryStoreService` sorted map key `GlobalAnnounce`, written with `UpdateAsync` only when empty, 10 s expiry); only the winner publishes, so the whole game sends at most 1 global message per 10 s. A losing server still shows its own in-server message. Sol's RNG threshold for global messages: 1 in 99,999,998.

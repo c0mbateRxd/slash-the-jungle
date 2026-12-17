@@ -31,7 +31,7 @@ cost = lambda n, l: round3(E[f"{n}_cost0"] * E[f"{n}_cost_growth"] ** l)  # read
 class Player:
     def __init__(s):
         s.lv = dict(blade=0, lungs=0, speed=0); s.rebirths = 0; s.heroes = []
-        s.pity_l = s.pity_m = 0; s.scrolls = 0; s.offline_share = []; s.day_active = 0.0; s.coins = s.gems = 0.0; s.zone_cleared = 0; s.best = 0
+        s.pity_l = s.pity_m = 0; s.scrolls = 0; s.pity_t = 0; s.offline_share = []; s.day_active = 0.0; s.coins = s.gems = 0.0; s.zone_cleared = 0; s.best = 0
     def hero_bonus(s, h):  # h = [rarity, shiny, stars, trait_mult]; mods apply to that hero's bonus only
         return E["odds"][h[0]][2] * (E["shiny_mult"] if h[1] else 1) * (1 + E["awaken_per_star"] * h[2]) * h[3]
     def squad(s): return sorted(s.heroes, key=s.hero_bonus, reverse=True)[:E["squad_size"]]
@@ -44,7 +44,7 @@ class Player:
         return dmg * sps * min(E["width_max"], 1 + s.lv["blade"] // E["width_every"])
     def spore(s): return (E["spore_base_s"] + E["spore_per_lungs_s"] * s.lv["lungs"]) * E["pass_spore_mult"]
     def coin_mult(s): return (1 + E["rebirth_add"] * s.rebirths) * E.get("pass_coin_mult", 1.0)
-    def luck(s): return (1 + E["rebirth_luck"] * s.rebirths) * E.get("pass_luck_mult", 1.0)
+    def luck(s): return (1 + E["rebirth_luck"] * s.rebirths) * E.get("pass_luck_mult", 1.0) * E["vip_luck_mult"]
     def dojo_per_s(s):
         idle = sorted(s.heroes, key=s.hero_bonus, reverse=True)[E["squad_size"]:E["squad_size"] + E["dojo_slots"]]
         return sum(E["odds"][h[0]][3] for h in idle) * E["dojo_rate"] * coin(s.best)  # base rarity factor only
@@ -96,9 +96,12 @@ def roll_traits(p, rng):
     """Spend trait scrolls on the best squad hero; keep the better trait."""
     while p.scrolls > 0 and p.heroes:
         p.scrolls -= 1; h = p.squad()[0]; r, acc = rng.random(), 0.0
+        p.pity_t += 1
         for name, ch, mult in E["traits"]:
             acc += ch
             if r < acc: break
+        if p.pity_t >= E["trait_pity"]: name, ch, mult = E["traits"][-1]  # forced top trait
+        if name == E["traits"][-1][0]: p.pity_t = 0
         h[3] = max(h[3], mult)
 
 def sim(seed=1, hours=10.0):

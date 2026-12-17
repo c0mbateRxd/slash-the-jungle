@@ -8,9 +8,9 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61�
 
 | Signal | Our feature | Telemetry event |
 |---|---|---|
-| Bounce < 60 s | first cut in under 3 s, first upgrade at 23 s (sim), free Epic at 45 s | `ftue_step` 1–4 |
+| Bounce < 60 s | first cut in under 3 s, first upgrade at 22 s (sim v5), free Epic at 45 s | `ftue_step` 1–4 |
 | Bounce 61–180 s | Spore lesson 1:30, first bank + 50 Gems, second summon before 3:00 | `ftue_step` 5–8 |
-| Playtime | zone 1 boss at 14 min (sim) | `delve_end`, `boss_kill` |
+| Playtime | zone 1 boss at 13.4 min (sim v5) | `delve_end`, `boss_kill` |
 | Play days | 8 h Dojo cap, daily login (day 7 = Legendary), free summon every 4 h, Saturday updates | `session_start` with `days_since_last` |
 | Co-play | Mega-Pod, +10% coins per friend in the server (max +30%) | `megapod_join`, `friends_in_server` |
 | Spend days | daily shop (week 2), starter pack | `offer_view`, `offer_buy` |
@@ -18,7 +18,7 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61�
 ## Telemetry (`Telemetry.luau`, from M1; Roblox AnalyticsService funnels and custom events)
 
 Every event carries the same envelope: `session_id`, `place_version`, `schema_version` (so a spike can be traced to one build at 3 AM).
-Event families: `ftue_step`, `delve_end` (`reason`: bank/death/recall, `depth`, `bag`, `is_auto`), `boss_kill`, `rebirth`, `upgrade_buy`, `summon_roll` (`currency`, `final_luck`, `pity_leg`, `pity_myth`, `rarity`), `receipt` (`result`, `product`, `save_ms`), `offer_view`, `offer_buy`, `dojo_claim` (`seconds_away`, `amount`), `cut_reject` (`reason`), `announce_fail`, `liveops_fetch_fail`, `schema_mismatch_kick`, `perf_sample` (p95 frame ms, sampled once a minute). That is 16 event names, inside the limit of 100 (13).
+Event families: `session_start` (`days_since_last`), `ftue_step`, `delve_end` (`reason`: bank/death/recall, `depth`, `bag`, `is_auto`), `boss_kill`, `rebirth`, `upgrade_buy`, `summon_roll` (`currency`, `final_luck`, `pity_leg`, `pity_myth`, `rarity`), `receipt` (`result`, `product`, `save_ms`), `offer_view`, `offer_buy`, `dojo_claim` (`seconds_away`, `amount`), `cut_reject` (`reason`), `announce_fail`, `liveops_fetch_fail`, `schema_mismatch_kick`, `profile_lock_fail`, `perf_sample` (p95 frame ms, sampled once a minute). That is 17 event names, inside the limit of 100 (13).
 Alert thresholds **[TUNE]**: `NotProcessedYet` above 1% of receipts; ProfileStore lock failures above 0.5% of joins; `cut_reject` above 2% of batches; `announce_fail` above 5%; `liveops_fetch_fail` 3 polls in a row.
 
 ## Soft launch plan
