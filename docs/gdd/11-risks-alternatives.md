@@ -54,3 +54,13 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Floor Dojo depth at 10 m after Rebirth (design) | `ColumnCoins(10)` is tiny either way; the confirm screen already warns |
 | Server-run Auto-Delve in `Lane.luau` (round 3 readiness) | the client autopilot reuses all `CutBatch` checks; the server only switches the coin rate |
 | Quests in V1 | no design existed and 4 reviewers flagged the gap; cut until a Saturday update designs them |
+
+## Rejected in round 5
+
+| Proposal | Rejected because |
+|---|---|
+| Queue lost global announcements in a MemoryStoreQueue (inventive) | the in-server message always shows; a skipped global message costs nothing |
+| Replace the MemoryStore lock with a local debounce (zoom-out) | a local debounce does not limit publishes across thousands of servers |
+| Dash without moving the player (zoom-out) | the dash is the fun of 2 heroes; one allowed jump of `serverX` is a single rule |
+| Keep only 2 offer triggers (zoom-out) | the other 2 are inline cards in screens that already exist, limited to once per session or day |
+| Defer the Mega-Pod (zoom-out) | co-play days are a ranking signal; the friend bonus alone does not create shared play |
