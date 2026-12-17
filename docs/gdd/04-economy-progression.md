@@ -1,6 +1,6 @@
 # 04 · Economy and Progression
 
-Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v6-results.txt` (every row below is in that file).
+Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v7-results.txt` (every row below is in that file).
 
 ## Upgrade cards (one vertical list; Buy and Buy Max; cheapest affordable card on top)
 
@@ -32,24 +32,24 @@ Basis: Treasure Hunt Simulator (+0.5× per rebirth; cost ×1.9–2.0 at first) a
 ## Offline Dojo
 
 Dojo income is credited automatically on join; the server then sets `LastOnline` to now in memory and refreshes it every 60 s, so a crash cannot pay the same offline hours twice. The 6 strongest heroes outside the squad (highest HeroBonus first) fill the Dojo automatically and earn coins: `Σ dojo factor × 0.003 × ColumnCoins(best depth this life)` per second, capped at 8 h **[TUNE]**. The dojo factor is the base rarity factor only (1/3/10/40/200); stars, Shiny and traits do not change it. The rate rose from 0.0005 to 0.003 in sim v4: merging duplicates left only the 5 non-squad launch heroes in the Dojo. The return popup on join ("Your Dojo earned 4.2B while you were away") is the only screen shown at join ([06](06-ux-hud-offers.md)).
-Simulator check (v6): offline income is a median 0.26× the previous day's active income (p90 0.67). Target 0.25. Grow a Garden and PS99's Daycare prove the pull of offline progress. The cap at 8 h, not Bee Swarm's 24 h, is meant to bring players back about 3 times a day (play days are a ranking signal) **[TARGET]**.
+Simulator check (v7): offline income is a median 0.24× the previous day's active income (p90 0.67). Target 0.25. Grow a Garden and PS99's Daycare prove the pull of offline progress. The cap at 8 h, not Bee Swarm's 24 h, is meant to bring players back about 3 times a day (play days are a ranking signal) **[TARGET]**.
 
 ## Simulated pacing: 30 bots, 60 min of play per day, greedy buying, no purchases
 
 | Milestone | p10 | median | p90 |
 |---|---|---|---|
 | First upgrade | | 22 s | |
-| Hold 1K | 2.0 min | 2.5 min | 3.6 min |
-| Hold 1M | 9.2 | 11.6 | 12.7 |
-| Zone 1 boss | 10.2 | 13.5 | 15.9 |
-| Hold 1B | 20.6 | 27.6 | 31.4 |
-| Zone 2 boss | 61.6 | 78.9 | 118.4 |
-| Rebirth 1 | 70.6 | 93.7 | 121.5 |
-| Rebirth 2 | 105.9 | 142.5 | 176.9 |
-| Hold 1T | 118.8 | 146.9 | 179.1 |
-| Rebirth 3 | 143.7 | 183.7 | 224.1 |
-| Rebirth 5 | 268.2 | 330.2 | 364.6 |
-| Hold 1Qa | 354.9 | 424.6 | 463.7 |
+| Hold 1K | 2.0 min | 2.8 min | 3.6 min |
+| Hold 1M | 9.3 | 11.6 | 12.7 |
+| Zone 1 boss | 9.7 | 13.5 | 15.9 |
+| Hold 1B | 20.6 | 27.6 | 31.8 |
+| Zone 2 boss | 61.6 | 76.8 | 118.4 |
+| Rebirth 1 | 70.7 | 90.8 | 121.5 |
+| Rebirth 2 | 106.8 | 142.5 | 180.6 |
+| Hold 1T | 117.0 | 144.4 | 180.9 |
+| Rebirth 3 | 143.7 | 184.0 | 224.1 |
+| Rebirth 5 | 268.2 | 326.8 | 364.6 |
+| Hold 1Qa | 354.9 | 422.7 | 463.7 |
 
 At 60 min a day (the ranking cap), Rebirth 5 lands on about day 5–6. **The first Saturday update (zone 3) must ship by day 7.**
 
@@ -57,12 +57,12 @@ At 60 min a day (the ranking cap), Rebirth 5 lands on about day 5–6. **The fir
 
 | Setup | Rebirth 5 | Change |
 |---|---|---|
-| No passes | 330.2 | |
-| 2× Coins | 216.1 | −35% |
-| Lucky Summoner ×2 | 301.1 | −9% |
-| Deep Lungs (Spore ×1.5) | 219.5 | −34% |
-| VIP (luck ×1.2, Gems +25%, 500/day) | 277.2 | −16% |
-| 2× Coins + Lucky + VIP | 166.9 | −49% |
+| No passes | 326.8 | |
+| 2× Coins | 216.1 | −34% |
+| Lucky Summoner ×2 | 300.2 | −8% |
+| Deep Lungs (Spore ×1.5) | 219.8 | −33% |
+| VIP (luck ×1.2, playtime Gems +25%, 500/day) | 288.8 | −12% |
+| 2× Coins + Lucky + VIP | 166.2 | −49% |
 
 Reading: 2× Coins is a real speed-up but gates nothing (a free player gets the same content about 2 days later). Lucky Summoner barely changes progress; its value is chasing Secret heroes, so the shop text sells it as "rarer heroes", not "faster".
 

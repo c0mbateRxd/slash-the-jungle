@@ -24,7 +24,7 @@ A 2.5D side-view delve game for Roblox. The player walks right through a lane of
 | 12 | [Art style](12-art-style.md) | look, palette, thumbnails, mobile budget |
 | 13 | [Toolchain](13-toolchain.md) | software, accounts, keys, limits, worker models |
 
-Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/econ_sim.py`](../../tools/econ_sim.py); results in [`docs/research/sim-v6-results.txt`](../research/sim-v6-results.txt). Research: [`docs/research/`](../research/). Mistakes and lessons: [`docs/LESSONS.md`](../LESSONS.md). Build milestones: [`conductor/tracks/`](../../conductor/tracks/).
+Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/econ_sim.py`](../../tools/econ_sim.py); results in [`docs/research/sim-v7-results.txt`](../research/sim-v7-results.txt). Research: [`docs/research/`](../research/). Mistakes and lessons: [`docs/LESSONS.md`](../LESSONS.md). Build milestones: [`conductor/tracks/`](../../conductor/tracks/).
 
 ## Locked decisions (do not reopen without new data)
 
@@ -37,9 +37,9 @@ Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/ec
 7. Every number lives in `economy.json` and is simulated before it ships.
 8. Weekly Saturday updates; code for weeks 1–2 is built before launch, later code is specified first and built 2 weeks ahead ([08](08-liveops-events.md)).
 
-## Key numbers (sim v6, median bot, 60 min a day, no purchases)
+## Key numbers (sim v7, median bot, 60 min a day, no purchases)
 
-First upgrade 22 s · zone 1 boss 13.5 min · 1B coins 27.6 min · zone 2 boss 78.9 min · Rebirth 1 93.7 min · Rebirth 5 330.2 min (about day 5–6) · offline income 0.26× active.
+First upgrade 22 s · zone 1 boss 13.5 min · 1B coins 27.6 min · zone 2 boss 76.8 min · Rebirth 1 90.8 min · Rebirth 5 326.8 min (about day 5–6) · offline income 0.24× active.
 
 ## Tags used in every file
 
@@ -70,6 +70,10 @@ First upgrade 22 s · zone 1 boss 13.5 min · 1B coins 27.6 min · zone 2 boss 7
 | M1–M5 | the 5 build milestones in `conductor/tracks/` |
 | A+ Rootbound lean | the concept chosen on 2026-12-18: concept A (delve and retreat) with the lean V1 scope |
 | GrassChopper | the Steam game whose delve-and-retreat loop inspired this one (`GAME_BRIEF.md`) |
+| EGM | Elephant-Goldfish Model: one agent that keeps the context (elephant) plus reviewers that start fresh (goldfish) |
+| MCP | Model Context Protocol: how Claude talks to Roblox Studio |
+| Open Cloud | Roblox's web API, used here to edit the `LiveOps/Schedule` DataStore key without publishing |
+| Reconcile | ProfileStore's method that fills keys missing from a saved profile with the template's defaults |
 | Goldfish | a reviewer agent started with no memory of the design discussion (EGM method) |
 | Sol's RNG, Blox Fruits, Bee Swarm | top Roblox games whose systems are cited as evidence |
 | ALS | Anime Last Stand (Roblox tower defense) |

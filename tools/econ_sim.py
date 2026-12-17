@@ -28,7 +28,7 @@ def pv(name, key, default=1.0):
 
 hp = lambda d: E["vine_hp0"] * E["vine_hp_growth"] ** d
 coin = lambda d: E["coin0"] * E["coin_growth"] ** d * (1 + d / E["depth_bonus_div"])
-drain = lambda d: 1 + d / E["drain_div"]
+drain = lambda d: (1 + d / E["drain_div"]) * E["zones"][min(int(d // 100), len(E["zones"]) - 1)]["drain_mult"]
 COST = ("blade", "lungs", "speed")
 cost = lambda n, l: round3(E[f"{n}_cost0"] * E[f"{n}_cost_growth"] ** l)  # read live so tuning takes effect
 
@@ -85,10 +85,10 @@ def summon(p, rng):
     if i >= 3: p.pity_m = 0
     add_hero(p, i, rng.random() < E["shiny_chance"], rng)
 
-def add_hero(p, rarity, shiny, rng=None):
+def add_hero(p, rarity, shiny, rng=None, idx=None):
     """Picks one roster hero of that rarity. Duplicates (same hero, same shiny) merge into
     Awakening stars (max 5); overflow converts to Gems. h = [rarity, shiny, stars, trait_mult, hero_idx]."""
-    idx = (rng or random).randrange(E["roster"][rarity])
+    if idx is None: idx = rng.randrange(E["roster"][rarity])
     for h in p.heroes:
         if h[0] == rarity and h[1] == shiny and h[4] == idx:
             if h[2] < E["awaken_max"]: h[2] += 1
@@ -120,10 +120,10 @@ def sim(seed=1, hours=10.0):
                 p.offline_share.append(off / max(1.0, p.day_active))
             p.day_active = 0.0
             p.gems += E["login"]["day_gems"] + pv("vip", "daily_gems", 0); next_day += day_len
-            if int(next_day // day_len) == 7: add_hero(p, 2, False)  # login streak day 7: Legendary
+            if int(next_day // day_len) == 7: add_hero(p, 2, False, idx=0)  # login streak day 7: Hayate (the only Legendary)
             for _ in range(int(E["free_summons_per_day_assumed"])): summon(p, rng)  # free summon every 4 h; assume 2 claimed/day
         if T >= E["ftue_epic_s"] and "ftue_epic" not in marks:
-            add_hero(p, 1, False); mark("ftue_epic")  # scripted guaranteed Epic at 45 s
+            add_hero(p, 1, False, idx=0); mark("ftue_epic")  # scripted Epic at 45 s: always Ryo (ftue_epic_id), roster index 0
         c0 = p.coins; dt = delve(p); T += dt; p.day_active += p.coins - c0; p.gems += E["gems_per_min"] * pv("vip", "gem_mult") * dt / 60
         if not banked_once: p.gems += E["gems_first_bank"]; banked_once = True
         while p.gems >= E["summon_cost"]: p.gems -= E["summon_cost"]; summon(p, rng)

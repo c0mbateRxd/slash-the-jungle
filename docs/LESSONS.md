@@ -26,6 +26,8 @@ Read this before planning or building. Add a line whenever a mistake costs a rer
 
 | Date | What went wrong | Root cause | Rule now |
 |---|---|---|---|
+| 2026-12-18 | The simulator gave different results from run to run with fixed seeds, so sim v6 numbers could not be reproduced | `add_hero` fell back to the global `random` when no rng was passed (FTUE Epic, day-7 hero) | Never use the module-level `random` in the simulator; run it twice and `cmp` the output before saving results (sim v7) |
+| 2026-12-18 | Round 8: a formula line was duplicated by an edit, so Auto-Delve would pay 0.25× | A replace added the new factors to line 1 while line 2 already held them | After editing a formula block, re-read the whole block, not only the replaced line |
 | 2026-12-18 | Round 7: every teleport (bank, Recall, Mega-Pod) could be undone by the client's old position, and the Keep Loot Robux choice was a remote | Movement rules were written for walking only; purchases were listed with gameplay remotes | For each server-side position rule, also write what happens on teleport; every Robux grant goes only through `ProcessReceipt` |
 | 2026-12-18 | Round 6 found that bosses could be hit from anywhere and players could walk past uncut vines | The position model checked only an upper bound and never tied movement to vine HP | For every server check, write both bounds and what blocks movement; ask "what can a client at x = 0 do?" |
 | 2026-12-18 | Round 6: the build plan said weeks 1–6 code was in M5 while the GDD had narrowed it to weeks 1–2 | Edited the GDD without re-reading the design draft | After a scope change, grep every doc for the old scope |

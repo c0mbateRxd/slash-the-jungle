@@ -5,7 +5,7 @@ Part of the [GDD master](00-master.md). Source of every value: `tools/economy.js
 ## Damage per swing
 
 ```
-SwingDamage = BladeBase(L) × TierMult(zonesCleared) × (1 + Σ HeroBonus_i) × (1 + 0.5 × Rebirths) × Field (2 while a field Ultimate runs) × Crit
+SwingDamage = BladeBase(L) × TierMult(zonesCleared) × (1 + Σ HeroBonus_i) × (1 + 0.5 × Rebirths) × Field (1 + rarity multiplier while a field Ultimate runs, else 1) × Crit
 BladeBase(L) = 20 × 1.148^L                  L = Blade levels owned
 TierMult     = product of Economy.json zones[i].tier_mult over the zones cleared this life: 1, then 7, then 49 (V1);
                zones 3+ get their step from the simulator before they ship [TUNE]
@@ -31,7 +31,6 @@ BossHP(zone)   = 80 × ColumnHP(100 × zone)
 SporeDrain(d)  = (1 + d / 40) × zones[i].drain_mult per second, only while x > 0 (Spore refills instantly in the hub)
 SporeCap       = (25 + 4 × Lungs) × DeepLungs(1.5 with the pass)  seconds
 CoinsPaid      = ColumnCoins(d) × (1 + 0.5 × Rebirths) × Coins2x(2 with the pass) × (1 + 0.10 × friends in server, max +0.30) × yieldMult (events) × AutoDelve (0.5 while on)
-                 × yieldMult (live event, default 1) × AutoDelve(0.5 while on)
 Regrown column = regrow_hp (0.25) × ColumnHP(d) and regrow_hp × regrow_coin (0.25 × 2 = 0.50) × ColumnCoins(d)
 ```
 
@@ -47,17 +46,17 @@ The lead hero's Ultimate charges 1% per column cut (100 cuts; regrown columns co
 |---|---|---|
 | slash | 4× on all columns within 12 m ahead | Kenta, Hayate |
 | projectile | 4× on all columns within 20 m ahead | Yuki |
-| dash | moves the player 10 m forward (stops at a boss wall), 3× on every column passed; the server allows that jump in `serverX` once | Ryo; Rootking Eon dashes 15 m (about the visible lane) |
-| field | 5 s of ×2 SwingDamage; Spore keeps draining | Mira, Shin, Sora |
+| dash | moves the player up to 10 m forward, dealing 3× to each column in order and stopping at the first column that survives or at a boss wall; the server moves `serverX` and the character's CFrame there, and hazards cannot hit the player during the 0.5 s dash grace | Ryo; Rootking Eon dashes 15 m (about the visible lane) |
+| field | 5 s of SwingDamage × (1 + rarity multiplier): Rare 2×, Epic 2.5×, Legendary 3×, Mythic 4×, Secret 6×; Spore keeps draining | Mira, Shin, Sora |
 
 Rarity multiplier: Rare 1, Epic 1.5, Legendary 2, Mythic 3, Secret 5. Firing a field while one is active restarts its 5 s (no stacking). Hits on a boss charge 1% per swing. Clones, ground pounds and stopped time are visual. Ultimates are not in the simulator yet; they only speed players up. **[TUNE]** all values.
 
 ## Bosses (`economy.json` → `boss`)
 
 - The boss stands at the end of its zone (100 m, 200 m) as a wall the player cannot pass. Its HP is `BossHP(zone)`; swings, Slams and Ultimates hit it with cut width, as in the simulator. The client sends the boss as column index `-zone` in `CutBatch`.
-- **Weak point:** opens for 2.5 s every 8 s (server clock, starting when the player first hits the boss), 4 studs up. One Slam per window that passes the boss rule of the server checks while it is open deals `Slam × 3` = 9× SwingDamage, once (cut width does not apply to Slams). The server checks the window, Freefall state and position.
+- **Weak point:** opens for 2.5 s every 8 s (server clock in `Combat`, starting when the player first hits the boss), 4 studs up. A Slam while it is closed deals the normal 3× to the boss. One Slam per window that passes the boss rule of the server checks while it is open deals `Slam × 3` = 9× SwingDamage, once (cut width does not apply to Slams). The server checks the window, Freefall state and position.
 - Boss HP resets when the player leaves: bank, Recall, out of Spore, or `serverX` more than 10 m before the boss. A killed boss stays dead until Rebirth (`ZoneCleared`). Thorn waves pause while the player stands at a boss wall. Running out of Spore during the fight is a normal out-of-Spore loss.
-- On a kill: the Blade Tier multiplier applies at once, and the lane continues into the next zone (columns resume 1 m past the boss). After the zone 2 boss, V1's lane continues without end under zone 2's rules (as in the simulator) until zone 3 ships. In code: the zone at depth d is `clamp(ceil(max(d, 1) / 100), 1, #zones)` (1–100 m is zone 1); when `ZoneCleared ≥ #zones` there is no boss wall. The player can keep going if Spore remains (the simulator walks home after the boss; a real player choosing to stay is faster).
+- On a kill: the Blade Tier multiplier applies at once, and the lane continues into the next zone (zone 2's first column is index 101). After the zone 2 boss, V1's lane continues without end under zone 2's rules (as in the simulator) until zone 3 ships. In code: the zone at depth d is `clamp(ceil(max(d, 1) / 100), 1, #zones)` (1–100 m is zone 1); when `ZoneCleared ≥ #zones` there is no boss wall. The player can keep going if Spore remains (the simulator walks home after the boss; a real player choosing to stay is faster).
 
 ## Hazards and pods (server-timed; `economy.json` → `hazards`, `pods`)
 
@@ -79,7 +78,7 @@ Client physics can be spoofed, so a cheater can avoid hazards or reach pods more
 
 ## Units
 
-All x distances are metres: 1 vine column = 1 m = 4 studs (`economy.json` → `units`; Roblox's own scale is 1 stud ≈ 0.28 m, rounded here for simple numbers). Heights are studs. Walking 8 m/s = `Humanoid.WalkSpeed` 32. The hub is x ∈ [−15 m, 0]; players spawn at −5 m. Every player's lane uses the same coordinates; each client hides other players while they are at x > 0, and characters never collide with each other (collision group). Server size: 12 players.
+All x distances are metres: 1 vine column = 1 m = 4 studs (`economy.json` → `units`; Roblox's own scale is 1 stud ≈ 0.28 m, rounded here for simple numbers). Heights are studs. Walking 8 m/s = `Humanoid.WalkSpeed` 32. The hub is x ∈ [−15 m, 0]; players spawn at −5 m. Column index i (1, 2, …) covers x from i − 1 to i m; zone z holds columns 100(z − 1) + 1 to 100z and its boss stands at x = 100z (the simulator's column d is index d + 1). Every player's lane uses the same coordinates; each client hides other players while they are at x > 0 outside the Mega-Pod lane, and characters never collide with each other (collision group). Server size: 12 players.
 
 ## Server checks (anti-exploit)
 
@@ -100,7 +99,7 @@ It also keeps **`recentMaxX`** and **`recentMinX`**, the largest and smallest `s
 
 `LaneDelta` returns each hit column's damage and crit flag, so the client's damage numbers match the server. A cheater gains no damage at any packet rate, and a lagging phone that sends a burst is never punished. The server **kicks** only for input that lag cannot explain: more than 10 batches in 10 s with indices beyond `recentMaxX + kick_slack_m (5 m)` **[TUNE]**.
 
-`Slam` sends the player's x; the server accepts it only in Freefall, at least 1 s after the last Slam, and within 1 m of `serverX`; it hits columns within 1 m either side (8 studs wide), and a boss only under the boss rule above. `Summon` count must be 1 or 10, and the player must hold 50 × count of the currency, or the request is rejected. Every drop and kick is counted as `cut_reject` (telemetry at most once per 10 s per player).
+`Slam` sends the player's x; the server accepts it only while the Humanoid is Jumping or Freefall (the client adds a downward velocity of 60 studs/s), at least 1 s after the last Slam, and within 1 m of `serverX`; it hits columns within 1 m either side (8 studs wide), and a boss only under the boss rule above. `Summon` count must be 1 or 10, and the player must hold 50 × count of the currency, or the request is rejected. Every drop and kick is counted as `cut_reject` (telemetry at most once per 10 s per player).
 
 ## Simulator self-checks (`python tools/econ_sim.py --test`)
 

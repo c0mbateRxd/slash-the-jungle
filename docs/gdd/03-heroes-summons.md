@@ -25,7 +25,7 @@ Basis: AV odds are Rare 75.5 / Epic 20 / Legendary 4 / Mythic 0.5 / Vanguard 0.0
 
 ```
 FinalLuck = (1 + 0.05×Rebirths + Potion + ServerBoost + EventAdd) × LuckyPass(2) × VIP(1.2)     capped at 10
-            Potion: +0.5 or +1.0; ServerBoost: +1.0 (product or Mega-Pod; sold as "+100% Server Luck", not "×2")
+            Potion: +0.5 or +1.0; ServerBoost: +1.0 (product or Mega-Pod; sold as "+100% Server Luck", not "×2"); owned by `LiveOps` (`serverLuckUntil`, sent in `State`); another grant extends the end time by 15 min, at most 60 min remaining, never stacking above +1.0
 weights   = base chance × FinalLuck for Legendary, Mythic and Secret; Rare and Epic keep their base chance
 odds      = weights / sum(weights)      (sums to exactly 100% at every luck value; self-tested)
 ```

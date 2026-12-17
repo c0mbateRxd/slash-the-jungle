@@ -23,17 +23,17 @@ Running out of Spore: the player is pulled back to the hub and loses 100% of the
 |---|---|---|
 | Thorn waves | From zone 1 at 40 m, a ground wave rolls toward the player every 6–9 s **[TUNE]** | Getting hit costs 4 s of Spore |
 | Aerial gem pods | Floating pods 4 studs up, 1 per 15 m from 10 m ([02](02-combat-math.md)) | 5–15 Gems each; the main free Gem source besides playtime |
-| Slam | Press Jump again in the air | Damage = 3 × swing damage on columns within 1 m either side (8 studs); the only attack that hits the boss's glowing weak point (×3). Server check: player in Freefall and at least 1 s (`slam_cooldown_s`) since the last Slam |
+| Slam | Press Jump again in the air | Damage = 3 × swing damage on columns within 1 m either side (8 studs); the only attack that hits the boss's glowing weak point (×3). Server check: player Jumping or in Freefall and at least 1 s (`slam_cooldown_s`) since the last Slam |
 
 ## Zones (V1 ships zones 1–2)
 
-| Zone | Depth | Hazard (from ZoneConfig) | Boss | Drop |
+| Zone | Depth | Hazard (from `Economy.json` `zones`) | Boss | Drop |
 |---|---|---|---|---|
 | 1 Rootwild | 0–100 m | thorn waves from 40 m | Heartroot | Blade Tier 2 (×7 damage) |
 | 2 Thornmarsh | 100–200 m | thorn waves + hanging thorns (jump timing) | Heartroot Elder | Blade Tier 3 (×7) + Rebirth unlocked |
 | 3–5 | Saturday updates | darkness, aerial crystals, boss rush | | |
 
-The Blade Tier jump came from the simulator. Without it, zone 2 took 209 minutes (median), a GrassChopper-style grind. With ×7, the median player beats zone 2's boss at 78.9 min (sim v6).
+The Blade Tier jump came from the simulator. Without it, zone 2 took 209 minutes (median), a GrassChopper-style grind. With ×7, the median player beats zone 2's boss at 76.8 min (sim v7).
 
 ## Squad behaviour
 
@@ -41,7 +41,7 @@ Up to 3 heroes (4 with the pass) walk behind the player in a line; `Squad[1]` is
 
 ## Auto-Delve (decided in round 2: 5 of 7 reviewers for free, 1 for a battery, 1 against)
 
-**Decision:** unlocked free after the zone 1 boss. It can be switched on or off only in the hub, from a toggle in the Delve panel (not a combat button). While on, the client's autopilot holds Move right to `max(10 m, 80% of best depth this life)`, then walks home with a 1.2× Spore safety margin, banks and repeats. Cuts go through the normal `CutBatch` checks; the server pays **50% [TUNE]** of the coins and **no** playtime Gems while the flag is set. Auto skips bosses, Ultimates, pods and regrown columns. The autopilot jumps when a thorn-wave warning appears and never jumps under hanging thorns. If a hazard still hits twice in one run, the server sets Auto to `retreat` (sent in `State`): the autopilot walks home and banks, then Auto is off. Playtime Gems (4/min) are paid only while Auto is off and the player moved or cut in the last 60 s. `AutoDelveUnlocked` survives Rebirth.
+**Decision:** unlocked free after the zone 1 boss. It can be switched on or off only in the hub, from a toggle at the top of the Upgrades panel, shown once unlocked (not a combat button). While Auto is on, Move input is ignored; Jump, Skill and Recall still work. Running out of Spore or a hazard-forced retreat ends with Auto off. While on, the client's autopilot holds Move right to `max(10 m, 80% of best depth this life)`, then walks home with a 1.2× Spore safety margin, banks and repeats. Cuts go through the normal `CutBatch` checks; the server pays **50% [TUNE]** of the coins and **no** playtime Gems while the flag is set. Auto skips bosses, Ultimates, pods and regrown columns. The autopilot jumps when a thorn-wave warning appears and never jumps under hanging thorns. If a hazard still hits twice in one run, the server sets Auto to `retreat` (sent in `State`): the autopilot walks home and banks, then Auto is off. Playtime Gems (4/min) are paid only while Auto is off and the player moved or cut in the last 60 s. `AutoDelveUnlocked` survives Rebirth.
 **Why:** APL players expect Auto, and Mega-Pod events need players online. Ranking ignores playtime past 60 min a day, so AFK time doesn't help ranking but doesn't hurt it either. Half-rate earnings keep active play the best way to progress (this answers APL's "AFK slop" complaint).
 **Counter-argument kept on record:** zoom-out said Auto weakens our "active control" difference. The 50% rate is our answer. Telemetry tags every run `is_auto` so the split can be measured.
 

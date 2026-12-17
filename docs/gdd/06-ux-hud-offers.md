@@ -76,18 +76,18 @@ The Squad panel shows a one-line Dojo summary ("Dojo: 6 heroes · 1.2M an hour")
 
 Roblox's guidance prefers a shop players open themselves over interruptions, and allows timed offers only with true timers. Value-triggered offers convert about 3.2× time-triggered ones (a mobile figure, secondhand, not Roblox data). Our rules:
 
-1. **One screen at join**, and it is never an offer: Dojo earnings (already credited) + the daily login reward (+ VIP Gems) on one card with one "Collect" button. The card is skipped when there is no Dojo income and no login reward ready. If the game is not eligible for rewarded video, the video option on the out-of-Spore screen is hidden. Update notes appear as a red dot on More, not a pop-up.
+1. **One screen at join**, and it is never an offer: Dojo earnings (already credited) + the daily login reward (+ VIP Gems) on one card with one "Collect" button. The card is skipped when there is no Dojo income and no login reward ready, and always before the first bank (`FirstBankDone`), so it never covers FTUE step 1; the day-1 login reward is then shown at the first bank. After the card, a saved `PendingKeepLootBag` > 0 opens the Keep Loot screen, and a saved `PendingTrait` opens the trait confirm. If the game is not eligible for rewarded video, the video option on the out-of-Spore screen is hidden. Update notes appear as a red dot on More, not a pop-up.
 2. **Offers only at decision points**, shown as one card inside a screen that appears anyway:
 
 | Trigger (the screen already open) | Card | Limit |
 |---|---|---|
 | Out-of-Spore screen, bag > 0 | Keep Loot 29 R$ (or free by rewarded video once a day, when eligible) | every time; it is the screen's choice, so the 5-min gap does not apply |
-| Out of Spore 3 times in a row, the deepest and shallowest of the 3 within 10 m (a bank or Recall in between resets the count) | Deep Lungs pass card on the same screen (replaces nothing; Keep Loot stays) | once a day **[TUNE]** |
-| Zone 1 boss victory screen, at least 60 s after join | Starter Pack 49 R$ with a real 24 h timer | once per account |
+| Out of Spore 3 times in a row, the deepest and shallowest of the 3 within 10 m (a bank or Recall in between resets the count) | Deep Lungs pass card on the same screen (replaces nothing; Keep Loot stays); the streak is counted by the server in `Lane.outOfSpore`, which sets `LastLungsOfferUtc` and sends `offer = "lungs"` | once a day **[TUNE]** |
+| First return to the hub after the first zone 1 boss kill, at least 60 s after join (the boss itself shows only a toast in the lane) | Starter Pack 49 R$ with a real 24 h timer; the server sets `StarterPack.shownUtc` at that moment and sends `offer = "starter"` in `State` | once per account |
 | Upgrades panel when no card is affordable after 3 banks in a row | 2× Coins pass card at the bottom of the panel | once per session **[TUNE]** |
 | Summon screen (its header shows the Crystal balance) | Crystal packs in a strip under the summon buttons (hidden for restricted players) | always there; it is the shop |
 
-3. Offer state ("3 banks in a row", "collapsed twice") is kept for the session only, in the client's `Hud` module, and passed to the pure `OfferRules.canShow(trigger, ctx)`; the Starter Pack and the once-a-day Deep Lungs card are saved (`StarterPack`, `LastLungsOfferUtc`).
+3. Offers that are saved (Starter Pack, Deep Lungs) are decided by the server as above. The rest ("3 banks in a row") is kept for the session only, in the client's `Hud` module, and passed to the pure `OfferRules.canShow(trigger, ctx)`; the Starter Pack and the once-a-day Deep Lungs card are saved (`StarterPack`, `LastLungsOfferUtc`).
 4. **Never during a delve, never covering the combat buttons, never more than one product card per 5 minutes outside the shop [TUNE].** Every card closes with one tap on a 44 px ×.
 5. **Shop** is a destination: passes, Crystals, potions, Server Luck, Trait Scrolls; season pass from update 3.
 6. **Timers are real** (no reset countdowns), as Roblox policy requires. Purchases cannot complete in the first 60 s in-experience (Roblox), which the rules above already respect.

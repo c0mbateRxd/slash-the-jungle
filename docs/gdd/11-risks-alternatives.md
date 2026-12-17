@@ -79,3 +79,11 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Replace every `tools/economy.json` mention in the GDD with the M1 path (structural) | before M1 the file really is in `tools/`; 09 already notes the move |
 | Lengthen the Mega-Pod to 120 s (design) | scaling hits per column with player count fixes small servers without making full servers wait longer |
 | Client predicts thorn waves from the delve seed (round 6) | server-sent `Hazard` warnings cannot drift; the seed is kept only for static pod and hanging-thorn positions |
+
+## Rejected in round 8
+
+| Proposal | Rejected because |
+|---|---|
+| Disable ProfileStore's own `BindToClose` and wait for receipts on shutdown (design) | the grant and its PurchaseId are saved together, so ending the session mid-receipt is safe either way; the wait rule is removed instead |
+| Clamp hidden-player check by `z < 20` (zoomout) | the rule is stated as "outside the Mega-Pod lane", which needs no new number |
+| Separate `LogOfferView` and `FtueStep` remotes (details, zoomout) | one rate-limited `ClientEvent {kind, value}` covers both |
