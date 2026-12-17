@@ -1,11 +1,8 @@
-- Roblox Studio + built-in MCP server (roblox-studio-agent-plugin) for playtests, console output, screenshots.
-- Rojo 7.8.0 (+ Studio plugin) syncs src/ to Studio. The only installed tool.
-- Git, one commit per verified task.
-- ProfileStore 1.0.3: one ModuleScript copied to src/server/Vendor/ProfileStore.luau.
-- Vanilla Luau modules only. No Knit, Flamework, React-Lua, Fusion, Rokit, StyLua, Selene (author decision 2026-12-18).
-- Input: Input Action System (InputAction/InputContext). Never PlayerModule:GetMoveVector (removed mid-2027).
-- Movement: PlaneConstraint on the character; camera Scriptable via BindToRenderStep(Camera+1).
-- Pools: CFrame-park far away, BulkMoveTo for groups, 24 pooled BillboardGuis for damage text.
-- Data: DataStore via ProfileStore (DataSchema.luau, SchemaVersion, Reconcile on join); leaderboards via OrderedDataStore, written at most once every 60 s per player.
-- Workspace.StreamingEnabled = false; all visual pools live on the client; one lane per player, 12-player servers.
-- OPEN: Selene for worker checks (5 of 7 reviewers asked for it; author has not decided). Until then the check is rojo build only.
+Full details: docs/gdd/09-tech-architecture.md and docs/gdd/13-toolchain.md.
+- Roblox Studio + Studio MCP (roblox-studio-agent-plugin): playtests, console, screenshots. Never edit synced scripts through MCP.
+- Rojo 7.8.0: syncs src/. The only installed build tool (user decision 2026-12-18: no Rokit, StyLua, Selene, luau-lsp, Lune). Worker check = `rojo build` + in-Studio self-tests via MCP.
+- Git, one commit per verified task. Python 3 for tools/econ_sim.py.
+- ProfileStore 1.0.3 vendored at src/server/Data/ProfileStore.luau.
+- Vanilla Luau modules. No Knit, Flamework, React-Lua, Fusion.
+- Input Action System; PlaneConstraint; Scriptable camera at RenderPriority.Camera + 1.
+- Pools for vines, damage text and sounds; StreamingEnabled = false; 12-player servers.

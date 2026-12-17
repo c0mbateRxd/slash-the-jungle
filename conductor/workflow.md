@@ -1,5 +1,5 @@
-1. Opus plans a milestone into tasks (≤3 owned files each) in .conductor/tasks/.
-2. Free workers (agy-medium / Zen) build in worktrees; check = `rojo build default.project.json -o build.rbxl`.
-3. Pure-math modules (Economy, Oxygen, Costs) ship with a `*.spec.luau` self-test; Opus runs them in Studio via MCP execute_luau after merge.
-4. After each milestone: Studio MCP playtest (start_stop_play), read get_console_output, require zero errors, screenshot, commit.
-5. Content (zones, Sprouts, mutations, bosses, products) = rows in src/shared/Config only. A Saturday update must need zero logic edits.
+- Read CLAUDE.md, docs/LESSONS.md and the GDD files the task names before starting.
+- One task = one module or one feature; it names its GDD section and its check.
+- Every pure module (Formulas, SummonOdds, Format, DataSchema migrations) ships with an assert self-test run in Studio.
+- Numbers change only in src/shared/Config/Economy.json; rerun `python tools/econ_sim.py 30 10` after any change and paste the result into the commit message.
+- Log every mistake and its rule in docs/LESSONS.md.
