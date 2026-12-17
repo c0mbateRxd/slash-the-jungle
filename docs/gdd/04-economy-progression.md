@@ -10,16 +10,16 @@ Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy
 | Lungs | +4 s Spore | `200 × 1.276^L` |
 | Swing Speed | +5% swings/s (max 20 levels) | `500 × 1.35^L` |
 
-Buy Max uses the closed-form sum from Kongregate's "Math of Idle Games": `cost = b·r^k·(r^n − 1)/(r − 1)`, so buying 50 levels is one calculation and one server request.
+Buy Max adds the `round3` price of each next level until the next one is unaffordable (at most 100 levels per press), so the total is exactly the sum of single buys, in one server request. (The closed-form sum from Kongregate's "Math of Idle Games" was dropped in round 6: it skips the rounding and would charge a different total.) A maxed card (Swing Speed 20) stays at the bottom showing MAX.
 
 ## Currencies
 
 | Currency | Earned from | Spent on |
 |---|---|---|
 | Coins (K…Qa) | cutting, banking, Dojo, regrown columns (50% coins for 25% HP) | upgrade cards, Rebirth |
-| Gems | 4/min of active play, 150 per first boss kill (25 after a Rebirth), 300 daily, 50 at the first bank, aerial pods, Mega-Pods, duplicate overflow (10–500), VIP +25% and 500/day | summons (50) |
-| Free summons | a scripted Epic at 45 s (FTUE), 1 free summon every 4 h (simulator assumes 2 claimed a day) | |
-| Login streak | days 1–6: 300 Gems each; day 7: Hayate Tidecutter the first week (a duplicate adds a star like any grant), 1,000 Gems after; a missed day restarts at day 1. VIP's 500 Gems are added to the same daily claim | |
+| Gems | 4/min of active play, 150 per first boss kill (25 after a Rebirth), 300 daily, 50 at the first bank, aerial pods, Mega-Pods, duplicate overflow (10–500), VIP +25% and 500/day | summons (50), daily shop (08) |
+| Free summons | the scripted FTUE Epic at 45 s is Ryo Thunderstep (`ftue_epic_id`), placed straight into the squad's lead slot with a small top-bar toast; its full reveal plays at the first bank, so nothing interrupts the delve. 1 free summon every 4 h; the first is ready at once (`LastFreeSummonUtc` = 0) for FTUE step 7. The simulator assumes 2 claimed a day | |
+| Login streak | days 1–6: 300 Gems each; day 7: Hayate Tidecutter the first week (a duplicate adds a star like any grant), 1,000 Gems after; days are UTC calendar days; a missed day restarts at day 1. VIP's 500 Gems are added to the same daily claim (a VIP bought after today's claim starts paying the next day) | |
 | Codes | Gems from codes listed in `LiveOps/Schedule` (player-count codes, 08); one use per account | |
 | Crystals (paid) | Robux packs, the starter pack | summons (50); same odds and pity as Gems |
 | Trait Scrolls | 5 per first-time boss kill, Mega-Pods, packs | trait rolls |
@@ -31,16 +31,16 @@ Basis: Treasure Hunt Simulator (+0.5× per rebirth; cost ×1.9–2.0 at first) a
 
 ## Offline Dojo
 
-Dojo income is credited automatically on join. The 6 strongest heroes outside the squad fill the Dojo automatically and earn coins: `Σ dojo factor × 0.003 × ColumnCoins(best depth this life)` per second, capped at 8 h **[TUNE]**. The dojo factor is the base rarity factor only (1/3/10/40/200); stars, Shiny and traits do not change it. The rate rose from 0.0005 to 0.003 in sim v4: merging duplicates left only the 5 non-squad launch heroes in the Dojo. The return popup on join ("Your Dojo earned 4.2B while you were away") is the only screen shown at join (§06).
-Simulator check (v4): offline income is a median 0.26× the previous day's active income (p90 0.67). Target 0.25. Grow a Garden and PS99's Daycare prove the pull of offline progress. The cap at 8 h, not Bee Swarm's 24 h, is meant to bring players back about 3 times a day (play days are a ranking signal) **[TARGET]**.
+Dojo income is credited automatically on join. The 6 strongest heroes outside the squad fill the Dojo automatically and earn coins: `Σ dojo factor × 0.003 × ColumnCoins(best depth this life)` per second, capped at 8 h **[TUNE]**. The dojo factor is the base rarity factor only (1/3/10/40/200); stars, Shiny and traits do not change it. The rate rose from 0.0005 to 0.003 in sim v4: merging duplicates left only the 5 non-squad launch heroes in the Dojo. The return popup on join ("Your Dojo earned 4.2B while you were away") is the only screen shown at join ([06](06-ux-hud-offers.md)).
+Simulator check (v6): offline income is a median 0.26× the previous day's active income (p90 0.67). Target 0.25. Grow a Garden and PS99's Daycare prove the pull of offline progress. The cap at 8 h, not Bee Swarm's 24 h, is meant to bring players back about 3 times a day (play days are a ranking signal) **[TARGET]**.
 
 ## Simulated pacing: 30 bots, 60 min of play per day, greedy buying, no purchases
 
 | Milestone | p10 | median | p90 |
 |---|---|---|---|
 | First upgrade | | 22 s | |
-| Hold 1K | 2.0 min | 2.8 min | 3.6 min |
-| Hold 1M | 9.3 | 11.6 | 12.7 |
+| Hold 1K | 2.0 min | 2.5 min | 3.6 min |
+| Hold 1M | 9.2 | 11.6 | 12.7 |
 | Zone 1 boss | 10.2 | 13.5 | 15.9 |
 | Hold 1B | 20.6 | 27.6 | 31.4 |
 | Zone 2 boss | 61.6 | 78.9 | 118.4 |
@@ -68,4 +68,4 @@ Reading: 2× Coins is a real speed-up but gates nothing (a free player gets the 
 
 ## What the simulator does not model yet (known gaps)
 
-Jumping, Slam and aerial pod Gems, Auto-Delve at 50%, Mega-Pod rewards, potions and server boosts, the friend bonus, and real player skill. (Since v4–v5 the simulator models trait pity, VIP luck, hero identity, Awakening stars, duplicate overflow, Shiny, traits, the 45 s Epic, free summons, the day-7 Legendary and VIP Gems.) Each one speeds progress, so real players will be faster than the table. That is the safe side for a game whose risk is running out of content. Recheck with telemetry from the soft launch (§10).
+Jumping, Slam and aerial pod Gems, Auto-Delve at 50%, Mega-Pod rewards, potions and server boosts, the friend bonus, and real player skill. (Since v4–v5 the simulator models trait pity, VIP luck, hero identity, Awakening stars, duplicate overflow, Shiny, traits, the 45 s Epic, free summons, the day-7 Legendary and VIP Gems.) Each one speeds progress, so real players will be faster than the table. That is the safe side for a game whose risk is running out of content. Recheck with telemetry from the soft launch ([10](10-launch-analytics.md)).

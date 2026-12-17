@@ -12,7 +12,7 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61�
 | Bounce 61–180 s | Spore lesson 1:30, first bank + 50 Gems, second summon before 3:00 | `ftue_step` 5–8 |
 | Playtime | zone 1 boss at 13.5 min (sim v6) | `delve_end`, `boss_kill` |
 | Play days | 8 h Dojo cap, daily login (day 7 = Legendary), free summon every 4 h, Saturday updates | `session_start` with `days_since_last` |
-| Co-play | Mega-Pod, +10% coins per friend in the server (max +30%) | `megapod_join`, `friends_in_server` |
+| Co-play | Mega-Pod, +10% coins per friend in the server (max +30%) | `megapod_join`, `session_start.friends_in_server` |
 | Spend days | daily shop (week 2), starter pack | `offer_view`, `offer_buy` |
 
 ## Telemetry (`Telemetry.luau`, from M1; Roblox AnalyticsService funnels and custom events)
@@ -22,7 +22,7 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61�
 | Event | value | Custom fields (≤ 3) |
 |---|---|---|
 | `ftue_step` | step 1–8 | onboarding funnel event (`LogOnboardingFunnelStepEvent`) |
-| `session_start` | 1 | `days_since_last`: 0 / 1 / 2–7 / 8+ |
+| `session_start` | 1 | `days_since_last`: 0 / 1 / 2–7 / 8+; `friends_in_server`: 0 / 1 / 2 / 3+ |
 | `delve_end` | depth (m) | `reason` bank/death/recall, `is_auto`, `zone` |
 | `boss_kill` | minutes since first join | `zone`, `rebirths` 0 / 1–2 / 3–5 / 6+ |
 | `rebirth` | rebirth count | none |
@@ -33,9 +33,10 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61�
 | `dojo_claim` | hours away (capped 8) | none |
 | `cut_reject` | 1 (at most once per 10 s per player) | `reason` |
 | `perf_sample` (once a minute) | p95 frame ms | `bucket` < 16.6 / 16.6–33 / > 33 |
-| `announce_fail`, `liveops_fetch_fail`, `schema_mismatch_kick`, `profile_lock_fail` | 1 | none |
+| `megapod_join` | 1 | `completed` yes/no |
+| `schema_mismatch_kick`, `profile_lock_fail` | 1 | none |
 
-That is 17 event names, inside the limit of 100. For 3 AM debugging, every failure also writes one `warn()` line with session id, place version and reason; these lines are meant to appear in the Creator Dashboard error report (**UNVERIFIED** that `warn` lines are included: check in M1, and use error-level output if not).
+That is 16 event names, inside the limit of 100. `LogCustomEvent` needs a player, so server-wide failures (`announce_fail`, `liveops_fetch_fail`) are not analytics events: they are `warn()` lines with `game.JobId`, place version and UTC time. For 3 AM debugging, every failure also writes one `warn()` line with session id, `game.JobId`, place version and reason; these lines are meant to appear in the Creator Dashboard error report (**UNVERIFIED** that `warn` lines are included: check in M1, and use error-level output if not).
 Alert thresholds **[TUNE]**: `NotProcessedYet` above 1% of receipts; ProfileStore lock failures above 0.5% of joins; `cut_reject` above 2% of batches; `announce_fail` above 5%; `liveops_fetch_fail` 3 polls in a row.
 
 ## Soft launch plan

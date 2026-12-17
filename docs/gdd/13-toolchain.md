@@ -9,7 +9,7 @@ Part of the [GDD master](00-master.md). Source: `docs/research/tools-2026-12.md`
 |---|---|---|---|
 | Roblox Studio | **required** (installed) | editor, playtest, publish | free; Windows 10+, 3 GB RAM |
 | Rojo 7.8.0 | **required** | syncs `src/` into Studio | `cargo install rojo --version 7.8.0` or the release zip; `rojo plugin install`; free. 7.8 changed `rojo upload` endpoints (old API key scopes broke) |
-| Claude Code | **required** (installed) | the coding agent | Pro $20/month |
+| Claude Code | **required** (installed) | the orchestrating agent (it plans and reviews; the conductor's free worker models in the last table build) | Pro $20/month |
 | Studio MCP server + Roblox Studio agent plugin | **required** | lets the agent read the game tree, run playtests, read the console, take screenshots (never edit synced scripts, per CLAUDE.md) | free; Studio → Assistant → Settings → MCP Servers; `/plugin` → "Roblox Studio" |
 | Python 3 | **required** (installed) | `tools/econ_sim.py` | free |
 | Git | **required** (installed) | version control | free |
@@ -39,7 +39,7 @@ Part of the [GDD master](00-master.md). Source: `docs/research/tools-2026-12.md`
 
 ## Analytics and limits
 
-Creator Analytics is free (benchmarks appear above 100 DAU). `AnalyticsService` limits: 3 custom fields, 10 funnels, 100 custom event names, 8,000 field-value combinations per experience. Our plan uses 1 funnel (FTUE) and 17 event names, each with at most 3 low-variety fields ([10](10-launch-analytics.md)), well inside the limits.
+Creator Analytics is free (benchmarks appear above 100 DAU). `AnalyticsService` limits: 3 custom fields, 10 funnels, 100 custom event names, 8,000 field-value combinations per experience. Our plan uses 1 funnel (FTUE) and 16 event names, each with at most 3 low-variety fields ([10](10-launch-analytics.md)), well inside the limits.
 
 ## Assets
 

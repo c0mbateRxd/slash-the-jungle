@@ -68,6 +68,10 @@ First upgrade 22 s · zone 1 boss 13.5 min · 1B coins 27.6 min · zone 2 boss 7
 | Spore | the timer bar that drains while delving |
 | Dojo | where idle heroes earn coins while the player is offline |
 | M1–M5 | the 5 build milestones in `conductor/tracks/` |
+| A+ Rootbound lean | the concept chosen on 2026-12-18: concept A (delve and retreat) with the lean V1 scope |
+| GrassChopper | the Steam game whose delve-and-retreat loop inspired this one (`GAME_BRIEF.md`) |
+| Goldfish | a reviewer agent started with no memory of the design discussion (EGM method) |
+| Sol's RNG, Blox Fruits, Bee Swarm | top Roblox games whose systems are cited as evidence |
 | ALS | Anime Last Stand (Roblox tower defense) |
 | Defenders | Anime Defenders (Roblox tower defense) |
 | Liftoff | a Roblox game whose DevForum postmortem is cited in 11 |

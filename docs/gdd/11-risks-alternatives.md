@@ -64,3 +64,9 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Dash without moving the player (zoom-out) | the dash is the fun of 2 heroes; one allowed jump of `serverX` is a single rule |
 | Keep only 2 offer triggers (zoom-out) | the other 2 are inline cards in screens that already exist, limited to once per session or day |
 | Defer the Mega-Pod (zoom-out) | co-play days are a ranking signal; the friend bonus alone does not create shared play |
+
+## Rejected in round 6
+
+| Proposal | Rejected because |
+|---|---|
+| Share the crit random seed so the client predicts server damage (inventive) | `LaneDelta` already returns damage and crit per column; a shared seed tells the client future crits |

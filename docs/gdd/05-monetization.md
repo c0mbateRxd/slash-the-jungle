@@ -29,7 +29,7 @@ All six: 1,744 R$ (APL's seven: 1,243; PS99's ten: 9,050).
 |---|---|---|
 | Starter Pack (once; offered after the zone 1 boss; real 24 h expiry, and in the Shop for those 24 h) | 49 | Hayate Tidecutter (a fixed Legendary, so the pack contains nothing random) + 500 Crystals (500 Gems for restricted players). Sol's RNG starter: 49 |
 | Crystals 300 / 900 / 2,000 / 4,500 / 10,000 | 79 / 199 / 399 / 799 / 1,599 | bigger packs give more per Robux (price anchoring); APL: 300 = 79, 900 = 199 |
-| Luck Potion +50% / +100% (15 min, additive) | 99 / 199 | AV potions 99 / 199. Each potion has its own timer; buying the same one again adds 15 min (at most 60 min remaining); both can run together. Shown greyed out when luck is already at the cap, so nobody wastes Robux |
+| Luck Potion +50% / +100% (15 min, additive) | 99 / 199 | AV potions 99 / 199. Each potion has its own timer; buying the same one again adds 15 min (at most 60 min remaining); both can run together. Shown greyed out when luck is already at the cap, or with "max 60 min" when that potion already has 60 min left, so nobody wastes Robux |
 | +100% Server Luck (15 min, buyer named in the server; adds 1.0 to the additive luck bucket, see 03) | 199 | the PSX server boost pattern; helps everyone, which adds social proof |
 | Keep Loot | 29 | only on the out-of-Spore screen; free once a day by rewarded video when the game is eligible |
 | Trait Scrolls 10 / 50 | 99 / 399 | the AV reroll model |

@@ -9,7 +9,7 @@
 
 ## Overview
 
-Slash the Jungle is a 2.5D side-view delve game for Roblox, phones first. The player walks right into a lane of vines that an automatic blade cuts, pushes deeper while the Spore bar drains, walks back to bank before it runs out, then spends coins on upgrades and Gems on anime-archetype heroes who follow them and multiply their damage. Zone bosses grant Blade Tiers, Rebirth resets for a permanent bonus, and an offline Dojo earns while the player is away. V1 ships zones 1–2, 8 heroes, 6 passes and 12 products, built in 5 milestones (M1–M5); weeks 1–6 of Saturday content are built in M5 behind flags.
+Slash the Jungle is a 2.5D side-view delve game for Roblox, phones first. The player walks right into a lane of vines that an automatic blade cuts, pushes deeper while the Spore bar drains, walks back to bank before it runs out, then spends coins on upgrades and Gems on anime-archetype heroes who follow them and multiply their damage. Zone bosses grant Blade Tiers, Rebirth resets for a permanent bonus, and an offline Dojo earns while the player is away. V1 ships zones 1–2, 8 heroes, 6 passes and 12 products, built in 5 milestones (M1–M5); the code for Saturday weeks 1–2 (Blood Bloom, darkness, daily shop) is built in M5 behind flags.
 
 ## The Problem
 
@@ -25,7 +25,7 @@ Each is a **[TARGET]** and is measured by telemetry or Creator Analytics.
 
 *   **G1, first minutes:** first cut < 3 s, first upgrade ~22 s (sim), free Epic at 45 s, second summon < 3:00. 70% of new players reach `ftue_step` 6.
 *   **G2, retention:** D1 ≥ 12% (Roblox example peer median 12.11%).
-*   **G3, paced progression:** the live game's medians stay within ±25% of sim v5: zone 1 boss 13.5 min, zone 2 boss 78.9 min, Rebirth 5 330 min (sim v6).
+*   **G3, paced progression:** the live game's medians stay within ±25% of sim v6: zone 1 boss 13.5 min, zone 2 boss 78.9 min, Rebirth 5 330 min (sim v6).
 *   **G4, every GrassChopper flaw fixed:** jumping has 3 uses; the Dojo runs itself; upgrades are one card list with Buy Max; every 5th Blade level widens the cut; weekly content.
 *   **G5, phone performance:** ≤ 16.6 ms frames and ≤ 300 draw calls in the phone emulator, including a 12-player Mega-Pod; 0 instances created in hot loops after warm-up.
 *   **G6, no lost purchases or saves:** a purchase retried after a disconnect is granted exactly once; data survives a rejoin and a server shutdown.
@@ -37,7 +37,7 @@ Each is a **[TARGET]** and is measured by telemetry or Creator Analytics.
 *   Trading, PvP, stealing.
 *   Copied anime characters or names.
 *   Quests (cut in round 4 until a Saturday update designs them).
-*   Zones 3–5 content in V1 (their code features are built behind flags in M5; their rows ship weekly).
+*   Zones 3–5 content in V1; code for Saturday weeks 3–6 (season pass, aerial crystals, Rebirth shrines, boss rush) is specified and built later, 2 weeks before each ships.
 *   Blender assets, frameworks (Knit, Flamework, React-Lua, Fusion), external servers.
 *   Tools beyond Rojo (user decision: no Rokit, StyLua, Selene, luau-lsp, Lune).
 
@@ -122,7 +122,7 @@ The full list with reasons is in `docs/gdd/11-risks-alternatives.md` (concept-le
 ### Alternative D: Saturday content as code releases
 *   **Pros**: no flag system.
 *   **Cons**: a solo developer must code, test and publish every week; GAG and SAB have ~12 developers.
-*   **Reason for Rejection**: weeks 1–6 code is built in M5 behind flags; weekly work is config rows.
+*   **Reason for Rejection**: weeks 1–2 code is built in M5 behind flags; later code is built 2 weeks ahead; weekly work is mostly config rows.
 
 --------------------------------------------------------------------------------
 
@@ -135,11 +135,11 @@ The full list with reasons is in `docs/gdd/11-risks-alternatives.md` (concept-le
 
 --------------------------------------------------------------------------------
 
-### Additional Resources
+## Additional Resources
 
 *   `docs/gdd/00-master.md` … `13-toolchain.md`; `docs/research/*-2026-12.md`; `docs/LESSONS.md`; `conductor/tracks/m1.md` … `m5.md`.
 
-### Future Improvements
+## Future Improvements
 
 *   Quests, trading (with a locked two-player swap), zones 3–5 rows, Rootgod tier, BigNum past 1e300, Lune-based tests outside Studio if the tool policy changes.
 
@@ -173,7 +173,7 @@ Every path is under the repo root. Milestone in brackets. "Self-test" = a `selfT
 
 #### 6. `src/shared/Formulas.luau` (Create) [M1]
 *   **Type / Scope**: pure functions, used by server, client and tests.
-*   **Proposed Changes**: `round3(x)`, `columnHp(d)`, `columnCoins(d)`, `bossHp(zone)`, `sporeDrain(d, drainMult)`, `sporeCap(lungs, spore_mult)`, `bladeBase(L)`, `tierMult(zonesCleared)`, `heroBonus(hero)`, `swingDamage(s)` where `s = {bladeL, zonesCleared, squad, rebirths}`, `swingsPerSec(speedL)`, `cutWidth(bladeL)`, `cost(card, L)`, `buyMax(card, L, coins) -> (n, total)` (closed form), `rebirthCost(n)`, `coinsPaid(d, s)`, `regrow(d) -> (hp, coins)`, `dojoPerSec(idleHeroes, bestDepth)`, `ultimateDamage(template, rarity, swingDmg)`, `selfTest()` against `Parity.json`.
+*   **Proposed Changes**: `round3(x)`, `columnHp(d)`, `columnCoins(d)`, `bossHp(zone)`, `sporeDrain(d, drainMult)`, `sporeCap(lungs, spore_mult)`, `bladeBase(L)`, `tierMult(zonesCleared)`, `heroBonus(hero)`, `swingDamage(s)` where `s = {bladeL, zonesCleared, squad, rebirths}`, `swingsPerSec(speedL)`, `cutWidth(bladeL)`, `cost(card, L)`, `buyMax(card, L, coins) -> (n, total)` (sums `round3` prices, at most 100 levels), `rebirthCost(n)`, `coinsPaid(d, s)`, `regrow(d) -> (hp, coins)`, `dojoPerSec(idleHeroes, bestDepth)`, `ultimateDamage(template, rarity, swingDmg)`, `selfTest()` against `Parity.json`.
 
 #### 7. `src/shared/SummonOdds.luau` (Create) [M3]
 *   **Type / Scope**: pure.
@@ -182,6 +182,10 @@ Every path is under the repo root. Milestone in brackets. "Self-test" = a `selfT
 #### 8. `src/shared/Format.luau` (Create) [M1]
 *   **Type / Scope**: pure.
 *   **Proposed Changes**: `short(n) -> "1.25T"` with the suffix ladder of GDD 02; `full(n)`; `selfTest()` (`1.5e12 -> "1.5T"`, `999 -> "999"`, `1e15 -> "1Qa"`).
+
+#### 8b. `src/shared/OfferRules.luau` (Create) [M4]
+*   **Type / Scope**: pure rules.
+*   **Proposed Changes**: `canShow(trigger, ctx) -> boolean` implementing GDD 06 (never `inLane`, one card per 5 min outside the shop, the per-trigger limits); `selfTest()`.
 
 #### 9. `src/shared/Remotes.luau` (Create) [M1, extended each milestone]
 *   **Type / Scope**: remote registry.
@@ -196,19 +200,19 @@ Every path is under the repo root. Milestone in brackets. "Self-test" = a `selfT
 
 #### 12. `src/server/Data/PlayerData.luau` (Create) [M1]
 *   **Type / Scope**: session lifecycle.
-*   **Proposed Changes**: `start(player)` (StartSessionAsync, `Reconcile`, kick on lock failure with `profile_lock_fail`, cache `PolicyService` restriction flag, refresh `Passes` with `UserOwnsGamePassAsync`), `get(player) -> profile`, `stop(player)` (EndSession); exposes `onLoaded` signal for other modules.
+*   **Proposed Changes**: `start(player)` (StartSessionAsync, `Reconcile`, kick on lock failure with `profile_lock_fail`, `PolicyService` in `pcall` failing closed, 6 parallel `UserOwnsGamePassAsync` `pcall`s), `get(player) -> profile`, `sendInitState(player)`, `pushState(player, patch)` (the only sender of `State`), `stop(player)` (waits ≤ 15 s for receipts in progress, then EndSession); exposes `onLoaded` signal.
 
 #### 13. `src/server/Lane.luau` (Create) [M1–M2]
 *   **Type / Scope**: per-player delve state.
-*   **Proposed Changes**: state `{serverX, recentMaxX (0.5 s ring), hp = {}, cutAt = {}, bag, spore, inLane, auto, seed, bossHp, weakUntil, bucket, hazardHits}`; `onCutBatch(player, frontIndices)` (1 token per entry, drop beyond `recentMaxX + 3 m`, Spore 0; apply SwingDamage to cut-width columns with `Formulas`; regrowth after 20 s); `Heartbeat` step (Spore drain while x > 0, `serverX` moves ≤ 8 m/s × 1.15 × dt toward the reported x, hazard schedule and hit checks, auto-bank at x ≤ 0); `recall(player, mode)`; `outOfSpore(player)` (opens the Keep Loot screen); `collectPod(player, index)`; sends `LaneDelta` ≤ 5 Hz.
+*   **Proposed Changes**: state `{serverX, recentMaxX (0.5 s ring), dashGraceUntil, hp = {}, cutAt = {}, bag, spore, inLane, inMegaPod, auto, seed, bossHp, weakUntil, bucket, hazardHits, recallStart}`; `consumeSwingToken(player)` (also used by the Mega-Pod); `onCutBatch(player, frontIndices)` (1 token per entry, drop beyond `recentMaxX + 3 m`, Spore 0, boss index rule of GDD 02; apply SwingDamage to cut-width columns with `Formulas`; regrowth after 20 s); `Heartbeat` step (Spore drain while x > 0 and not `inMegaPod`, `serverX` moves ≤ 8 m/s × 1.15 × dt toward the reported x and never more than 2 m past the first living column or past the next boss, hazard schedule and hit checks, auto-bank at x ≤ 0); `recall(player, mode)` (`hold_start`/`hold_cancel`/`tap`); `outOfSpore(player)` (opens the Keep Loot screen only if bag > 0); `collectPod(player, index)`; sends `LaneDelta` ≤ 5 Hz.
 
 #### 14. `src/server/Combat.luau` (Create) [M2–M3]
 *   **Type / Scope**: Slam, Ultimates, bosses.
-*   **Proposed Changes**: `slam(player, x)` (Freefall, 1 s cooldown, within 1 m of `serverX`, weak-point window, 9× once), `ultimate(player)` (charge 100 cuts, template math from GDD 02, dash allowed as one jump of `serverX`), boss weak-point clock (2.5 s open every 8 s from first hit).
+*   **Proposed Changes**: `slam(player, x)` (Freefall, 1 s cooldown, within 1 m of `serverX`, weak-point window, 9× once), `ultimate(player)` (lead hero = `Squad[1]`, charge 100 cuts, template math from GDD 02, dash clamped at the boss wall with a 0.5 s grace), boss weak-point clock (2.5 s open every 8 s from first hit).
 
 #### 15. `src/server/Economy.luau` (Create) [M2–M4]
 *   **Type / Scope**: currencies and progression.
-*   **Proposed Changes**: `buyUpgrade(player, card, mode)`, `rebirth(player)`, `dojoPayoutOnJoin(player)` (credited automatically, cap 8 h; join card data), `sendInitState(player)`, `claim(player, what)`, `redeemCode(player, code)`, `setSquad(player, uids)`, `setAutoDelve(player, on)`, friend coin bonus, `State` push ≤ 10 Hz.
+*   **Proposed Changes**: `buyUpgrade(player, card, mode)`, `rebirth(player)`, `dojoPayoutOnJoin(player)` (credited automatically, cap 8 h; join card data), state changes go through `PlayerData.pushState`, `claim(player, what)` (UTC days), `redeemCode(player, code)`, `buyDailyShop(player, slot)`, `setSquad(player, uids)`, `setAutoDelve(player, on)`, playtime Gems (only when not Auto and active in the last 60 s), friend coin bonus.
 
 #### 16. `src/server/Summon.luau` (Create) [M3]
 *   **Type / Scope**: heroes.
@@ -220,27 +224,27 @@ Every path is under the repo root. Milestone in brackets. "Self-test" = a `selfT
 
 #### 18. `src/server/LiveOps.luau` (Create) [M5]
 *   **Type / Scope**: schedule, events, Mega-Pod.
-*   **Proposed Changes**: poll `LiveOps/Schedule` every 5 min in `pcall`, validate keys against `Events.luau`, honour `minPlaceVersion`, add `luckAdd` and multiply `yieldMult`/`shinyMult` across overlapping events, serve `codes`; expose `isEnabled(feature)`, `current()`; Mega-Pod every 900 s: shared lane state, hit counts, carrier rules, rewards.
+*   **Proposed Changes**: poll `LiveOps/Schedule` (`{events, codes}`) every 5 min in `pcall`, arm exact-start timers, validate keys against `Events.luau`, honour `minPlaceVersion`, add `luckAdd` and multiply `yieldMult`/`shinyMult` across overlapping events, serve `codes`; expose `isEnabled(feature)`, `current()`; Mega-Pod every 900 s: lane at z = 40 studs reached by the hub portal, `inMegaPod` flag in `Lane`, 6 hits per column using `Lane.consumeSwingToken`, carrier rules, rewards; Blood Bloom on the UTC hour clock; daily shop rotation.
 
 #### 19. `src/server/Telemetry.luau` (Create) [M1]
 *   **Type / Scope**: analytics.
-*   **Proposed Changes**: `log(player, event, value, fields)` asserts at most 3 low-variety fields (table in GDD 10) and calls `AnalyticsService:LogCustomEvent` / `LogOnboardingFunnelStepEvent` for `ftue_step`; only the 17 event names of GDD 10 are allowed (asserted); failures also `warn()` with session id and place version.
+*   **Proposed Changes**: `log(player, event, value, fields)` asserts at most 3 low-variety fields (table in GDD 10) and calls `AnalyticsService:LogCustomEvent` / `LogOnboardingFunnelStepEvent` for `ftue_step`; only the 16 event names of GDD 10 are allowed (asserted); server-wide failures and every failure also `warn()` with session id, `game.JobId` and place version.
 
 #### 20. `src/server/Bootstrap.server.luau` and `src/server/SelfTest.server.luau` (Create) [M1]
 *   **Type / Scope**: entry points.
-*   **Proposed Changes**: Bootstrap requires modules in order (Remotes, PlayerData, Telemetry, Lane, Combat, Economy, Summon, Receipts, LiveOps), sets the `Players` collision group, binds PlayerAdded/Removing and `BindToClose`. SelfTest runs only in Studio and calls every `selfTest()`, printing `SELFTEST OK` or the failing assert.
+*   **Proposed Changes**: Bootstrap requires modules in order (Remotes, PlayerData, Telemetry, Lane, Combat, Economy, Summon, Receipts, LiveOps), sets the `Players` collision group, binds PlayerAdded/Removing and `BindToClose`. SelfTest runs only in Studio and calls every shared and server `selfTest()` (client-only checks run in `Bootstrap.client.luau` in Studio), printing `SELFTEST OK` or the failing assert.
 
-#### 21. `src/client/Input.luau`, `Camera.luau`, `Autopilot.luau` (Create) [M1, M5]
+#### 21. `src/client/Input.luau`, `Camera.luau`, `Autopilot.luau` (Create) [M1; Autopilot M5]
 *   **Type / Scope**: control.
-*   **Proposed Changes**: InputContext with Move (X only), Jump, Skill, Recall bound for touch/keys/gamepad (GDD 06 table); Scriptable camera at `RenderPriority.Camera + 1`, distance 24, lead 6 studs; Autopilot holds Move right to the target depth and back when Auto-Delve is on.
+*   **Proposed Changes**: InputContext with Move (X only), Jump, Skill, Recall bound for touch/keys/gamepad (GDD 06 table); Scriptable camera at `RenderPriority.Camera + 1`, distance 24, lead 6 studs; Autopilot holds Move right to the target depth, jumps on thorn-wave warnings, and walks home when the target is reached or `State.autoDelve` becomes `retreat`.
 
 #### 22. `src/client/Pools.luau`, `LaneView.luau`, `Fx.luau`, `Audio.luau` (Create) [M1–M2]
 *   **Type / Scope**: visuals and sound.
-*   **Proposed Changes**: generic pools (parts, billboards, sounds; CFrame-parked); 60-part vine window; cut batching (≤ 5/s); damage text (24 billboards, `MaxDistance` 60); hit-stop and shake honouring reduced motion; sound list of GDD 07 with combo pitch `2^(n/12)`, 4 voices, 30 ms retrigger.
+*   **Proposed Changes**: generic pools (parts, billboards, sounds; CFrame-parked); 40-part vine window (1 part per 1 m column); cut batching (≤ 5/s); damage text (24 billboards, `MaxDistance` 60); hit-stop and shake honouring reduced motion; sound list of GDD 07 with combo pitch `2^(n/12)`, 4 voices, 30 ms retrigger.
 
-#### 23. `src/client/Hud.luau`, `Theme.luau`, `Panels/*.luau` (Create) [M2–M4]
+#### 23. `src/client/Hud.luau`, `Theme.luau`, `Panels/*.luau` incl. `DailyShop` and `Index` (Create) [M2–M5]
 *   **Type / Scope**: UI.
-*   **Proposed Changes**: layout and rules of GDD 06 (top-bar info, 3 combat buttons, hub-only menu, Upgrades side panel, More drawer, join card, out-of-Spore screen, boss victory, Summon, Squad with Dojo line, Shop, Settings); `Theme` builds one StyleSheet and its self-test checks contrast ≥ 4.5 for every text token pair; offer rules of GDD 06 in one `Offers` module with a self-test that no card shows while `inLane`.
+*   **Proposed Changes**: layout and rules of GDD 06 (top-bar info, 3 combat buttons, hub-only menu, Upgrades side panel, More drawer, join card, out-of-Spore screen, boss victory, Summon, Squad with Dojo line, Shop, Settings); `Theme` builds one StyleSheet; its contrast check (≥ 4.5 for every text token pair; the Secret gradient is tested at its darkest stop) runs from `Bootstrap.client.luau` in Studio. Offer rules live in the pure `src/shared/OfferRules.luau`, whose server self-test checks that no card shows while `inLane`.
 
 #### 24. `src/client/Bootstrap.client.luau` (Create) [M1]
 *   **Type / Scope**: entry point; requires client modules and wires remotes.

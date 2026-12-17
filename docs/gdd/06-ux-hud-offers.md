@@ -81,11 +81,11 @@ Roblox's guidance prefers a shop players open themselves over interruptions, and
 
 | Trigger (the screen already open) | Card | Limit |
 |---|---|---|
-| Out-of-Spore screen | Keep Loot 29 R$ (or free by rewarded video once a day, when eligible) | every time; it is the screen's choice |
+| Out-of-Spore screen, bag > 0 | Keep Loot 29 R$ (or free by rewarded video once a day, when eligible) | every time; it is the screen's choice |
 | Out of Spore 3 times in a row within 10 m of the same depth | Deep Lungs pass card on the same screen (replaces nothing; Keep Loot stays) | once a day **[TUNE]** |
 | Zone 1 boss victory screen, at least 60 s after join | Starter Pack 49 R$ with a real 24 h timer | once per account |
 | Upgrades panel when no card is affordable after 3 banks in a row | 2× Coins pass card at the bottom of the panel | once per session **[TUNE]** |
-| Summon screen | Crystal packs in a strip under the summon buttons (hidden for restricted players) | always there; it is the shop |
+| Summon screen (its header shows the Crystal balance) | Crystal packs in a strip under the summon buttons (hidden for restricted players) | always there; it is the shop |
 
 3. Offer state ("3 banks in a row", "collapsed twice") is kept for the session only; the Starter Pack and the once-a-day Deep Lungs card are saved (`StarterPack`, `LastLungsOfferUtc`).
 4. **Never during a delve, never covering the combat buttons, never more than one product card per 5 minutes outside the shop [TUNE].** Every card closes with one tap on a 44 px ×.
@@ -99,7 +99,7 @@ Roblox's guidance prefers a shop players open themselves over interruptions, and
 | 1 | 0 s | spawn facing the lane | one arrow "→ Hold to cut" on the stick side |
 | 2 | < 3 s | first vine cut, coin pop and blip | coin counter appears |
 | 3 | 22 s (sim median) | first upgrade affordable | a small arrow at the screen edge points back to the hub (menus are hidden in the lane) |
-| 4 | 45 s | free Epic summon (scripted) | summon reveal, then the hero joins the squad |
+| 4 | 45 s | Ryo Thunderstep joins the squad as lead (scripted) | a small top-bar toast only; the full reveal plays at the first bank |
 | 5 | ~1:30 | first Spore warning | Spore bar pulses; one-line hint "Walk back to bank!" |
 | 6 | first bank | +50 Gems; Upgrades panel opens by itself | the first upgrade bought in 1 tap |
 | 7 | after step 6 | Summon button appears | red dot (free to claim = allowed) |

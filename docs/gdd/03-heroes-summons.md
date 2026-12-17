@@ -36,7 +36,7 @@ Structure from Sol's RNG's published formula: `(((1 + Basic) × Bonus) + Special
 
 - **Gems**: earned only (playtime 4/min, aerial pods, bosses, daily login, Mega-Pods, codes, duplicate overflow). Summons with Gems are not paid random items.
 - **Crystals**: bought with Robux. 50 Crystals = 1 summon, with the same odds and **the same pity counters** as Gems (players keep their progress whichever currency they use).
-- If `PolicyService:GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted` is true: Crystal packs and paid Trait Scrolls are hidden for that player. The 49 R$ starter pack gives 500 **Gems** instead of Crystals, and that player can still buy passes. Restricted markets named by Roblox: AU, BE, NL, UK, BR.
+- If `PolicyService:GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted` is true, **or the call fails** (fail closed: treated as restricted for that session; `Summon` also rejects Crystals server-side): Crystal packs and paid Trait Scrolls are hidden for that player. The 49 R$ starter pack gives 500 **Gems** instead of Crystals, and that player can still buy passes. Restricted markets named by Roblox: AU, BE, NL, UK, BR.
 
 ## Variants and traits
 
@@ -56,12 +56,13 @@ Trait Scrolls: 5 for each first-ever boss kill (simulated; tracked by `MaxZoneEv
 Rolling: `RollTrait {uid}` spends a scroll and stores the result in `PendingTrait` (saved, so a disconnect never loses a paid roll). The player then keeps or discards it with `ConfirmTrait {accept}`; a new roll is blocked until the pending one is resolved. `Pity.trait` counts every roll, resets on any Rootborn, and at 1,500 the roll is Rootborn (simulated in v5).
 
 - **Shiny Secret Rootborn** = 1 in 10,000 × 100 × 1,000 = 1 in 1,000,000,000.
-- **Announcements:** above 1 in 1,000,000 → message to the whole server plus a screen flash for everyone (at most 1 per 10 s per server, matching the gong in [07](07-audio.md)). Above 1 in 100,000,000 → a message on every server via MessagingService. To stay inside publish limits at any server count, a server must first win a 10 s lock (`MemoryStoreService` sorted map key `GlobalAnnounce`, written with `UpdateAsync` only when empty, 10 s expiry); only the winner publishes, so the whole game sends at most 1 global message per 10 s. A losing server still shows its own in-server message; a lost lock is not an error and is not counted in `announce_fail`. Sol's RNG threshold for global messages: 1 in 99,999,998.
+- **Announcements:** above 1 in 1,000,000 → message to the whole server plus a screen flash for everyone (at most 1 per 10 s per server, matching the gong in [07](07-audio.md)). Rarity for announcements uses the base odds of the result (rarity × Shiny), counted only on summons, not trait rolls. Above 1 in 100,000,000 → a message on every server via MessagingService. To stay inside publish limits at any server count, a server must first win a 10 s lock (`MemoryStoreService` sorted map key `GlobalAnnounce`, written with `UpdateAsync` only when empty, 10 s expiry); only the winner publishes, so the whole game sends at most 1 global message per 10 s. A losing server still shows its own in-server message; a lost lock is not an error and is not counted in `announce_fail`. Sol's RNG threshold for global messages: 1 in 99,999,998.
 
 ## Duplicates and storage
 
 - Each owned hero is one entry `{uid, heroId, shiny, stars, trait}`; `uid` comes from a per-player counter `NextHeroUid`. Squad and Dojo store uids, never list positions.
 - Every hero grant (summon, FTUE Epic, Starter Pack, login day 7) goes through one `addHero(heroId, shiny)` path. A duplicate (same `heroId` **and** same shiny flag) adds an **Awakening star** (+25% bonus per star, max 5). A shiny and a normal copy are separate entries. After 5 stars, a copy converts to Gems: Rare 10, Epic 25, Legendary 50, Mythic 150, Secret 500 (`dupe_overflow_gems`).
+- A `heroId` this server does not know (added by a newer update) is kept in the save but ignored with 0 bonus.
 - Storage holds 100 entries (no unbounded arrays in saves); at 100, a new hero converts to its overflow Gems instead. With merging, 8 launch heroes fill at most 16 entries; the cap matters only after many Saturday heroes.
 - The **Dojo auto-fills** with the 6 strongest heroes not in the squad; there is no Dojo menu. The simulator models all of this (sim v4).
 
