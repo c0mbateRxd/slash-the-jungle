@@ -31,6 +31,14 @@ Warnings from the research:
 
 ## Event switching without republishing
 
-Event state comes from one DataStore key, `LiveOps/Schedule`, read at server start and every 5 min inside `pcall`. The developer edits it through Open Cloud. The key holds a list of `{eventId, startUtc, endUtc, minSchemaVersion, params}`. `params` may only use the keys defined in `src/shared/Config/Events.luau`: `yieldMult`, `luckAdd`, `hazardEnabled`, `shinyMult` (Blood Bloom = 3), `lightRadius` (darkness, week 1), and `enabledFeatures` (a list of pre-built feature flags such as `daily_shop`, `season_pass`, `boss_rush`). The same key also holds `codes: [{code, gems, expiresUtc}]`, so codes need no publish. Missing keys take the defaults in `Events.luau`; a server older than `minSchemaVersion` ignores the event; a failed read keeps the last good schedule and logs `liveops_fetch_fail`. New content (heroes, zones) still needs a publish; switching events on and off does not.
+Event state comes from one DataStore key, `LiveOps/Schedule`, read at server start and every 5 min inside `pcall`. The developer edits it through Open Cloud. The key holds a list of `{eventId, startUtc, endUtc, minPlaceVersion, params}` in DataStore `LiveOps`, key `Schedule`. `params` may only use the keys defined in `src/shared/Config/Events.luau`: `yieldMult`, `luckAdd`, `hazardEnabled`, `shinyMult` (Blood Bloom = 3), `lightRadius` (darkness, week 1), and `enabledFeatures` (a list of pre-built feature flags such as `daily_shop`, `season_pass`, `boss_rush`). The same key also holds `codes: [{code, gems, expiresUtc}]`, so codes need no publish. Missing keys take the defaults in `Events.luau`; a server whose `game.PlaceVersion` is below `minPlaceVersion` ignores the event; overlapping events add `luckAdd` and multiply `yieldMult` and `shinyMult`; codes are matched case-insensitively; a failed read keeps the last good schedule and logs `liveops_fetch_fail`. New content (heroes, zones) still needs a publish; switching events on and off does not.
 
-Why a weekly plan is possible for one developer: GAG and SAB have about 12 developers each. Every **Code** item above is built before launch (M5) and only switched on later, so launch weeks need only config rows plus fixes.
+Why a weekly plan is possible for one developer: GAG and SAB have about 12 developers each. Week 1–2 **Code** items are built before launch (M5) and only switched on later. Weeks 3–6 code items are specified in this file before week 1 ships and built at least 2 weeks before their Saturday; until specified they are out of the V1 build.
+
+## Specs of the pre-built features (numbers in `economy.json`)
+
+| Feature | Rule |
+|---|---|
+| Blood Bloom | every 60 min for 5 min: `shinyMult` 3 (Shiny 1% → 3%), red sky, live odds show it |
+| Darkness (zone 3) | the lane beyond 200 m is dark outside a light circle of 30 studs, +5 studs per Legendary or better hero in the squad |
+| Daily shop | 4 fixed slots, same for every player, refresh 00:00 UTC, paid in Gems only: 1 Trait Scroll 150, +50% luck potion 300, 1 summon 45, the featured Epic hero of the day 800 (rotates through the Epic roster) |

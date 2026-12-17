@@ -24,7 +24,7 @@ A 2.5D side-view delve game for Roblox. The player walks right through a lane of
 | 12 | [Art style](12-art-style.md) | look, palette, thumbnails, mobile budget |
 | 13 | [Toolchain](13-toolchain.md) | software, accounts, keys, limits, worker models |
 
-Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/econ_sim.py`](../../tools/econ_sim.py); results in [`docs/research/sim-v5-results.txt`](../research/sim-v5-results.txt). Research: [`docs/research/`](../research/). Mistakes and lessons: [`docs/LESSONS.md`](../LESSONS.md). Build milestones: [`conductor/tracks/`](../../conductor/tracks/).
+Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/econ_sim.py`](../../tools/econ_sim.py); results in [`docs/research/sim-v6-results.txt`](../research/sim-v6-results.txt). Research: [`docs/research/`](../research/). Mistakes and lessons: [`docs/LESSONS.md`](../LESSONS.md). Build milestones: [`conductor/tracks/`](../../conductor/tracks/).
 
 ## Locked decisions (do not reopen without new data)
 
@@ -35,11 +35,11 @@ Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/ec
 5. No pop-up offers: offers appear only inside screens that already exist ([06](06-ux-hud-offers.md)).
 6. No fake near-miss sounds or fake timers ([07](07-audio.md), [06](06-ux-hud-offers.md)).
 7. Every number lives in `economy.json` and is simulated before it ships.
-8. Weekly Saturday updates; every code feature for weeks 1–6 is built before launch ([08](08-liveops-events.md)).
+8. Weekly Saturday updates; code for weeks 1–2 is built before launch, later code is specified first and built 2 weeks ahead ([08](08-liveops-events.md)).
 
-## Key numbers (sim v5, median bot, 60 min a day, no purchases)
+## Key numbers (sim v6, median bot, 60 min a day, no purchases)
 
-First upgrade 22 s · zone 1 boss 13.4 min · 1B coins 27.6 min · zone 2 boss 76.4 min · Rebirth 1 90.3 min · Rebirth 5 330.2 min (about day 5–6) · offline income 0.26× active.
+First upgrade 22 s · zone 1 boss 13.5 min · 1B coins 27.6 min · zone 2 boss 78.9 min · Rebirth 1 93.7 min · Rebirth 5 330.2 min (about day 5–6) · offline income 0.26× active.
 
 ## Tags used in every file
 
@@ -68,3 +68,9 @@ First upgrade 22 s · zone 1 boss 13.4 min · 1B coins 27.6 min · zone 2 boss 7
 | Spore | the timer bar that drains while delving |
 | Dojo | where idle heroes earn coins while the player is offline |
 | M1–M5 | the 5 build milestones in `conductor/tracks/` |
+| ALS | Anime Last Stand (Roblox tower defense) |
+| Defenders | Anime Defenders (Roblox tower defense) |
+| Liftoff | a Roblox game whose DevForum postmortem is cited in 11 |
+| rolearn | a third-party Roblox stats site cited in 10 |
+| GAME_BRIEF | `GAME_BRIEF.md`, the original brief in the repo root |
+| conductor | the build workflow: an orchestrator agent plans, free worker agents build and review |

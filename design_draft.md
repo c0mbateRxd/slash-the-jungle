@@ -1,52 +1,263 @@
-# Rootbound V1: 2.5D Delve-and-Retreat Incremental for Roblox
+# Slash the Jungle V1: Build Design
 
 *   **Author:** c0mbateRxd
-*   **Status:** Draft
+*   **Status:** Draft (GDD Goldfish rounds 3–5 applied; fresh-context review pending)
 *   **Date:** 2026-12-18
-*   **Source:** `concepts_brief.md` (A+ Rootbound lean, locked 2026-12-18), `docs/research/market-2026-12.md`, `docs/research/luau-tech-2026-12.md`
+*   **Source:** `docs/gdd/00-master.md` and files 01–13 (the design), `tools/economy.json` + `tools/econ_sim.py` (the numbers), `docs/research/` (the evidence). This document does not repeat the GDD: it says how to build it, file by file.
 
 --------------------------------------------------------------------------------
 
 ## Overview
 
-Rootbound is a Roblox game seen from the side. The player walks right into a wall of living vines, and an always-on swing cuts them into coins and seed pods. The deeper the player goes, the more each cut pays, but a Spore meter drains faster with depth. Vines grow back behind the player, so getting home means cutting a way out. Coins only count once the player reaches the hub. In the hub, coins buy upgrades, and seed pods hatch into Sprouts, small creatures that earn coins in the Grove, including while the player is offline. Each zone ends with a boss, the Heartroot. Every 15 minutes the whole server escorts a giant Mega-Pod back to the hub for a shared reward.
-
-This document covers the full launch version (V1), built in five milestones (M1–M5): two zones, one boss, the Grove, the Mega-Pod event, three game passes and two developer products. Zones 3–5, Rebirth and weather mutations are designed to ship later as Saturday updates. They must be addable by editing configuration tables, without changing game logic.
+Slash the Jungle is a 2.5D side-view delve game for Roblox, phones first. The player walks right into a lane of vines that an automatic blade cuts, pushes deeper while the Spore bar drains, walks back to bank before it runs out, then spends coins on upgrades and Gems on anime-archetype heroes who follow them and multiply their damage. Zone bosses grant Blade Tiers, Rebirth resets for a permanent bonus, and an offline Dojo earns while the player is away. V1 ships zones 1–2, 8 heroes, 6 passes and 12 products, built in 5 milestones (M1–M5); weeks 1–6 of Saturday content are built in M5 behind flags.
 
 ## The Problem
 
-**For the player.** The GrassChopper demo (Steam, 4 Jun 2026; 97% positive across 650 reviews) showed that "push deeper, run out of air, get out, upgrade" holds players' attention. Its players also named specific failures: the side farm is a chore, jumping does nothing useful, the skill tree has to be panned around and is hard to use, the game stutters when many grass tiles or particles are on screen, zone 2 turns into holding a button down, and the content runs out after about 2.5 hours. The full game has no release date six months after the demo, and there is no mobile version. Roblox players, about 80% of whom play on phones (third-party figure; Statista says 83% sign in on mobile), have no game with this loop.
+**For the player.** GrassChopper's loop ("push deeper, run out of air, get out, upgrade") holds attention, but its players name its failures: useless jumping, a chore side farm, a hard skill tree, stutter with many tiles, a button-holding zone 2, content gone after 2.5 hours, and no phone version (`GAME_BRIEF.md`).
 
-**For the business.** Cutting alone does not draw a Roblox audience. The existing grass-cutting games peak between 182 and 7,013 concurrent players, and DIG, the 2025 digging hit, now peaks at 724. What earns on Roblox in 2026 is collecting creatures that mutate and keep earning while you are away: Chop a Tree and Grow an Egg (85.5K concurrent, +190% over 7 days), Pet Simulator 99 (65K) and Grow a Garden (Saturday updates and timed events). The problem is to wrap the proven GrassChopper loop inside the proven Roblox collect-and-return loop, on a phone screen. It has to be built and maintained by one developer with free worker agents, and still ship weekly updates.
+**For the business.** Cutting alone does not draw a Roblox audience: grass-cutting games peak at 182–7,013 concurrent players. What earns in 2026 is collecting heroes and coming back: Anime Vanguards, Anime Pixel Legends (1.53M peak with a 2D side view), Grow a Garden and Steal a Brainrot (weekly updates). The design wraps the delve loop in a hero-summon and return loop, built and run by one developer with free worker agents (`docs/research/market-2026-12.md`).
 
-**What we are not sure of (the counter-argument).** Roblox players expect 3D, and a 2.5D game can read as cheap or odd in the first 5 seconds. The creature-hatching layer, which carries the earnings, is also the most crowded part of Roblox. If the delve is not fun on its own, the Sprouts will not save it. This is why V1 is kept small and measured before more content is built.
+**The counter-argument we keep in view.** Roblox players expect 3D, and a side view can read as cheap in the first seconds; hero gacha is the most crowded part of Roblox. If the delve is not fun on its own, heroes will not save it. That is why the first 3 minutes are tracked step by step and the soft launch decides growth spend (`docs/gdd/10`).
 
 ## Goals
 
-All numbers below are **targets we set**, not research results. Each one is measured with Roblox Creator Analytics or our own telemetry events.
+Each is a **[TARGET]** and is measured by telemetry or Creator Analytics.
 
-*   **G1, first minute:** a new player makes their first cut within 3 seconds and buys their first upgrade within 30 seconds, with no text tutorial or modal window. Measured by the `ftue_step` telemetry funnel; target: 70% of new players reach step 6 (first upgrade).
-*   **G2, retention:** D1 retention of 12% or more. Roblox's dashboard docs show 12.11% as an example peer median, so 12% means "at least average for similar games". Stretch goal: 15%.
-*   **G3, session length:** average session of 19 minutes or more (figure from GAME_BRIEF, unverified).
-*   **G4, every GrassChopper flaw fixed:** jumping has three uses (hazards, aerial pods, slam). The Grove runs itself with no planting. Upgrades are one vertical list of cards with Buy and Buy Max buttons. Every fifth upgrade visibly widens the cut. Content runs past 3 hours through Rebirth and Saturday zones.
-*   **G5, phone performance:** frame time of 16.6 ms or less (60 FPS) and 300 draw calls or fewer (our cap; Roblox guidance is 500) on a phone-sized test viewport. This holds during a 12-player Mega-Pod event, and no foliage, loot or damage text is created at runtime once the pools are full.
-*   **G6, no lost purchases or saves:** a test purchase is still granted after a forced server shutdown, and a player's coins, upgrades and Sprouts survive a rejoin.
-*   **G7, Saturday updates are data:** adding a zone, Sprout set, mutation or timed event changes only files in `src/shared/Config/`. A server event can be switched on without publishing a new version.
-*   **G8, monetization does not block the game:** everything that can be bought can also be earned or reached by playing. Keep Loot (the revive) is also available free by watching a rewarded video ad, once the game qualifies for ads (2,000+ monthly visitors). Payer rate is measured in the soft launch, not assumed.
+*   **G1, first minutes:** first cut < 3 s, first upgrade ~22 s (sim), free Epic at 45 s, second summon < 3:00. 70% of new players reach `ftue_step` 6.
+*   **G2, retention:** D1 ≥ 12% (Roblox example peer median 12.11%).
+*   **G3, paced progression:** the live game's medians stay within ±25% of sim v5: zone 1 boss 13.5 min, zone 2 boss 78.9 min, Rebirth 5 330 min (sim v6).
+*   **G4, every GrassChopper flaw fixed:** jumping has 3 uses; the Dojo runs itself; upgrades are one card list with Buy Max; every 5th Blade level widens the cut; weekly content.
+*   **G5, phone performance:** ≤ 16.6 ms frames and ≤ 300 draw calls in the phone emulator, including a 12-player Mega-Pod; 0 instances created in hot loops after warm-up.
+*   **G6, no lost purchases or saves:** a purchase retried after a disconnect is granted exactly once; data survives a rejoin and a server shutdown.
+*   **G7, live ops without publishing:** events, codes and pre-built features switch on and off from one DataStore key.
+*   **G8, fair monetization:** everything bought can be earned by play; no pop-up offers; restricted markets get no paid randomness.
 
 ## Non-Goals
 
-*   **Player versus player play or stealing creatures.** It is the highest-earning model on Roblox (Steal a Brainrot), but it multiplies the anti-cheat and ownership code, and it reads as a copy.
-*   **Trading Sprouts** before a locked two-player swap is designed. A trade done badly duplicates or deletes items.
-*   **Shared delve lanes.** Each player cuts their own lane; only the hub and the Mega-Pod event lane are shared.
-*   **Zones 3–5, Rebirth and weather mutations in V1.** They are designed now and released as Saturday updates.
-*   **Custom 3D models from Blender or other tools.** V1 uses Roblox Parts, Neon and SmoothPlastic materials, Trails, Beams and particles.
-*   **Frameworks and extra tools:** no Knit, Flamework, React-Lua or Fusion, no external servers or databases, and no Rokit or StyLua. Selene is still undecided (see Open Questions).
-*   **Console-specific menus.** Console players get the default Roblox controls on the same layout.
+*   Trading, PvP, stealing.
+*   Copied anime characters or names.
+*   Quests (cut in round 4 until a Saturday update designs them).
+*   Zones 3–5 content in V1 (their code features are built behind flags in M5; their rows ship weekly).
+*   Blender assets, frameworks (Knit, Flamework, React-Lua, Fusion), external servers.
+*   Tools beyond Rojo (user decision: no Rokit, StyLua, Selene, luau-lsp, Lune).
 
 ## Open Questions
 
-*   **Selene in worker checks:** 5 of 7 reviewers asked for it, because `rojo build` does not check Luau code. Without it, broken scripts are only caught in Studio playtests. The author has not decided.
-*   **Tuning values are guesses:** vine regrowth time (20 s), the depth multiplier (1 + depth/25), Spore drain per meter, offline cap (8 h), hit-stop (40 ms), boss warning time (0.8 s). Each one needs playtests to settle.
-*   **Rewarded video ads:** they need 2,000+ monthly visitors, so Keep Loot can only be paid until the game qualifies. Does the paid-only version at launch feel like a paywall?
-*   **Event switching without republishing:** whether to read the event schedule from a DataStore key or from MemoryStore is decided in the Technical Plan.
+*   **$ paid per Robux (0.0125)** in the revenue bands is ASSUMED; it only changes the revenue estimate, not the build.
+*   **[TUNE] values** (regrowth 20 s, Ultimate multipliers, weak-point timing, Auto-Delve 50%, offer limits) are settled by playtests, not by more design.
+*   **Rewarded video** needs 2,000 monthly visitors; until then Keep Loot is paid only.
+
+## Critical User Journeys (CUJs)
+
+### CUJ 1: First session
+*   **Given**: a new account on a phone, no data.
+*   **When**: the player joins and holds right.
+*   **Then**: the first cut lands in < 3 s; the first upgrade is affordable at ~22 s and bought in 1 tap in the hub; an Epic hero is granted at 45 s; the Spore warning teaches retreat by ~1:30; the first bank gives +50 Gems; `ftue_step` 1–8 fire in order.
+
+### CUJ 2: Return after 9 hours
+*   **Given**: a player with 6 heroes outside the squad, best depth 80 m this life.
+*   **When**: the player rejoins.
+*   **Then**: one join card shows Dojo earnings for 8 h (capped) plus the login reward, with one Collect button; no offer appears.
+
+### CUJ 3: Purchase under failure
+*   **Given**: a player buys 500 Crystals.
+*   **When**: the server shuts down before the save completes, and Roblox retries the receipt on the next server.
+*   **Then**: the Crystals are granted exactly once; `receipt` telemetry shows the retry.
+
+### CUJ 4: Restricted market
+*   **Given**: `ArePaidRandomItemsRestricted` is true.
+*   **When**: the player opens Summon and Shop.
+*   **Then**: Crystal packs and Trait Scroll packs are hidden; the Starter Pack gives 500 Gems; passes, potions, Server Luck and Keep Loot remain.
+
+### CUJ 5: Mega-Pod
+*   **Given**: 12 players in one server, mixed progress.
+*   **When**: the 15-minute timer opens the shared lane.
+*   **Then**: every column needs 6 hits whoever hits it; anyone can carry the pod; if it reaches the hub within 90 s, every participant gets 50 Gems, 2 Trait Scrolls and 15 min of +100% server luck; frames stay ≤ 16.6 ms.
+
+### CUJ 6: Saturday event without publishing
+*   **Given**: Blood Bloom is pre-built and off.
+*   **When**: the developer writes `{eventId: "blood_bloom", params: {shinyMult: 3}}` to `LiveOps/Schedule` through Open Cloud.
+*   **Then**: within 5 min every server shows the weather and Shiny odds ×3 in the live odds; a malformed entry is ignored and logged as `liveops_fetch_fail`.
+
+## Technical Plan (Architecture)
+
+Full detail in `docs/gdd/09-tech-architecture.md`. The shape:
+
+```text
+ CLIENT (StarterPlayerScripts.Client)                 SERVER (ServerScriptService.Server)
+ Input ──► Autopilot? ──► LaneView (pools, cut fx) ─CutBatch(≤5/s)──► Lane: serverX, token bucket, HP table,
+   │                         ▲                                         Spore, bag, hazards (seeded), regrowth
+   ├─ Slam / Ultimate / Recall ─────────────────────────────────────► Combat: weak-point clock, charge
+   │                         │◄──────── LaneDelta (≤5 Hz) ───────────┘      │
+ Hud / Panels / Theme ◄──── State (≤10 Hz) ◄── Economy: upgrades, Rebirth, Dojo, claims, codes
+   │                                           Summon: SummonOdds, pity, traits, announce (MemoryStore lock)
+   └─ purchase prompts ─────► MarketplaceService ─► Receipts: cache → grant → Save → wait LastSavedData
+                                                    PlayerData (ProfileStore) ◄─ DataSchema (v1, Reconcile)
+ SHARED (ReplicatedStorage.Shared): Config/Economy.json · Formulas · SummonOdds · Format · Remotes
+ LiveOps: LiveOps/Schedule (DataStore, 5-min poll) → events, flags, codes; Mega-Pod shared lane
+ Telemetry: AnalyticsService, one envelope {session_id, place_version, schema_version}
+```
+
+Principles: the server owns every value; pure math lives in shared modules used by both sides and by the self-tests; numbers come only from `Economy.json`; visuals come only from pools.
+
+## Alternatives Considered
+
+The full list with reasons is in `docs/gdd/11-risks-alternatives.md` (concept-level, round 3 and round 4 rejections). The architecture-level ones:
+
+### Alternative A: Server-simulated lanes (server moves the character and cuts)
+*   **Pros**: no trust in client position.
+*   **Cons**: input lag on phones makes the core feel bad; more server CPU per player.
+*   **Reason for Rejection**: Rejected by author: the client plays instantly and the server bounds everything that has value with `serverX`/`recentMaxX` and a token bucket, which caps a cheater's gain at zero extra damage.
+
+### Alternative B: A framework (Knit) and a UI library (React-Lua/Fusion)
+*   **Pros**: structure for large teams.
+*   **Cons**: extra concepts for workers to learn, more code, a dependency to keep current.
+*   **Reason for Rejection**: Rejected by author (GAME_BRIEF banned list): vanilla modules are enough for one lane per player.
+
+### Alternative C: MessagingService for every rare-pull announcement
+*   **Pros**: simple.
+*   **Cons**: publish limits break at scale (100K CCU ≈ 8,333 servers).
+*   **Reason for Rejection**: a MemoryStore 10 s lock lets one server publish per 10 s game-wide.
+
+### Alternative D: Saturday content as code releases
+*   **Pros**: no flag system.
+*   **Cons**: a solo developer must code, test and publish every week; GAG and SAB have ~12 developers.
+*   **Reason for Rejection**: weeks 1–6 code is built in M5 behind flags; weekly work is config rows.
+
+--------------------------------------------------------------------------------
+
+## Non-Functional Requirements
+
+*   **Security**: every remote validates types, ownership and rate (`economy.json` → `limits`). Client-reported hazards and pods are accepted risks (≤ 4 s Spore, ≤ 15 Gems a pod); damage, coins, Gems from play time, summons and purchases are server-only.
+*   **Performance**: budgets in `docs/gdd/12` (≤ 300 draw calls, ≤ 200k triangles, 24 damage billboards, other players shown as their lead hero only).
+*   **Data and rollout**: `SchemaVersion` 1 with `Reconcile` for added keys; flags in `LiveOps/Schedule`; rollback = clear the flag or republish the previous place version (saved data stays readable because keys are only added).
+*   **Compliance**: Roblox paid random item rules (live odds, pity shown, restricted markets), real timers, 60 s purchase rule, rewarded-video limits.
+
+--------------------------------------------------------------------------------
+
+### Additional Resources
+
+*   `docs/gdd/00-master.md` … `13-toolchain.md`; `docs/research/*-2026-12.md`; `docs/LESSONS.md`; `conductor/tracks/m1.md` … `m5.md`.
+
+### Future Improvements
+
+*   Quests, trading (with a locked two-player swap), zones 3–5 rows, Rootgod tier, BigNum past 1e300, Lune-based tests outside Studio if the tool policy changes.
+
+--------------------------------------------------------------------------------
+
+## Detailed Implementation Plan
+
+Every path is under the repo root. Milestone in brackets. "Self-test" = a `selfTest()` function with `assert`s, run by `SelfTest.server.luau` in Studio.
+
+### Target Files to Create/Modify
+
+#### 1. `default.project.json` (Modify) [M1]
+*   **Type / Scope**: Rojo project.
+*   **Proposed Changes**: map `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerScriptService.Server`, `src/client` → `StarterPlayer.StarterPlayerScripts.Client`; set `Workspace.StreamingEnabled = false`, `Players.MaxPlayers = 12` and `Workspace.PlayerScriptsUseInputActionSystem = true` under `$properties`.
+
+#### 2. `src/shared/Config/Economy.json` (Create by moving `tools/economy.json`) [M1]
+*   **Type / Scope**: data, synced by Rojo as a ModuleScript returning a table.
+*   **Proposed Changes**: the single source of numbers. `tools/econ_sim.py` changes its path constant to this file in the same commit. Keys starting with `_doc` are comments.
+
+#### 3. `tools/econ_sim.py` (Modify) [M1]
+*   **Type / Scope**: Python simulator.
+*   **Proposed Changes**: read `src/shared/Config/Economy.json`; add `--parity` that writes `src/shared/Config/Parity.json` with expected outputs of `hp`, `coin`, `cost`, `odds`, `round3` for 5 fixed inputs each.
+
+#### 4. `src/shared/Config/Parity.json` (Create, generated) [M1]
+*   **Type / Scope**: test fixture.
+*   **Proposed Changes**: written only by `econ_sim.py --parity`; read by the Formulas and SummonOdds self-tests so Luau and Python can never drift (LESSONS: config drift).
+
+#### 5. `src/shared/Config/Zones.luau`, `Heroes.luau`, `Products.luau`, `Events.luau` (Create) [M1–M4]
+*   **Type / Scope**: non-numeric config.
+*   **Proposed Changes**: `Zones`: `{[id] = {name, colors, assetIds}}`. `Heroes`: the 8 rows of GDD 03 `{id, name, rarity (1–5), template ("slash"|"projectile"|"dash"|"field"), palette, hair}`. `Products`: `{passes = {vip, coins2x, lucky, extra_slot, deep_lungs, skip_anim}, products = {starter, crystals_*, luck50, luck100, server_luck, keep_loot, scrolls_10, scrolls_50}}` each `{id, price}` (ids filled after creating them in the Creator Dashboard). `Events`: defaults `{yieldMult = 1, luckAdd = 0, hazardEnabled = true, shinyMult = 1, lightRadius = nil, enabledFeatures = {}}`. Feature specs for Blood Bloom, darkness and the daily shop are in GDD 08.
+
+#### 6. `src/shared/Formulas.luau` (Create) [M1]
+*   **Type / Scope**: pure functions, used by server, client and tests.
+*   **Proposed Changes**: `round3(x)`, `columnHp(d)`, `columnCoins(d)`, `bossHp(zone)`, `sporeDrain(d, drainMult)`, `sporeCap(lungs, spore_mult)`, `bladeBase(L)`, `tierMult(zonesCleared)`, `heroBonus(hero)`, `swingDamage(s)` where `s = {bladeL, zonesCleared, squad, rebirths}`, `swingsPerSec(speedL)`, `cutWidth(bladeL)`, `cost(card, L)`, `buyMax(card, L, coins) -> (n, total)` (closed form), `rebirthCost(n)`, `coinsPaid(d, s)`, `regrow(d) -> (hp, coins)`, `dojoPerSec(idleHeroes, bestDepth)`, `ultimateDamage(template, rarity, swingDmg)`, `selfTest()` against `Parity.json`.
+
+#### 7. `src/shared/SummonOdds.luau` (Create) [M3]
+*   **Type / Scope**: pure.
+*   **Proposed Changes**: `finalLuck({rebirths, potionAdd, serverAdd, eventAdd, lucky, vip}) -> number` (capped at `luck_cap`), `odds(luck) -> {p1..p5}`, `roll(rng, luck, pity) -> (rarity, newPity)` with Legendary pity 50 and Mythic pity 400 shared across currencies, `traitRoll(rng, pityT) -> (traitIndex, newPityT)`, `selfTest()` (sums to 1 at luck 1/5/10/50; pity at exactly 50/400/1,500; Parity values).
+
+#### 8. `src/shared/Format.luau` (Create) [M1]
+*   **Type / Scope**: pure.
+*   **Proposed Changes**: `short(n) -> "1.25T"` with the suffix ladder of GDD 02; `full(n)`; `selfTest()` (`1.5e12 -> "1.5T"`, `999 -> "999"`, `1e15 -> "1Qa"`).
+
+#### 9. `src/shared/Remotes.luau` (Create) [M1, extended each milestone]
+*   **Type / Scope**: remote registry.
+*   **Proposed Changes**: on the server creates every RemoteEvent/RemoteFunction listed in GDD 09 Networking; on the client waits for them; `Remotes.get(name)`.
+
+#### 10. `src/server/Data/ProfileStore.luau` (Create, vendored 1.0.3) [M1]
+*   **Type / Scope**: third-party module, unmodified (Apache-2.0).
+
+#### 11. `src/server/Data/DataSchema.luau` (Create) [M1]
+*   **Type / Scope**: data template.
+*   **Proposed Changes**: `SCHEMA_VERSION = 1`; `TEMPLATE` with every key listed in GDD 09 Data; `selfTest()` checks every template key has a non-nil default.
+
+#### 12. `src/server/Data/PlayerData.luau` (Create) [M1]
+*   **Type / Scope**: session lifecycle.
+*   **Proposed Changes**: `start(player)` (StartSessionAsync, `Reconcile`, kick on lock failure with `profile_lock_fail`, cache `PolicyService` restriction flag, refresh `Passes` with `UserOwnsGamePassAsync`), `get(player) -> profile`, `stop(player)` (EndSession); exposes `onLoaded` signal for other modules.
+
+#### 13. `src/server/Lane.luau` (Create) [M1–M2]
+*   **Type / Scope**: per-player delve state.
+*   **Proposed Changes**: state `{serverX, recentMaxX (0.5 s ring), hp = {}, cutAt = {}, bag, spore, inLane, auto, seed, bossHp, weakUntil, bucket, hazardHits}`; `onCutBatch(player, frontIndices)` (1 token per entry, drop beyond `recentMaxX + 3 m`, Spore 0; apply SwingDamage to cut-width columns with `Formulas`; regrowth after 20 s); `Heartbeat` step (Spore drain while x > 0, `serverX` moves ≤ 8 m/s × 1.15 × dt toward the reported x, hazard schedule and hit checks, auto-bank at x ≤ 0); `recall(player, mode)`; `outOfSpore(player)` (opens the Keep Loot screen); `collectPod(player, index)`; sends `LaneDelta` ≤ 5 Hz.
+
+#### 14. `src/server/Combat.luau` (Create) [M2–M3]
+*   **Type / Scope**: Slam, Ultimates, bosses.
+*   **Proposed Changes**: `slam(player, x)` (Freefall, 1 s cooldown, within 1 m of `serverX`, weak-point window, 9× once), `ultimate(player)` (charge 100 cuts, template math from GDD 02, dash allowed as one jump of `serverX`), boss weak-point clock (2.5 s open every 8 s from first hit).
+
+#### 15. `src/server/Economy.luau` (Create) [M2–M4]
+*   **Type / Scope**: currencies and progression.
+*   **Proposed Changes**: `buyUpgrade(player, card, mode)`, `rebirth(player)`, `dojoPayoutOnJoin(player)` (credited automatically, cap 8 h; join card data), `sendInitState(player)`, `claim(player, what)`, `redeemCode(player, code)`, `setSquad(player, uids)`, `setAutoDelve(player, on)`, friend coin bonus, `State` push ≤ 10 Hz.
+
+#### 16. `src/server/Summon.luau` (Create) [M3]
+*   **Type / Scope**: heroes.
+*   **Proposed Changes**: `summon(player, currency, count ∈ {1, 10})`, `addHero(profile, heroId, shiny)` (uid, stars, overflow Gems, storage 100), `rollTrait(player, uid)`, `confirmTrait(player, accept)`, announcements (in-server ≥ 1 in 1M; global ≥ 1 in 100M via MemoryStore `GlobalAnnounce` lock, then MessagingService).
+
+#### 17. `src/server/Receipts.luau` (Create) [M4]
+*   **Type / Scope**: `MarketplaceService.ProcessReceipt`.
+*   **Proposed Changes**: cache check → grant via a product table → push id (cache ≤ 50) → `Profile:Save()` (if one is in flight, wait for `OnAfterSave` and save again if the id is missing) → wait ≤ 15 s for the id in `LastSavedData` → `PurchaseGranted` or `NotProcessedYet`; pass ownership via `UserOwnsGamePassAsync` on join and `PromptGamePassPurchaseFinished`.
+
+#### 18. `src/server/LiveOps.luau` (Create) [M5]
+*   **Type / Scope**: schedule, events, Mega-Pod.
+*   **Proposed Changes**: poll `LiveOps/Schedule` every 5 min in `pcall`, validate keys against `Events.luau`, honour `minPlaceVersion`, add `luckAdd` and multiply `yieldMult`/`shinyMult` across overlapping events, serve `codes`; expose `isEnabled(feature)`, `current()`; Mega-Pod every 900 s: shared lane state, hit counts, carrier rules, rewards.
+
+#### 19. `src/server/Telemetry.luau` (Create) [M1]
+*   **Type / Scope**: analytics.
+*   **Proposed Changes**: `log(player, event, value, fields)` asserts at most 3 low-variety fields (table in GDD 10) and calls `AnalyticsService:LogCustomEvent` / `LogOnboardingFunnelStepEvent` for `ftue_step`; only the 17 event names of GDD 10 are allowed (asserted); failures also `warn()` with session id and place version.
+
+#### 20. `src/server/Bootstrap.server.luau` and `src/server/SelfTest.server.luau` (Create) [M1]
+*   **Type / Scope**: entry points.
+*   **Proposed Changes**: Bootstrap requires modules in order (Remotes, PlayerData, Telemetry, Lane, Combat, Economy, Summon, Receipts, LiveOps), sets the `Players` collision group, binds PlayerAdded/Removing and `BindToClose`. SelfTest runs only in Studio and calls every `selfTest()`, printing `SELFTEST OK` or the failing assert.
+
+#### 21. `src/client/Input.luau`, `Camera.luau`, `Autopilot.luau` (Create) [M1, M5]
+*   **Type / Scope**: control.
+*   **Proposed Changes**: InputContext with Move (X only), Jump, Skill, Recall bound for touch/keys/gamepad (GDD 06 table); Scriptable camera at `RenderPriority.Camera + 1`, distance 24, lead 6 studs; Autopilot holds Move right to the target depth and back when Auto-Delve is on.
+
+#### 22. `src/client/Pools.luau`, `LaneView.luau`, `Fx.luau`, `Audio.luau` (Create) [M1–M2]
+*   **Type / Scope**: visuals and sound.
+*   **Proposed Changes**: generic pools (parts, billboards, sounds; CFrame-parked); 60-part vine window; cut batching (≤ 5/s); damage text (24 billboards, `MaxDistance` 60); hit-stop and shake honouring reduced motion; sound list of GDD 07 with combo pitch `2^(n/12)`, 4 voices, 30 ms retrigger.
+
+#### 23. `src/client/Hud.luau`, `Theme.luau`, `Panels/*.luau` (Create) [M2–M4]
+*   **Type / Scope**: UI.
+*   **Proposed Changes**: layout and rules of GDD 06 (top-bar info, 3 combat buttons, hub-only menu, Upgrades side panel, More drawer, join card, out-of-Spore screen, boss victory, Summon, Squad with Dojo line, Shop, Settings); `Theme` builds one StyleSheet and its self-test checks contrast ≥ 4.5 for every text token pair; offer rules of GDD 06 in one `Offers` module with a self-test that no card shows while `inLane`.
+
+#### 24. `src/client/Bootstrap.client.luau` (Create) [M1]
+*   **Type / Scope**: entry point; requires client modules and wires remotes.
+
+#### 25. `CLAUDE.md`, `conductor/tracks/m1.md`–`m5.md`, `docs/LESSONS.md` (Modify, ongoing)
+*   **Type / Scope**: agent instructions.
+*   **Proposed Changes**: keep the "Done when" checks in each track in step with this plan; log mistakes.
+
+### Verification Plan
+
+*   **Compilation/Build**: `rojo build -o build.rbxlx` exits 0.
+*   **Unit Tests**: in a Studio playtest (through MCP), the console shows `SELFTEST OK` (Formulas, SummonOdds, Format, DataSchema, Theme, Offers, Telemetry names) and no errors.
+*   **Parity**: `python tools/econ_sim.py --parity` then the Formulas self-test passes, so Luau matches the simulator.
+*   **Static Analysis & Linting**: none installed by user decision; self-tests and playtests replace them.
+*   **Simulation**: `python tools/econ_sim.py --test` and `python tools/econ_sim.py 30 10` after any number change; medians quoted only from the saved results file.
+*   **E2E/Integration**: each milestone's "Done when" in `conductor/tracks/`; Studio test purchases (retry 3×, grant once); phone emulator frame time ≤ 16.6 ms with 12 test players (Studio local server).
+
+--------------------------------------------------------------------------------
+
+*Drafted with EGM*

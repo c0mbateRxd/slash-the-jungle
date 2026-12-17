@@ -39,7 +39,7 @@ Part of the [GDD master](00-master.md). Source: `docs/research/tools-2026-12.md`
 
 ## Analytics and limits
 
-Creator Analytics is free (benchmarks appear above 100 DAU). `AnalyticsService` limits: 3 custom fields, 10 funnels, 100 custom event names, 8,000 field-value combinations per experience. Our plan uses 1 funnel (FTUE) and about 15 event names ([10](10-launch-analytics.md)), well inside the limits.
+Creator Analytics is free (benchmarks appear above 100 DAU). `AnalyticsService` limits: 3 custom fields, 10 funnels, 100 custom event names, 8,000 field-value combinations per experience. Our plan uses 1 funnel (FTUE) and 17 event names, each with at most 3 low-variety fields ([10](10-launch-analytics.md)), well inside the limits.
 
 ## Assets
 

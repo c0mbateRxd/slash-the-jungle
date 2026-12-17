@@ -22,6 +22,10 @@ def odds(luck):
     w = [o[1] * (luck if i >= start else 1) for i, o in enumerate(E["odds"])]
     s = sum(w); return [x / s for x in w]
 
+def pv(name, key, default=1.0):
+    """Value of a pass effect if the bot owns the pass (economy.json passes; CLI owned=a+b)."""
+    return E["passes"][name][key] if name in E["owned"] else default
+
 hp = lambda d: E["vine_hp0"] * E["vine_hp_growth"] ** d
 coin = lambda d: E["coin0"] * E["coin_growth"] ** d * (1 + d / E["depth_bonus_div"])
 drain = lambda d: 1 + d / E["drain_div"]
@@ -38,20 +42,20 @@ class Player:
     def dps(s):
         dmg = E["blade_dmg0"] * E["blade_dmg_growth"] ** s.lv["blade"]
         dmg *= (1 + sum(s.hero_bonus(h) for h in s.squad())) * (1 + E["rebirth_add"] * s.rebirths)
-        dmg *= E["blade_tier_mult"] ** min(s.zone_cleared, 2)  # each zone boss drops a new Blade Tier
+        dmg *= math.prod(z["tier_mult"] for z in E["zones"][:s.zone_cleared])  # step multiplier per boss cleared this life
         dmg *= 1 + E["crit_chance"] * (E["crit_mult"] - 1)
         sps = E["swing_base"] * (1 + E["swing_per_lvl"] * min(E["speed_max"], s.lv["speed"]))
         return dmg * sps * min(E["width_max"], 1 + s.lv["blade"] // E["width_every"])
-    def spore(s): return (E["spore_base_s"] + E["spore_per_lungs_s"] * s.lv["lungs"]) * E["pass_spore_mult"]
-    def coin_mult(s): return (1 + E["rebirth_add"] * s.rebirths) * E.get("pass_coin_mult", 1.0)
-    def luck(s): return (1 + E["rebirth_luck"] * s.rebirths) * E.get("pass_luck_mult", 1.0) * E["vip_luck_mult"]
+    def spore(s): return (E["spore_base_s"] + E["spore_per_lungs_s"] * s.lv["lungs"]) * pv("deep_lungs", "spore_mult")
+    def coin_mult(s): return (1 + E["rebirth_add"] * s.rebirths) * pv("coins2x", "coin_mult")
+    def luck(s): return (1 + E["rebirth_luck"] * s.rebirths) * pv("lucky", "luck_mult") * pv("vip", "luck_mult")
     def dojo_per_s(s):
         idle = sorted(s.heroes, key=s.hero_bonus, reverse=True)[E["squad_size"]:E["squad_size"] + E["dojo_slots"]]
         return sum(E["odds"][h[0]][3] for h in idle) * E["dojo_rate"] * coin(s.best)  # base rarity factor only
 
 def delve(p):
     """One run. Returns seconds used; banks coins; may kill the zone boss."""
-    cap = (p.zone_cleared + 1) * E["zone_len_m"] if p.zone_cleared < 2 else 10 ** 9
+    cap = E["zones"][p.zone_cleared]["depth"][1] if p.zone_cleared < len(E["zones"]) else 10 ** 9
     t, d, bag, s, cut, dps = 0.0, 0, 0.0, float(p.spore()), {}, p.dps()
     while d < cap:
         need = hp(d) / dps; back = d / E["walk_mps"]
@@ -115,12 +119,12 @@ def sim(seed=1, hours=10.0):
                 off = p.dojo_per_s() * E["offline_cap_h"] * 3600; p.coins += off
                 p.offline_share.append(off / max(1.0, p.day_active))
             p.day_active = 0.0
-            p.gems += E["gems_daily"] + E["vip_daily_gems"]; next_day += day_len
+            p.gems += E["login"]["day_gems"] + pv("vip", "daily_gems", 0); next_day += day_len
             if int(next_day // day_len) == 7: add_hero(p, 2, False)  # login streak day 7: Legendary
             for _ in range(int(E["free_summons_per_day_assumed"])): summon(p, rng)  # free summon every 4 h; assume 2 claimed/day
         if T >= E["ftue_epic_s"] and "ftue_epic" not in marks:
             add_hero(p, 1, False); mark("ftue_epic")  # scripted guaranteed Epic at 45 s
-        c0 = p.coins; dt = delve(p); T += dt; p.day_active += p.coins - c0; p.gems += E["gems_per_min"] * E["vip_gem_mult"] * dt / 60
+        c0 = p.coins; dt = delve(p); T += dt; p.day_active += p.coins - c0; p.gems += E["gems_per_min"] * pv("vip", "gem_mult") * dt / 60
         if not banked_once: p.gems += E["gems_first_bank"]; banked_once = True
         while p.gems >= E["summon_cost"]: p.gems -= E["summon_cost"]; summon(p, rng)
         roll_traits(p, rng)
@@ -161,7 +165,8 @@ def _test():
     print("self-test ok; odds at luck 10:", [f"{x:.4%}" for x in odds(10)])
 
 if __name__ == "__main__":
-    for arg in [a for a in sys.argv[1:] if "=" in a]:  # --set style overrides: key=value (number)
-        k, v = arg.split("=", 1); assert k in E, k; E[k] = float(v); sys.argv.remove(arg)
+    for arg in [a for a in sys.argv[1:] if "=" in a]:  # overrides: key=number, or owned=vip+coins2x
+        k, v = arg.split("=", 1); assert k in E, k
+        E[k] = v.split("+") if k == "owned" else float(v); sys.argv.remove(arg)
     if "--test" in sys.argv: _test()
     else: report(int(sys.argv[1]) if len(sys.argv) > 1 else 20, float(sys.argv[2]) if len(sys.argv) > 2 else 10.0)

@@ -27,9 +27,7 @@
  "swing_per_lvl": 0.05,
  "crit_chance": 0.05,
  "crit_mult": 2.0,
- "zone_len_m": 100,
  "boss_cols": 80,
- "blade_tier_mult": 7.0,
  "rebirth_cost0": 190000000000.0,
  "rebirth_cost_growth": 7.0,
  "rebirth_add": 0.5,
@@ -37,7 +35,6 @@
  "gems_per_min": 4,
  "gems_boss_first": 150,
  "gems_boss_repeat": 25,
- "gems_daily": 300,
  "gems_first_bank": 50,
  "summon_cost": 50,
  "odds": [
@@ -89,11 +86,6 @@
  "offline_share_target": 0.25,
  "offline_cap_h": 8,
  "play_min_per_day": 60,
- "pass_coin_mult": 1.0,
- "pass_luck_mult": 1.0,
- "pass_spore_mult": 1.0,
- "vip_gem_mult": 1.0,
- "vip_daily_gems": 0,
  "awaken_per_star": 0.25,
  "awaken_max": 5,
  "shiny_chance": 0.01,
@@ -148,7 +140,6 @@
   500
  ],
  "free_summons_per_day_assumed": 2,
- "vip_luck_mult": 1.0,
  "_doc_live_keys": "Keys below are used by the game (not all by the simulator). Pass values in sim runs are overrides, e.g. pass_luck_mult=2.",
  "passes": {
   "vip": {
@@ -249,7 +240,7 @@
   },
   "overrides": {
    "rootking_eon": {
-    "move_m": 40
+    "move_m": 15
    }
   }
  },
@@ -308,7 +299,8 @@
   "min_gap_s": 300,
   "lungs_card_runs": 3,
   "lungs_card_depth_m": 10,
-  "coins_card_banks": 3
+  "coins_card_banks": 3,
+  "starter_duration_s": 86400
  },
  "limits": {
   "cut_batches_per_s": 5,
@@ -322,5 +314,57 @@
   "code_per_s": 0.5,
   "trait_roll_per_s": 2
  },
- "receipt_wait_s": 15
+ "receipt_wait_s": 15,
+ "owned": [],
+ "_doc_zones": "tier_mult is a step: TierMult = product of tier_mult over the zones cleared this life (1, 7, 49).",
+ "units": {
+  "studs_per_m": 4,
+  "column_m": 1,
+  "reach_m": 2,
+  "slam_half_width_m": 1,
+  "pod_reach_m": 1.5,
+  "hub_x_m": [
+   -15,
+   0
+  ],
+  "spawn_x_m": -5,
+  "lag_window_s": 0.5,
+  "_doc": "All x distances are in metres (1 column = 1 m = 4 studs); heights are in studs. Roblox's own scale is 1 stud = 0.28 m; 4 studs/m is rounded for simple numbers."
+ },
+ "server": {
+  "max_players": 12
+ },
+ "lane_view": {
+  "window_m": 40
+ },
+ "blood_bloom": {
+  "interval_s": 3600,
+  "duration_s": 300,
+  "shiny_mult": 3
+ },
+ "darkness": {
+  "base_radius_studs": 30,
+  "per_legendary_plus_hero_studs": 5
+ },
+ "daily_shop": {
+  "refresh_utc_hour": 0,
+  "slots": [
+   {
+    "item": "trait_scroll",
+    "gems": 150
+   },
+   {
+    "item": "luck50_potion",
+    "gems": 300
+   },
+   {
+    "item": "summon_x1",
+    "gems": 45
+   },
+   {
+    "item": "featured_epic",
+    "gems": 800
+   }
+  ]
+ }
 }

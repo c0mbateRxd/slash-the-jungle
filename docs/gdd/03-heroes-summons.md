@@ -56,13 +56,13 @@ Trait Scrolls: 5 for each first-ever boss kill (simulated; tracked by `MaxZoneEv
 Rolling: `RollTrait {uid}` spends a scroll and stores the result in `PendingTrait` (saved, so a disconnect never loses a paid roll). The player then keeps or discards it with `ConfirmTrait {accept}`; a new roll is blocked until the pending one is resolved. `Pity.trait` counts every roll, resets on any Rootborn, and at 1,500 the roll is Rootborn (simulated in v5).
 
 - **Shiny Secret Rootborn** = 1 in 10,000 × 100 × 1,000 = 1 in 1,000,000,000.
-- **Announcements:** above 1 in 1,000,000 → message to the whole server plus a screen flash for everyone. Above 1 in 100,000,000 → a message on every server via MessagingService. To stay inside publish limits at any server count, a server must first win a 10 s lock (`MemoryStoreService` sorted map key `GlobalAnnounce`, written with `UpdateAsync` only when empty, 10 s expiry); only the winner publishes, so the whole game sends at most 1 global message per 10 s. A losing server still shows its own in-server message. Sol's RNG threshold for global messages: 1 in 99,999,998.
+- **Announcements:** above 1 in 1,000,000 → message to the whole server plus a screen flash for everyone (at most 1 per 10 s per server, matching the gong in [07](07-audio.md)). Above 1 in 100,000,000 → a message on every server via MessagingService. To stay inside publish limits at any server count, a server must first win a 10 s lock (`MemoryStoreService` sorted map key `GlobalAnnounce`, written with `UpdateAsync` only when empty, 10 s expiry); only the winner publishes, so the whole game sends at most 1 global message per 10 s. A losing server still shows its own in-server message; a lost lock is not an error and is not counted in `announce_fail`. Sol's RNG threshold for global messages: 1 in 99,999,998.
 
 ## Duplicates and storage
 
 - Each owned hero is one entry `{uid, heroId, shiny, stars, trait}`; `uid` comes from a per-player counter `NextHeroUid`. Squad and Dojo store uids, never list positions.
-- A duplicate (same `heroId` **and** same shiny flag) adds an **Awakening star** (+25% bonus per star, max 5). A shiny and a normal copy are separate entries. After 5 stars, a copy converts to Gems: Rare 10, Epic 25, Legendary 50, Mythic 150, Secret 500 (`dupe_overflow_gems`).
-- Storage holds 100 entries (no unbounded arrays in saves). With merging, 8 launch heroes fill at most 16 entries; the cap matters only after many Saturday heroes.
+- Every hero grant (summon, FTUE Epic, Starter Pack, login day 7) goes through one `addHero(heroId, shiny)` path. A duplicate (same `heroId` **and** same shiny flag) adds an **Awakening star** (+25% bonus per star, max 5). A shiny and a normal copy are separate entries. After 5 stars, a copy converts to Gems: Rare 10, Epic 25, Legendary 50, Mythic 150, Secret 500 (`dupe_overflow_gems`).
+- Storage holds 100 entries (no unbounded arrays in saves); at 100, a new hero converts to its overflow Gems instead. With merging, 8 launch heroes fill at most 16 entries; the cap matters only after many Saturday heroes.
 - The **Dojo auto-fills** with the 6 strongest heroes not in the squad; there is no Dojo menu. The simulator models all of this (sim v4).
 
 ## Launch roster: 8 heroes (round 2 cut from 12; zoom-out asked for 6, design review for 16–20)
@@ -75,7 +75,7 @@ Decision: 8 at launch, with 4 Ultimate templates (slash, projectile, dash, field
 | Rare | Mira Sparkfist | cheerful brawler | field: ground pound |
 | Rare | Yuki Frostbow | quiet ice archer | projectile: piercing arrow |
 | Epic | Ryo Thunderstep | lightning-fast rival | dash: 10 m lightning dash |
-| Epic | Shin Mirrorkin | prankster with clone swarm | field: 5 clones for 4 s |
+| Epic | Shin Mirrorkin | prankster with clone swarm | field: 5 clones for 5 s |
 | Legendary | Hayate Tidecutter | disciplined water swordsman | slash: water-dragon arc |
 | Mythic | Sora Stillhour | sleepy genius | field: 5 s stop-time zone, ×2 damage |
 | Secret | Rootking Eon | the jungle's own god | dash: cuts the whole visible lane |

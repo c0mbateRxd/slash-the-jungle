@@ -76,7 +76,7 @@ The Squad panel shows a one-line Dojo summary ("Dojo: 6 heroes · 1.2M an hour")
 
 Roblox's guidance prefers a shop players open themselves over interruptions, and allows timed offers only with true timers. Value-triggered offers convert about 3.2× time-triggered ones (a mobile figure, secondhand, not Roblox data). Our rules:
 
-1. **One screen at join**, and it is never an offer: Dojo earnings + the daily login reward on one card with one "Collect" button. Update notes appear as a red dot on More, not a pop-up.
+1. **One screen at join**, and it is never an offer: Dojo earnings (already credited) + the daily login reward (+ VIP Gems) on one card with one "Collect" button. The card is skipped when there is no Dojo income and no login reward ready. If the game is not eligible for rewarded video, the video option on the out-of-Spore screen is hidden. Update notes appear as a red dot on More, not a pop-up.
 2. **Offers only at decision points**, shown as one card inside a screen that appears anyway:
 
 | Trigger (the screen already open) | Card | Limit |
@@ -94,14 +94,15 @@ Roblox's guidance prefers a shop players open themselves over interruptions, and
 
 ## FTUE (first 3 minutes), screen by screen
 
-| Time | What happens | What is shown |
-|---|---|---|
-| 0 s | spawn facing the lane | one arrow "→ Hold to cut" on the stick side |
-| < 3 s | first vine cut, coin pop and blip | coin counter appears |
-| 22 s (sim median) | first upgrade affordable | a small arrow at the screen edge points back to the hub (menus are hidden in the lane); the Upgrades card glows when the player arrives |
-| 45 s | free Epic summon (scripted) | summon reveal, then the hero joins the squad |
-| ~1:30 | first Spore warning | Spore bar pulses; one-line hint "Walk back to bank!" |
-| first bank | +50 Gems, Summon button appears | |
-| < 3:00 | second summon affordable | Summon button red dot (free to claim = allowed) |
+| Step | Time | What happens | What is shown |
+|---|---|---|---|
+| 1 | 0 s | spawn facing the lane | one arrow "→ Hold to cut" on the stick side |
+| 2 | < 3 s | first vine cut, coin pop and blip | coin counter appears |
+| 3 | 22 s (sim median) | first upgrade affordable | a small arrow at the screen edge points back to the hub (menus are hidden in the lane) |
+| 4 | 45 s | free Epic summon (scripted) | summon reveal, then the hero joins the squad |
+| 5 | ~1:30 | first Spore warning | Spore bar pulses; one-line hint "Walk back to bank!" |
+| 6 | first bank | +50 Gems; Upgrades panel opens by itself | the first upgrade bought in 1 tap |
+| 7 | after step 6 | Summon button appears | red dot (free to claim = allowed) |
+| 8 | < 3:00 | second summon done | the new hero joins the squad |
 
 Each step is an `ftue_step` event ([10](10-launch-analytics.md)).

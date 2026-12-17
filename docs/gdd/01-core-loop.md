@@ -15,14 +15,14 @@ Part of the [GDD master](00-master.md). Numbers come from `tools/economy.json` a
 
 Running out of Spore: the player is pulled back to the hub and loses 100% of the unbanked bag. The out-of-Spore screen offers **Keep Loot** (29 R$, or free once a day by rewarded video when the game is eligible). This screen appears anyway; it is not a pop-up added for selling.
 
-**Recall** is the second custom button (the button budget is Skill + Recall + Jump; see [06](06-ux-hud-offers.md)). Hold it 2.5 s while standing still (cancelled if hit) to return with the full bag. While Spore is red (under 30%) a single tap is enough, but the trip costs 25% of the bag; the button then reads "Recall −25%". Skill only fires the Ultimate, so the two actions can never be confused.
+**Recall** is the second custom button (Spore drains only while x > 0 and refills instantly in the hub; if Spore reaches 0 during the 2.5 s hold, it is a normal out-of-Spore loss) (the button budget is Skill + Recall + Jump; see [06](06-ux-hud-offers.md)). Hold it 2.5 s while standing still (cancelled if hit) to return with the full bag. While Spore is red (under 30%) a single tap is enough, but the trip costs 25% of the bag; the button then reads "Recall −25%". Skill only fires the Ultimate, so the two actions can never be confused.
 
 ## Why jumping matters (fixes GrassChopper's "jump is useless")
 
 | Use | Mechanism | Reward |
 |---|---|---|
 | Thorn waves | From zone 1 at 40 m, a ground wave rolls toward the player every 6–9 s **[TUNE]** | Getting hit costs 4 s of Spore |
-| Aerial gem pods | Floating pods at 3–5 studs height, 1 per ~15 m | 5–15 Gems each; the main free Gem source besides playtime |
+| Aerial gem pods | Floating pods 4 studs up, 1 per 15 m from 10 m ([02](02-combat-math.md)) | 5–15 Gems each; the main free Gem source besides playtime |
 | Slam | Press Jump again in the air | Damage = 3 × swing damage over a 6-stud width; the only attack that hits the boss's glowing weak point (×3). Server check: player in Freefall and at least 1 s (`slam_cooldown_s`) since the last Slam |
 
 ## Zones (V1 ships zones 1–2)
@@ -33,7 +33,7 @@ Running out of Spore: the player is pulled back to the hub and loses 100% of the
 | 2 Thornmarsh | 100–200 m | thorn waves + hanging thorns (jump timing) | Heartroot Elder | Blade Tier 3 (×7) + Rebirth unlocked |
 | 3–5 | Saturday updates | darkness, aerial crystals, boss rush | | |
 
-The Blade Tier jump came from the simulator. Without it, zone 2 took 209 minutes (median), a GrassChopper-style grind. With ×7, the median player beats zone 2's boss at 79 min (sim v4).
+The Blade Tier jump came from the simulator. Without it, zone 2 took 209 minutes (median), a GrassChopper-style grind. With ×7, the median player beats zone 2's boss at 78.9 min (sim v6).
 
 ## Squad behaviour
 
@@ -41,11 +41,11 @@ Up to 3 heroes (4 with the pass) walk behind the player in a line, 2 studs apart
 
 ## Auto-Delve (decided in round 2: 5 of 7 reviewers for free, 1 for a battery, 1 against)
 
-**Decision:** unlocked free after the zone 1 boss. It can be switched on or off only in the hub, from a toggle in the Delve panel (not a combat button). While on, the client's autopilot holds Move right to `max(10 m, 80% of best depth this life)`, then walks home with a 1.2× Spore safety margin, banks and repeats. Cuts go through the normal `CutBatch` checks; the server pays **50% [TUNE]** of the coins and **no** playtime Gems while the flag is set. Auto skips bosses, Ultimates, pods and regrown columns, and stops if a hazard hits twice in one run (the player must be playing to dodge).
+**Decision:** unlocked free after the zone 1 boss. It can be switched on or off only in the hub, from a toggle in the Delve panel (not a combat button). While on, the client's autopilot holds Move right to `max(10 m, 80% of best depth this life)`, then walks home with a 1.2× Spore safety margin, banks and repeats. Cuts go through the normal `CutBatch` checks; the server pays **50% [TUNE]** of the coins and **no** playtime Gems while the flag is set. Auto skips bosses, Ultimates, pods and regrown columns. The autopilot jumps when a thorn-wave warning appears and never jumps under hanging thorns. If a hazard still hits twice in one run, the server switches Auto off (sent in `State`) and the autopilot walks home; the bag is kept if Spore lasts. `AutoDelveUnlocked` survives Rebirth.
 **Why:** APL players expect Auto, and Mega-Pod events need players online. Ranking ignores playtime past 60 min a day, so AFK time doesn't help ranking but doesn't hurt it either. Half-rate earnings keep active play the best way to progress (this answers APL's "AFK slop" complaint).
 **Counter-argument kept on record:** zoom-out said Auto weakens our "active control" difference. The 50% rate is our answer. Telemetry tags every run `is_auto` so the split can be measured.
 
 ## Server event: Mega-Pod (every 15 min **[TUNE]**)
 
-A shared lane opens from a portal in the hub for 90 s; players already delving see a timer in the top bar and can walk back to join (nobody is pulled out of a run). The 60 m lane has 60 columns that each need **6 hits** whatever the damage, so a new player and a Rebirth 5 player help equally. The pod sits at 60 m: whoever touches it first carries it (30% slower). If the carrier stands still for 3 s, the pod drops and anyone can pick it up. The server owns the shared lane and sends `MegaPodState` to everyone at 5 Hz.
+A shared lane opens from a portal in the hub for 90 s; players already delving see a timer in the top bar and can walk back to join (nobody is pulled out of a run). The 60 m lane has 60 columns that each need **6 hits** whatever the damage (one hit per swing on the front column only: no cut width, Slam or Ultimate), so a new player and a Rebirth 5 player help equally. Spore does not drain in this lane, and swings use the same token bucket. The pod sits at 60 m: whoever touches it first carries it (30% slower). If the carrier stands still for 3 s, leaves or disconnects, the pod drops and anyone can pick it up. When the 90 s end, everyone in the lane returns to the hub. The server owns the shared lane and sends `MegaPodState` to everyone at 5 Hz.
 Reward if the pod reaches the hub in time, for every player who cut at least 1 column or carried for 5 s: 50 Gems, 2 Trait Scrolls and 15 min of +100% server luck. If the timer ends first, nobody gets anything. Every player gets the same reward, so there is nothing to steal.

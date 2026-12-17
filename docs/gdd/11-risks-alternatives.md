@@ -12,7 +12,7 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | 4 | Saved-economy imbalance | DevForum "Liftoff" case: D1 10% and an unfixable economy once data was saved | Values in `economy.json`, the simulator, `SchemaVersion` with additive keys only | Rebirth timing against the simulator |
 | 5 | Paid random items violation | Roblox's 26 May 2026 rules | Single `SummonOdds` module; live odds; restricted-market check; self-test | moderator notes |
 | 6 | Copyright claim | Anime Adventures, AFS X, Anime Rangers X removals | Archetype heroes, name search before shipping | none should arrive |
-| 7 | Purchase loss or data loss | Grow a Garden buyer complaints | ProfileStore with a PurchaseId cache (50) and a 10 s wait for the save | `receipt` telemetry |
+| 7 | Purchase loss or data loss | Grow a Garden buyer complaints | ProfileStore with a PurchaseId cache (50), an immediate save and a 15 s wait for it | `receipt` telemetry |
 | 8 | Mobile frame drops in crowded events | 12 players × 4 heroes in the hub | Level-of-detail limits above 6 players nearby or 16.6 ms frames; pooling | frame-time telemetry |
 | 9 | Exploits on cuts | GrassChopper attack-rate exploit | Server-side vine HP, batch checks, rejection counters | `cut_reject` |
 | 10 | Solo-dev burnout on a weekly cadence | GAG has 12 devs; SAB has about 12 | Config-only content; conductor workers build | missed Saturdays |

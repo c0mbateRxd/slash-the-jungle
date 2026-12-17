@@ -26,6 +26,8 @@ Read this before planning or building. Add a line whenever a mistake costs a rer
 
 | Date | What went wrong | Root cause | Rule now |
 |---|---|---|---|
+| 2026-12-18 | Round 5: 6 of 7 reviewers found no unit for distance (metres vs studs) and that the server tracked only the deepest x | Mechanics were written per feature without a shared coordinate model | Define units and the server position model once (02 Units, Server checks) before writing features that use them |
+| 2026-12-18 | Telemetry design broke AnalyticsService limits (3 fields, 8,000 combinations) | Designed events without reading the service limits already in the research | Check platform limits in the research before designing against a service |
 | 2026-12-18 | 6 of 7 round-4 reviewers found pass numbers in 04 that no saved sim file contained | Ran variants in the terminal and typed results into the doc | Every number quoted from the sim must be in the saved results file; run variants with `> results.txt` |
 | 2026-12-18 | Round 4 found ~20 gameplay numbers only in prose (hazards, Ultimates, Mega-Pod) | Wrote mechanics as text first and never moved values to economy.json | Write the number into economy.json first, then quote it |
 | 2026-12-18 | Adding duplicate merging cut offline income from 0.28 to 0.04 of active income | The sim used rarity as hero identity, so all Rares merged into one hero and the Dojo had almost no heroes left | Model real identities (roster per rarity) before tuning anything that counts heroes; rerun the offline share after any hero change |
