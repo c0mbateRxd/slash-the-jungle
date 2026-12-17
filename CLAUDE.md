@@ -1,0 +1,7 @@
+- Edit .luau only in src/ (Rojo). Never edit synced scripts through Studio MCP.
+- Server owns all currency (integers). Client plays effects instantly and sends RequestCut; the server checks reach, cooldown and position.
+- No magic numbers outside src/shared/Config.
+- No Instance.new/Destroy in hot loops for foliage, loot or damage text: use src/shared/Pool.luau.
+- Receipts: grant, record PurchaseId, wait for it in Profile.LastSavedData before PurchaseGranted.
+- HUD in the top 40% of the screen; max 2 custom combat buttons + Jump; touch targets ≥ 44 px; font ≥ 16 px.
+- Design source: concepts_brief.md (A+ Rootbound lean, locked 2026-12-18). Milestones: conductor/tracks/.
