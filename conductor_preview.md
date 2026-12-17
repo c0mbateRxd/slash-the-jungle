@@ -22,7 +22,8 @@ Non-goals V1: PvP theft, trading before M5, custom meshes, external backends.
 - Input: Input Action System (InputAction/InputContext). Never PlayerModule:GetMoveVector (removed mid-2027).
 - Movement: PlaneConstraint on the character; camera Scriptable via BindToRenderStep(Camera+1).
 - Pools: CFrame-park far away, BulkMoveTo for groups, 24 pooled BillboardGuis for damage text.
-- Data: DataStore via ProfileStore; leaderboards via OrderedDataStore.
+- Data: DataStore via ProfileStore (DataSchema.luau, SchemaVersion, Reconcile on join); leaderboards via OrderedDataStore, written at most once every 60 s per player.
+- Workspace.StreamingEnabled = false; all visual pools live on the client; one lane per player, 12-player servers.
 ```
 
 ## workflow.md
@@ -65,11 +66,11 @@ Non-goals V1: PvP theft, trading before M5, custom meshes, external backends.
 }
 ```
 
-## Milestones (one conductor track each)
+## Milestones (one conductor track each; lean V1 after round 1)
 | # | Track | Done when (verified in a Studio playtest) |
 |---|---|---|
-| M1 | Feel slice: camera, 1D move + jump + slam, auto-swing, pooled vine wall, server-checked cuts, coins | 60 FPS on a phone-sized viewport, 0 console errors, cutting 300 vines spawns 0 new instances after warm-up |
-| M2 | Delve loop: Spore meter, depth multiplier, unbanked bag, regrowth behind the player, death drop, Recall, upgrade cards, ProfileStore save | A rejoin keeps coins and upgrades; the economy self-test passes |
-| M3 | Zone 1 boss + Zone 2, thorn waves, aerial pods, Sprout hatching with roll animation | Boss beatable in ~15 min of play from a fresh save |
-| M4 | Grove AFK hub, weather mutations, offline popup (8 h cap), Bloom Surge event every 15 min, passes and products with receipt safety | A test purchase survives a forced server shutdown |
-| M5 | FTUE pass (first 60 s script), playtime/login gifts, leaderboards, analytics funnel events, Zones 3–5 as config, Saturday update checklist | A new player reaches the first upgrade in ≤ 30 s in 5 of 5 test runs |
+| M1 | Feel slice: IAS move + PlaneConstraint + camera, jump, double-jump slam, auto-swing, client vine pool (60 parts), per-player lane, batched server-checked cuts (≤5/s), coins, Telemetry.luau, ZoneConfig + DataSchema | 0 console errors; cutting 300 vines creates 0 new instances after warm-up; frame ≤ 16.6 ms in a phone-sized viewport |
+| M2 | Delve loop: Spore meter, depth multiplier, unbanked bag, regrowth (vines with 25% HP), channelled/paid Recall, auto-bank, death drop, upgrade cards, ProfileStore save | A rejoin keeps coins and upgrades; the economy self-test passes |
+| M3 | Zone 2 + Heartroot boss (0.8 s warnings), thorn waves, aerial pods, Sprout hatching | Boss beatable from a fresh save in a test run |
+| M4 | Grove (coins/s, mutation roll every 10 min, 8 h offline popup), Mega-Pod carry + 15-min server event, 3 passes + 2 products with receipt safety (50-ID cache, 10 s wait) | A test purchase survives a forced server shutdown; a 12-player event stays under 300 draw calls |
+| M5 | FTUE script (first 60 s), playtime/login gifts, depth leaderboard, event schedule key, Saturday update checklist, publish | First upgrade in ≤ 30 s in 5 of 5 fresh runs; then soft launch and read D1 |
