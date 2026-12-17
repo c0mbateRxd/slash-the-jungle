@@ -87,3 +87,12 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Disable ProfileStore's own `BindToClose` and wait for receipts on shutdown (design) | the grant and its PurchaseId are saved together, so ending the session mid-receipt is safe either way; the wait rule is removed instead |
 | Clamp hidden-player check by `z < 20` (zoomout) | the rule is stated as "outside the Mega-Pod lane", which needs no new number |
 | Separate `LogOfferView` and `FtueStep` remotes (details, zoomout) | one rate-limited `ClientEvent {kind, value}` covers both |
+
+## Rejected or narrowed in round 9
+
+| Proposal | Decision |
+|---|---|
+| Delete `OfferRules.luau` and inline the checks in `Hud` (zoomout) | kept: a pure shared module lets the server self-test cover the offer rules without a client |
+| Global announcements with a MemoryStore lock (from round 3) | moved out of V1: no V1 summon reaches 1 in 100M, so the code would never run |
+| Rewarded-video Keep Loot (from round 2) | moved out of V1: Roblox ads need 2,000 monthly visitors, which a new game does not have at launch |
+| Delve seed for pods and hanging thorns (round 7) | removed: both sit at fixed positions, so nothing used the seed |

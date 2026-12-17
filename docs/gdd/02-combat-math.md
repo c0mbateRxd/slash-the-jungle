@@ -40,7 +40,7 @@ Coins grow more slowly than HP (1.0745 against 1.091 per metre). Going deeper th
 
 ## Ultimates (`economy.json` → `ultimate`)
 
-The lead hero's Ultimate charges 1% per column cut (100 cuts; regrown columns count). Charge is kept through Recall, banking and squad changes, and reset by Rebirth; Ultimate hits give no charge. Damage = template multiplier × rarity multiplier × SwingDamage, applied once to every column in range (a boss in range takes it × cut width, like a swing).
+The lead hero's Ultimate charges 1% per column cut (100 cuts; regrown columns count). Charge is kept through Recall, banking and squad changes, and reset by Rebirth; it grows only while the squad has a lead hero, Ultimate hits give no charge, and an Ultimate is rejected in the hub (`serverX` ≤ 0). Damage = template multiplier × rarity multiplier × SwingDamage, applied once to every column in range (a boss in range takes it × cut width, like a swing).
 
 | Template | Effect | Heroes |
 |---|---|---|
@@ -54,17 +54,17 @@ Rarity multiplier: Rare 1, Epic 1.5, Legendary 2, Mythic 3, Secret 5. Firing a f
 ## Bosses (`economy.json` → `boss`)
 
 - The boss stands at the end of its zone (100 m, 200 m) as a wall the player cannot pass. Its HP is `BossHP(zone)`; swings, Slams and Ultimates hit it with cut width, as in the simulator. The client sends the boss as column index `-zone` in `CutBatch`.
-- **Weak point:** opens for 2.5 s every 8 s (server clock in `Combat`, starting when the player first hits the boss), 4 studs up. A Slam while it is closed deals the normal 3× to the boss. One Slam per window that passes the boss rule of the server checks while it is open deals `Slam × 3` = 9× SwingDamage, once (cut width does not apply to Slams). The server checks the window, Freefall state and position.
+- **Weak point:** opens for 2.5 s every 8 s (server clock in `Combat`, starting when the player first hits the boss), 4 studs up (visual only: the server checks the window, not height). A Slam while it is closed deals the normal 3× to the boss. Boss HP and the weak-point clock reset together. Thorn waves pause while `serverX` is within 3 m of a living boss. One Slam per window that passes the boss rule of the server checks while it is open deals `Slam × 3` = 9× SwingDamage, once (cut width does not apply to Slams). The server checks the window, Freefall state and position.
 - Boss HP resets when the player leaves: bank, Recall, out of Spore, or `serverX` more than 10 m before the boss. A killed boss stays dead until Rebirth (`ZoneCleared`). Thorn waves pause while the player stands at a boss wall. Running out of Spore during the fight is a normal out-of-Spore loss.
 - On a kill: the Blade Tier multiplier applies at once, and the lane continues into the next zone (zone 2's first column is index 101). After the zone 2 boss, V1's lane continues without end under zone 2's rules (as in the simulator) until zone 3 ships. In code: the zone at depth d is `clamp(ceil(max(d, 1) / 100), 1, #zones)` (1–100 m is zone 1); when `ZoneCleared ≥ #zones` there is no boss wall. The player can keep going if Spore remains (the simulator walks home after the boss; a real player choosing to stay is faster).
 
 ## Hazards and pods (server-timed; `economy.json` → `hazards`, `pods`)
 
-The server seeds each delve and owns the hazard clock; the client draws what the server schedules.
+The server owns the hazard clock; pods and hanging thorns sit at fixed positions, and thorn waves are announced by `Hazard` warnings. Each thorn wave and each hanging thorn can hit a player at most once per delve, and hazards cannot hit during a dash grace.
 
 | Thing | Rule | Hit check on the server |
 |---|---|---|
-| Thorn wave (from 40 m) | every 6–9 s; the server sends a `Hazard` warning 0.8 s before the wave spawns 15 m ahead of `serverX`; the server moves the wave by 12 m/s × dt each heartbeat and removes it at x ≤ 0; it rolls toward the player at 12 m/s, 2.5 studs high; a hit costs 4 s of Spore | at the moment the wave reaches the player, the Humanoid must be Jumping or Freefall at some point in a 0.3 s window, else it is a hit (no client report needed) |
+| Thorn wave (from 40 m) | every 6–9 s; the server sends a `Hazard` warning 0.8 s before the wave spawns 15 m ahead of `serverX`; the server moves the wave by 12 m/s × dt each heartbeat and removes it at x ≤ 0; it rolls toward the player at 12 m/s, 2.5 studs high; a hit costs 4 s of Spore | at the moment the wave reaches the player, the Humanoid must have been Jumping or Freefall at some point in the 0.3 s before it (`lastAirborne` ≥ now − 0.3 s), else it is a hit (no client report needed) |
 | Hanging thorns (zone 2) | one every 18 m from 109 m, 7 studs high; touching it costs 4 s of Spore | the `HumanoidRootPart` is more than 5 studs above the ground (y = 0; standing ≈ 3, jump height 7.2) while `serverX` is within 1 m of the thorn's x |
 | Aerial Gem pod | one per 15 m from 10 m, 4 studs high; Gems = 5 + 1 per 20 m of depth, max 15 | `CollectPod {index}`: once per pod per delve, within 1.5 m of `serverX`, while airborne (Humanoid state Jumping or Freefall, as for Slam) |
 
@@ -78,7 +78,7 @@ Client physics can be spoofed, so a cheater can avoid hazards or reach pods more
 
 ## Units
 
-All x distances are metres: 1 vine column = 1 m = 4 studs (`economy.json` → `units`; Roblox's own scale is 1 stud ≈ 0.28 m, rounded here for simple numbers). Heights are studs. Walking 8 m/s = `Humanoid.WalkSpeed` 32. The hub is x ∈ [−15 m, 0]; players spawn at −5 m. Column index i (1, 2, …) covers x from i − 1 to i m; zone z holds columns 100(z − 1) + 1 to 100z and its boss stands at x = 100z (the simulator's column d is index d + 1). Every player's lane uses the same coordinates; each client hides other players while they are at x > 0 outside the Mega-Pod lane, and characters never collide with each other (collision group). Server size: 12 players.
+All x distances are metres: 1 vine column = 1 m = 4 studs (`economy.json` → `units`; Roblox's own scale is 1 stud ≈ 0.28 m, rounded here for simple numbers). Heights are studs. Walking 8 m/s = `Humanoid.WalkSpeed` 32. The hub is x ∈ [−15 m, 0]; players spawn at −5 m. Column index i (1, 2, …) covers x from i − 1 to i m; zone z holds columns 100(z − 1) + 1 to 100z and its boss stands at x = 100z (the simulator's column d is index d + 1; `Formulas` takes the index i and uses d = i − 1 for `ColumnHP` and `ColumnCoins`). Every player's lane uses the same coordinates; each client hides other players while they are at x > 0 outside the Mega-Pod lane, and characters never collide with each other (collision group). Server size: 12 players.
 
 ## Server checks (anti-exploit)
 
@@ -87,7 +87,9 @@ The server keeps each player's vine HP in a Luau table (no Instances). Character
 - not past the next living boss (`(ZoneCleared + 1) × 100 m`; no wall once every V1 zone is cleared), and not below the hub start (−15 m);
 - an Ultimate dash moves `serverX` by `min(dash distance, distance to the boss wall)` at once, and for 0.5 s (`dash_grace_s`) the heartbeat does not pull it back;
 - **teleports:** on bank, Recall, out of Spore and Mega-Pod exit the server sets the character's CFrame to the hub spawn and sets `serverX` and `recentMaxX` to −5 m; for 0.5 s (`teleport_grace_s`) reported positions above 0 are ignored, so the old position cannot pull the player back into the lane;
-- while `inMegaPod` this personal clamp is off; the Mega-Pod lane clamps x to 0–60 m.
+- while `inMegaPod`, the same rule uses the Mega-Pod lane's columns instead: x stays in 0–60 m and at most 2 m past its first living column.
+
+The vine tables `hp` and `cutAt` are cleared on every return to the hub, so each delve starts with full vines (as in the simulator). Regrowth is checked lazily: a column with `now − cutAt ≥ 20 s` counts as regrown when a cut or the forward clamp looks at it, so nothing scans the table each heartbeat. On the client only columns ahead of the player collide, so regrown vines never block a retreat.
 
 It also keeps **`recentMaxX`** and **`recentMinX`**, the largest and smallest `serverX` of the last 0.5 s, so cuts sent just before a turn-around are not lost to lag. Hazards, pods, Recall and the hub check use `serverX`.
 

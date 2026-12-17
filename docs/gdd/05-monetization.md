@@ -31,7 +31,7 @@ All six: 1,744 R$ (APL's seven: 1,243; PS99's ten: 9,050).
 | Crystals 300 / 900 / 2,000 / 4,500 / 10,000 | 79 / 199 / 399 / 799 / 1,599 | bigger packs give more per Robux (price anchoring); APL: 300 = 79, 900 = 199 |
 | Luck Potion +50% / +100% (15 min, additive) | 99 / 199 | AV potions 99 / 199. Each potion has its own timer; buying the same one again adds 15 min (at most 60 min remaining); both can run together. Shown greyed out when luck is already at the cap, or when that potion has more than 45 min left (another 15 min would pass the 60 min limit), so nobody wastes Robux |
 | +100% Server Luck (15 min, buyer named in the server; adds 1.0 to the additive luck bucket, see 03) | 199 | the PSX server boost pattern; helps everyone, which adds social proof |
-| Keep Loot | 29 | only on the out-of-Spore screen; free once a day by rewarded video when the game is eligible |
+| Keep Loot | 29 | only on the out-of-Spore screen when the bag is not empty; a free rewarded-video option is a later update (needs 2,000 monthly visitors) |
 | Trait Scrolls 10 / 50 | 99 / 399 | the AV reroll model |
 
 Restricted markets (`ArePaidRandomItemsRestricted`): Crystal packs and Trait Scroll packs are hidden; passes, potions, Server Luck and Keep Loot stay.

@@ -258,7 +258,8 @@
   "weak_height_studs": 4,
   "weak_hits_per_window": 1,
   "hp_resets_on_leave": true,
-  "leave_m": 10
+  "leave_m": 10,
+  "thorn_pause_m": 3
  },
  "megapod": {
   "interval_s": 900,
@@ -278,7 +279,9 @@
   "lane_z_studs": 40,
   "portal_x_m": -10,
   "regrab_cooldown_s": 1,
-  "_doc_hits": "hits per column = clamp(players in the Mega-Pod lane, 2, 6), read when the column takes its first hit"
+  "_doc_hits": "hits per column = clamp(players in the Mega-Pod lane, 2, 6), read when the column takes its first hit",
+  "progress_window_s": 5,
+  "progress_min_m": 2
  },
  "friends": {
   "coin_bonus_each": 0.1,

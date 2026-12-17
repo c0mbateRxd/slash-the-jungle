@@ -26,6 +26,8 @@ Read this before planning or building. Add a line whenever a mistake costs a rer
 
 | Date | What went wrong | Root cause | Rule now |
 |---|---|---|---|
+| 2026-12-18 | Round 9 found specs for code that could never run in V1 (global announcements above any V1 rarity, rewarded video before the 2,000-visitor bar, an unused seed) | Features were kept after the numbers changed under them | When a number or limit changes, check which features it makes unreachable and cut them from V1 |
+| 2026-12-18 | Round 9: hanging thorns could hit every heartbeat (instant loss) | Hit checks were written as conditions, not events | Every server hit check says how often it can fire (once per hazard per delve, or a cooldown) |
 | 2026-12-18 | The simulator gave different results from run to run with fixed seeds, so sim v6 numbers could not be reproduced | `add_hero` fell back to the global `random` when no rng was passed (FTUE Epic, day-7 hero) | Never use the module-level `random` in the simulator; run it twice and `cmp` the output before saving results (sim v7) |
 | 2026-12-18 | Round 8: a formula line was duplicated by an edit, so Auto-Delve would pay 0.25× | A replace added the new factors to line 1 while line 2 already held them | After editing a formula block, re-read the whole block, not only the replaced line |
 | 2026-12-18 | Round 7: every teleport (bank, Recall, Mega-Pod) could be undone by the client's old position, and the Keep Loot Robux choice was a remote | Movement rules were written for walking only; purchases were listed with gameplay remotes | For each server-side position rule, also write what happens on teleport; every Robux grant goes only through `ProcessReceipt` |

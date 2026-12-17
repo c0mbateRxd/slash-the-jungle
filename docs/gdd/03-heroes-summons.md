@@ -14,7 +14,7 @@ Why: the documented removals of Anime Adventures and Anime Fighting Simulator X 
 | Rare | 74.44% | 1.34 | +10% | 1 | |
 | Epic | 20% | 5 | +30% | 3 | |
 | Legendary | 5% | 20 | +80% | 10 | guaranteed within 50 summons (Anime Vanguards: 50) |
-| Mythic | 0.55% | 182 | +200% | 40 | guaranteed within 400 summons (AV: 400) |
+| Mythic | 0.55% | 182 | +200% | 40 | guaranteed within 400 summons (AV: 400). If both pities are due on one roll, Mythic wins; a Legendary or better resets the Legendary counter, a Mythic or better resets both (as in the simulator) |
 | Secret | 0.01% | 10,000 | +600% | 200 | none (AV and APL have no pity on their top tier); announced to the server |
 
 Saturday updates may add a tier above Secret (working name **Rootgod**); Steal a Brainrot added "Brainrot God" and "OG" the same way.
@@ -56,7 +56,7 @@ Trait Scrolls: 5 for each first-ever boss kill (simulated; tracked by `MaxZoneEv
 Rolling: `RollTrait {uid}` spends a scroll and stores the result in `PendingTrait` (saved, so a disconnect never loses a paid roll). The player then keeps or discards it with `ConfirmTrait {accept}`; a new roll is blocked until the pending one is resolved. `Pity.trait` counts every roll, resets on any Rootborn, and at 1,500 the roll is Rootborn (simulated in v5).
 
 - **Shiny Secret Rootborn** = 1 in 10,000 × 100 × 1,000 = 1 in 1,000,000,000.
-- **Announcements:** above 1 in 1,000,000 → message to the whole server plus a screen flash for everyone (at most 1 per 10 s per server, matching the gong in [07](07-audio.md)). The `Summon` reply returns at once; the global lock and publish run afterwards in a separate thread (`task.spawn`), and a failure only writes a `warn()`. Rarity for announcements uses the base odds of the result (rarity × Shiny), counted only on summons, not trait rolls. Above 1 in 100,000,000 → a message on every server via MessagingService. To stay inside publish limits at any server count, a server must first win a 10 s lock (`MemoryStoreService` sorted map key `GlobalAnnounce`, written with `UpdateAsync` only when empty, 10 s expiry); only the winner publishes, so the whole game sends at most 1 global message per 10 s. A losing server still shows its own in-server message; a lost lock is not an error and is not counted in `announce_fail`. Sol's RNG threshold for global messages: 1 in 99,999,998.
+- **Announcements:** 1 in 1,000,000 or rarer (in V1 only a Shiny Secret) → message to the whole server plus a screen flash for everyone (at most 1 per 10 s per server, matching the gong in [07](07-audio.md)). Rarity for announcements uses the base odds of the result (rarity × Shiny), counted only on summons, not trait rolls. **Global (every-server) messages are not in V1:** Sol's RNG uses 1 in 99,999,998, and no V1 summon is rarer than 1 in 1,000,000. When a rarer result ships, the plan is a 10 s `MemoryStoreService` lock (`GlobalAnnounce`, written with `UpdateAsync` only when empty) so the whole game publishes at most 1 MessagingService message per 10 s.
 
 ## Duplicates and storage
 
@@ -78,7 +78,7 @@ Decision: 8 at launch, with 4 Ultimate templates (slash, projectile, dash, field
 | Epic | Ryo Thunderstep | lightning-fast rival | dash: 10 m lightning dash |
 | Epic | Shin Mirrorkin | prankster with clone swarm | field: 5 clones for 5 s |
 | Legendary | Hayate Tidecutter | disciplined water swordsman | slash: water-dragon arc |
-| Mythic | Sora Stillhour | sleepy genius | field: 5 s stop-time zone, ×2 damage |
+| Mythic | Sora Stillhour | sleepy genius | field: 5 s stop-time zone (visual), 4× damage (1 + Mythic multiplier 3) |
 | Secret | Rootking Eon | the jungle's own god | dash: cuts the whole visible lane |
 
 Names are working names until the search check above.

@@ -33,14 +33,14 @@ src/
     Data/ProfileStore.luau        vendored, version 1.0.3
     Data/DataSchema.luau          SchemaVersion, template (Reconcile fills added keys)
     Data/PlayerData.luau          session start/end, Reconcile, purchase cache
-    Lane.luau                     per-player vine HP tables, regrowth, cut batches
-    Combat.luau                   swing checks, boss fights, ultimates (one server call each)
-    MegaPod.luau                  the shared lane event (uses Lane.consumeSwingToken)
-    Summon.luau                   Gems/Crystals, pity, traits, addHero, announcements
-    Economy.luau                  coins, upgrades, Rebirth, Dojo, offline payout
-    Receipts.luau                 ProcessReceipt with the 50-ID cache and a 15 s save wait
-    LiveOps.luau                  LiveOps/Schedule key, event values, feature flags, weather
-    Telemetry.luau                AnalyticsService events
+    Telemetry.luau                AnalyticsService events            (load order 1)
+    LiveOps.luau                  LiveOps/Schedule key, event values, feature flags, weather, server luck (3; PlayerData is 2)
+    Lane.luau                     per-player lane: serverX, vine HP, regrowth, cut batches, bosses, hazards (4)
+    Combat.luau                   Slam and Ultimate requests (5)
+    MegaPod.luau                  the shared lane event (uses Lane.consumeSwingToken) (6)
+    Summon.luau                   Gems/Crystals, pity, traits, addHero, announcements (7)
+    Economy.luau                  coins, upgrades, Rebirth, Dojo, offline payout (8)
+    Receipts.luau                 ProcessReceipt with the 50-ID cache and a 15 s save wait (9)
   client/                 -> StarterPlayerScripts.Client
     Bootstrap.client.luau
     Input.luau                    InputAction / InputContext: Move, Jump, Skill, Recall
@@ -72,21 +72,21 @@ tools/
 | `RollTrait` / `ConfirmTrait` | client → server | `{uid}` / `{accept}` | 2 per second; one pending roll at a time |
 | `Rebirth` | client → server | none | cost and zone 2 clear checked |
 | `RedeemCode` | client → server | `{code}` | 1 per 2 s; case-insensitive |
-| `KeepLoot` | client → server | `{choice = "video" \| "decline"}` | only while `PendingKeepLootBag` > 0; video once a day, granted only after the rewarded-ad completion callback. The 29 R$ choice is a normal product prompt: `ProcessReceipt` moves `PendingKeepLootBag` into Coins |
+| `KeepLoot` | client → server | `{choice = "decline"}` | only while `PendingKeepLootBag` > 0. The 29 R$ choice is a normal product prompt: `ProcessReceipt` moves `PendingKeepLootBag` (coins already multiplied, as banked) into Coins. Rewarded video is a later update |
 | `BuyDailyShop` | client → server | `{slot = 1..4}` | 2 per second; once per slot per UTC day |
 | `UpdateSetting` | client → server | `{key, value}` | keys from the settings list in 06, plus `notesSeen` (integer) |
 | `ClientEvent` | client → server | `{kind = "ftue" \| "offer_view", value}` | 1 per second; FTUE steps the client sees (1, 3, 5, 7) only move `FtueStep` forward; the server sets steps 2, 4, 6 and 8 itself |
-| `SummonResult` | server → client | `{results = [{heroId, shiny, rarity, starUp, overflowGems}]}` | after every roll: Summon, free summon, daily shop slot 3, login day 7, Starter Pack |
+| `SummonResult` | server → client | `{results = [{heroId, shiny, rarity, starUp, overflowGems}]}` | after every roll: Summon, free summon, daily shop slot 3, login day 7, Starter Pack; the FTUE Epic's reveal fires at the first bank |
 | `MarkHeroSeen` | client → server | `{heroId}` | 2 per second; adds to `SeenHeroes` |
 | `Hazard` | server → client | `{kind, x, atUtc}` thorn-wave warnings | per wave |
 | `Announce` | server → all clients | `{kind = "pull" \| "server_luck", playerName, heroId?, shiny?}` | 1 per 10 s per server |
-| `MegaPodAction` / `MegaPodState` | both ways (entry: touching the hub portal at x = −10 m while `serverX` ≤ 0; the carrier's x is tracked by `MegaPod` at ≤ 5.6 m/s × 1.15, and the pod drops if it moved < 0.1 m in 3 s) | `{cut, carry}` / lane HP, carrier, timer | 6 actions/s; state at 5 Hz |
-| `Summon` | client → server (RemoteFunction) | `{currency, count}` | 1 per 0.5 s |
+| `MegaPodAction` / `MegaPodState` | both ways: `{action = "cut" \| "carry", index}` / lane HP, pod x, carrier, timer (entry: touching the hub portal at x = −10 m while `serverX` ≤ 0; the carrier's x is tracked by `MegaPod` at ≤ 5.6 m/s × 1.15, and the pod drops if it moved < 0.1 m in 3 s, or got less than 2 m closer to the hub in any 5 s; it is delivered at x ≤ 0.5 m, which ends the event at once; a player without the pod leaves by walking to x ≤ 0 in that lane) | `{cut, carry}` / lane HP, carrier, timer | 6 actions/s; state at 5 Hz |
+| `Summon` | client → server (RemoteFunction) | `{currency, count}` → `{ok, err?}`; the reveal comes only from `SummonResult` | 1 per 0.5 s |
 | `BuyUpgrade` | client → server | `{card, mode = "one" \| "max"}` | |
-| `InitState` | server → client | once on join: every profile key except `PurchaseIdCache`, plus session values (spore, bag, restricted flag, live events, delve seed for pod and hanging-thorn positions, autoDelve `off`/`on`/`retreat`, inMegaPod, Mega-Pod state, `serverLuckUntil`, pending `offer`) | once |
-| `State` | server → client | `{key = value}` for changed keys only (including `autoDelve` = `retreat`/off and the new delve seed on each delve start) | ≤ 10 Hz |
+| `InitState` | server → client | once on join: every profile key except `PurchaseIdCache`, plus session values (spore, bag, restricted flag, live events, `dojoJoin {coins, hours}`, `loginReady`, autoDelve `off`/`on`/`retreat`, inMegaPod, Mega-Pod state, `serverLuckUntil`, pending `offer`) | once |
+| `State` | server → client | `{key = value}` for changed keys only (including `autoDelve` = `retreat`/off and live event values when an event or Blood Bloom starts or ends) | ≤ 10 Hz |
 
-`PlayerData` owns `sendInitState` and `pushState(player, patch)`; every other module changes data through it, so one place sends updates. Server modules load in the order Telemetry, PlayerData, LiveOps, Lane, Combat, MegaPod, Summon, Economy, Receipts; a module requires only modules before it, so there are no require cycles. `Lane` owns lane state and is the only sender of `LaneDelta` (boss hits use index `−zone`); `Combat` and `MegaPod` change it only through `Lane.damageColumns`, `Lane.damageBoss`, `Lane.applyDash` and `Lane.setMegaPod`, and `Combat` owns the weak-point clock. Only the owner's client receives its lane deltas. Other players are visible only in the hub and the Mega-Pod lane.
+`PlayerData` owns `sendInitState` and `pushState(player, patch)`; every other module changes data through it, so one place sends updates. Server modules load in the order Telemetry, PlayerData, LiveOps, Lane, Combat, MegaPod, Summon, Economy, Receipts; a module requires only modules before it, so there are no require cycles. `Lane` owns lane state and is the only sender of `LaneDelta` (boss hits use index `−zone`); `Lane` also owns boss HP, the weak-point clock, `fieldUntil`, the Starter Pack trigger, and every `serverX` rule in both lanes (including PlaneConstraint z and WalkSpeed); `Combat` and `MegaPod` change it only through `Lane.damageColumns`, `Lane.damageBoss`, `Lane.applyDash`, `Lane.setField`, `Lane.setMegaPod`, `Lane.setCarrier` and read it with `Lane.getServerX`. `PlayerData` keeps the friends-in-server count. So `Lane` needs only `PlayerData` and `LiveOps`. Only the owner's client receives its lane deltas. Other players are visible only in the hub and the Mega-Pod lane.
 
 ## Data (ProfileStore 1.0.3, one ModuleScript)
 
@@ -97,7 +97,7 @@ Template, version 1 (every V1 key exists from the start; defaults in brackets; n
 | Currencies | `Coins` [0], `Gems` [0], `Crystals` [0], `TraitScrolls` [0] |
 | Progress | `Upgrades {blade, lungs, speed}` [0s], `ZoneCleared` [0], `MaxZoneEverCleared` [0, never reset], `BestDepth` [0, this life], `Rebirths` [0], `UltimateCharge` [0, reset on Rebirth], `AutoDelveUnlocked` [false, survives Rebirth], `FtueStep` [0], `FirstBankDone` [false], `FirstJoinUtc` [set on first join] |
 | Heroes | `Heroes` [{} up to 100 `{uid, heroId, shiny, stars, trait}`], `NextHeroUid` [1], `Squad` [{} up to 4 uids], `PendingTrait` [false, or `{uid, trait}`; a trait is `false` or an index 1–6 into `Economy.json` `traits`], `SeenHeroes` [{} heroIds seen in the Index, for the red dot], `Pity {leg, myth, trait}` [0s] |
-| Daily | `LoginStreak` [0], `LastLoginClaimUtc` [0], `LoginDay7HeroClaimed` [false], `LastFreeSummonUtc` [0], `KeepLootAdUtc` [0], `PendingKeepLootBag` [0, set when Spore runs out with coins in the bag; cleared by decline, video, receipt, or the next delve], `DailyShop {dayIndex, bought}` [0 = floor(utcSeconds / 86400), {}], `LastLungsOfferUtc` [0] |
+| Daily | `LoginStreak` [0], `LastLoginClaimUtc` [0], `LoginDay7HeroClaimed` [false], `LastFreeSummonUtc` [0], `PendingKeepLootBag` [0, set when Spore runs out with coins in the bag; cleared by decline, video, receipt, or the next delve], `DailyShop {dayIndex, bought}` [0 = floor(utcSeconds / 86400), {}], `LastLungsOfferUtc` [0] |
 | Shop | `Passes` [all 6 pass keys false; a cache], `StarterPack {shownUtc, bought}` [0, false], `Potions {luck50, luck100}` [0, 0 UTC end times], `RedeemedCodes` [{}], `PurchaseIdCache` [{} up to 50] |
 | Other | `Settings` [the keys and defaults of the settings table in 06, plus `notesSeen` 0], `LastOnline` [0], `SchemaVersion` [1] |
 
