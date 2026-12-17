@@ -20,23 +20,26 @@ src/
       Zones.luau          names, colours and asset ids per zone only; zone numbers live in Economy.json `zones`
       Heroes.luau         hero rows: id, rarity, archetype, ultimateTemplate, palette
       Products.luau       pass and product ids, prices, effects
-      Events.luau         event keys and defaults: yieldMult 1, luckAdd 0, hazardEnabled true, shinyMult 1, lightRadius nil, enabledFeatures {}
-    Formulas.luau         pure functions: columnHp, columnCoins, cost, round3, swingDamage
+      Events.luau         event keys and defaults: yieldMult 1, luckAdd 0, hazardEnabled true, shinyMult 1, enabledFeatures {}
+    Sounds.luau         sound asset ids and volumes for the list in 07
+    Formulas.luau         pure functions: columnHp, columnCoins, cost, round3, swingDamage, zoneAt, ultimateMove
     SummonOdds.luau       pure: odds(luck), roll(rng, luck, pity); used by both server and UI
     OfferRules.luau       pure: which offer card may show now (06); tested by the server self-test
     Format.luau           1.25T suffix formatting
     Remotes.luau          creates and names every RemoteEvent/RemoteFunction
   server/                 -> ServerScriptService.Server
-    Bootstrap.server.luau
+    Bootstrap.server.luau         requires modules in the order below; a module requires only modules above it
+    SelfTest.server.luau          Studio only: runs every shared and server selfTest()
     Data/ProfileStore.luau        vendored, version 1.0.3
     Data/DataSchema.luau          SchemaVersion, template (Reconcile fills added keys)
     Data/PlayerData.luau          session start/end, Reconcile, purchase cache
     Lane.luau                     per-player vine HP tables, regrowth, cut batches
     Combat.luau                   swing checks, boss fights, ultimates (one server call each)
-    Summon.luau                   Gems/Crystals, pity, traits, announcements
+    MegaPod.luau                  the shared lane event (uses Lane.consumeSwingToken)
+    Summon.luau                   Gems/Crystals, pity, traits, addHero, announcements
     Economy.luau                  coins, upgrades, Rebirth, Dojo, offline payout
     Receipts.luau                 ProcessReceipt with the 50-ID cache and a 15 s save wait
-    LiveOps.luau                  LiveOps/Schedule key, Mega-Pod, weather
+    LiveOps.luau                  LiveOps/Schedule key, event values, feature flags, weather
     Telemetry.luau                AnalyticsService events
   client/                 -> StarterPlayerScripts.Client
     Bootstrap.client.luau
@@ -69,17 +72,20 @@ tools/
 | `RollTrait` / `ConfirmTrait` | client → server | `{uid}` / `{accept}` | 2 per second; one pending roll at a time |
 | `Rebirth` | client → server | none | cost and zone 2 clear checked |
 | `RedeemCode` | client → server | `{code}` | 1 per 2 s; case-insensitive |
-| `KeepLoot` | client → server | `{choice = "robux" \| "video" \| "decline"}` | only on the out-of-Spore screen with bag > 0; video once a day |
+| `KeepLoot` | client → server | `{choice = "video" \| "decline"}` | only while `PendingKeepLootBag` > 0; video once a day, granted only after the rewarded-ad completion callback. The 29 R$ choice is a normal product prompt: `ProcessReceipt` moves `PendingKeepLootBag` into Coins |
 | `BuyDailyShop` | client → server | `{slot = 1..4}` | 2 per second; once per slot per UTC day |
 | `UpdateSetting` | client → server | `{key, value}` | keys from the settings list in 06 |
 | `PerfSample` | client → server | `{p95Ms}` | 1 per 55 s |
+| `MarkHeroSeen` | client → server | `{heroId}` | 2 per second; adds to `SeenHeroes` |
+| `Hazard` | server → client | `{kind, x, atUtc}` thorn-wave warnings | per wave |
+| `Announce` | server → all clients | `{kind = "pull" \| "server_luck", playerName, heroId?, shiny?}` | 1 per 10 s per server |
 | `MegaPodAction` / `MegaPodState` | both ways | `{cut, carry}` / lane HP, carrier, timer | 6 actions/s; state at 5 Hz |
 | `Summon` | client → server (RemoteFunction) | `{currency, count}` | 1 per 0.5 s |
 | `BuyUpgrade` | client → server | `{card, mode = "one" \| "max"}` | |
-| `InitState` | server → client | once on join: every profile key except `PurchaseIdCache`, plus session values (spore, bag, restricted flag, live events, delve seed) | once |
+| `InitState` | server → client | once on join: every profile key except `PurchaseIdCache`, plus session values (spore, bag, restricted flag, live events, delve seed for pod and hanging-thorn positions, autoDelve `off`/`on`/`retreat`, inMegaPod, Mega-Pod state) | once |
 | `State` | server → client | `{key = value}` for changed keys only (including `autoDelve` = `retreat`/off and the new delve seed on each delve start) | ≤ 10 Hz |
 
-`PlayerData` owns `sendInitState` and `pushState(player, patch)`; every other module changes data through it, so one place sends updates. Only the owner's client receives its lane deltas. Other players are visible only in the hub and the Mega-Pod lane.
+`PlayerData` owns `sendInitState` and `pushState(player, patch)`; every other module changes data through it, so one place sends updates. Server modules load in the order PlayerData, Telemetry, LiveOps, Lane, Combat, MegaPod, Summon, Economy, Receipts; a module requires only modules before it, so there are no require cycles. Only the owner's client receives its lane deltas. Other players are visible only in the hub and the Mega-Pod lane.
 
 ## Data (ProfileStore 1.0.3, one ModuleScript)
 
@@ -90,15 +96,15 @@ Template, version 1 (every V1 key exists from the start; defaults in brackets; n
 | Currencies | `Coins` [0], `Gems` [0], `Crystals` [0], `TraitScrolls` [0] |
 | Progress | `Upgrades {blade, lungs, speed}` [0s], `ZoneCleared` [0], `MaxZoneEverCleared` [0, never reset], `BestDepth` [0, this life], `Rebirths` [0], `UltimateCharge` [0, reset on Rebirth], `AutoDelveUnlocked` [false, survives Rebirth], `FtueStep` [0], `FirstBankDone` [false], `FirstJoinUtc` [set on first join] |
 | Heroes | `Heroes` [{} up to 100 `{uid, heroId, shiny, stars, trait}`], `NextHeroUid` [1], `Squad` [{} up to 4 uids], `PendingTrait` [false, or `{uid, trait}`], `SeenHeroes` [{} heroIds seen in the Index, for the red dot], `Pity {leg, myth, trait}` [0s] |
-| Daily | `LoginStreak` [0], `LastLoginClaimUtc` [0], `LoginDay7HeroClaimed` [false], `LastFreeSummonUtc` [0], `KeepLootAdUtc` [0], `DailyShop {dayUtc, bought}` [0, {}], `LastLungsOfferUtc` [0] |
-| Shop | `Passes` [{} cache], `StarterPack {shownUtc, bought}` [0, false], `Potions {luck50, luck100}` [0, 0 UTC end times], `RedeemedCodes` [{}], `PurchaseIdCache` [{} up to 50] |
-| Other | `Settings` [06 defaults], `LastOnline` [0], `SchemaVersion` [1] |
+| Daily | `LoginStreak` [0], `LastLoginClaimUtc` [0], `LoginDay7HeroClaimed` [false], `LastFreeSummonUtc` [0], `KeepLootAdUtc` [0], `PendingKeepLootBag` [0, set when Spore runs out with coins in the bag; cleared by decline, video, receipt, or the next delve], `DailyShop {dayIndex, bought}` [0 = floor(utcSeconds / 86400), {}], `LastLungsOfferUtc` [0] |
+| Shop | `Passes` [all 6 pass keys false; a cache], `StarterPack {shownUtc, bought}` [0, false], `Potions {luck50, luck100}` [0, 0 UTC end times], `RedeemedCodes` [{}], `PurchaseIdCache` [{} up to 50] |
+| Other | `Settings` [the keys and defaults of the settings table in 06, plus `notesSeen` 0], `LastOnline` [0], `SchemaVersion` [1] |
 
 - **Join:** `PolicyService` in `pcall`, failing closed (restricted). The 6 `UserOwnsGamePassAsync` checks run in parallel `pcall`s; a failed check keeps the cached value. `PromptGamePassPurchaseFinished` updates `Passes` live.
 - The Dojo is not saved: it is recomputed as the 6 strongest heroes outside the squad. The squad limit is 3, or 4 with the +1 Slot pass (checked on `SetSquad`).
 - Saturday updates only add keys, and `Profile:Reconcile()` fills them with defaults, so `SchemaVersion` stays 1. It changes only for a breaking change (none planned); only then does an older server refuse a newer profile (kick with "Update available, rejoin", event `schema_mismatch_kick`).
 - **Receipts:** (1) if the PurchaseId is already in `PurchaseIdCache` (a retry after a disconnect), return `PurchaseGranted` without granting again; (2) otherwise grant, push the id into the cache and call `Profile:Save()`; if a save is already in flight, wait for it to finish (`OnAfterSave`) and, if the id is not in that save's `LastSavedData`, call `Profile:Save()` once more; (3) wait at most 15 s (`receipt_wait_s`), while `Profile:IsActive()`, for the id to appear in `Profile.LastSavedData`; then return `PurchaseGranted`, or `NotProcessedYet` on timeout. `PlayerData.stop` and `BindToClose` wait for receipts in progress (at most 15 s) before ending the session. At a 1.3% payer rate, the extra saves are a few per minute even at 10,000 players, inside the `300 + CCU` per minute budget.
-- DataStore budget: 300 + CCU requests per minute in total (Roblox, 29 Jul 2026). Leaderboard writes happen at most once a minute per player.
+- DataStore budget: 300 + CCU requests per minute in total (Roblox, 29 Jul 2026).
 
 ## Performance
 
@@ -111,6 +117,6 @@ Template, version 1 (every V1 key exists from the start; defaults in brackets; n
 
 ## Movement and camera
 
-- `PlaneConstraint` added to the character on `CharacterAdded` (server), the documented way to remove the third dimension.
+- `PlaneConstraint` added to the character on `CharacterAdded` (server), the documented way to remove the third dimension. Its `Attachment0` sits on one anchored, invisible world part per player at z = 0; the Mega-Pod portal moves that attachment to z = 40 together with the character. The ground's top surface is y = 0; the rig's `HipHeight` is set so a standing `HumanoidRootPart` is at y = 3 (`standing_root_y_studs`); `WalkSpeed` 32, `JumpHeight` 7.2 (Economy.json `character`).
 - Input through the Input Action System (fully released 11 Jun 2026; default player scripts switch in early 2027; `GetMoveVector` removed mid-2027). Set `Workspace.PlayerScriptsUseInputActionSystem = true`. Move = `MoveAction.X` only; Jump = jump action; slam = jump while in Freefall.
 - Camera: `Scriptable`, updated in `BindToRenderStep` at `RenderPriority.Camera + 1`, side view, distance 24 studs (the official tutorial's `CAMERA_DEPTH = 24`), leading the player by 6 studs in their walking direction.

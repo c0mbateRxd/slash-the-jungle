@@ -187,7 +187,8 @@
   "min_depth_m": 10,
   "gems_per_min": 0,
   "safety_mult": 1.2,
-  "max_hazard_hits": 2
+  "max_hazard_hits": 2,
+  "note": ""
  },
  "hazards": {
   "thorn_start_m": 40,
@@ -253,13 +254,17 @@
   "weak_cycle_s": 8,
   "weak_height_studs": 4,
   "weak_hits_per_window": 1,
-  "hp_resets_on_leave": true
+  "hp_resets_on_leave": true,
+  "leave_m": 10
  },
  "megapod": {
   "interval_s": 900,
   "duration_s": 90,
   "lane_m": 60,
-  "hits_per_column": 6,
+  "hits_per_column": [
+   2,
+   6
+  ],
   "carrier_slow": 0.3,
   "drop_after_idle_s": 3,
   "min_carry_s": 5,
@@ -269,7 +274,8 @@
   "reward_luck_s": 900,
   "lane_z_studs": 40,
   "portal_x_m": -10,
-  "regrab_cooldown_s": 1
+  "regrab_cooldown_s": 1,
+  "_doc_hits": "hits per column = clamp(players in the Mega-Pod lane, 2, 6), read when the column takes its first hit"
  },
  "friends": {
   "coin_bonus_each": 0.1,
@@ -311,8 +317,6 @@
  },
  "limits": {
   "cut_batches_per_s": 5,
-  "reach_slack_studs": 4,
-  "kick_slack_studs": 20,
   "kick_count": 10,
   "kick_window_s": 10,
   "bucket_s": 2,
@@ -323,7 +327,11 @@
   "megapod_actions_per_s": 6,
   "daily_shop_per_s": 2,
   "perf_sample_min_s": 55,
-  "recall_still_m": 0.5
+  "recall_still_m": 0.5,
+  "reach_slack_m": 1,
+  "kick_slack_m": 5,
+  "announce_per_s": 0.1,
+  "mark_seen_per_s": 2
  },
  "receipt_wait_s": 15,
  "owned": [],
@@ -340,7 +348,9 @@
   ],
   "spawn_x_m": -5,
   "lag_window_s": 0.5,
-  "_doc": "All x distances are in metres (1 column = 1 m = 4 studs); heights are in studs. Roblox's own scale is 1 stud = 0.28 m; 4 studs/m is rounded for simple numbers."
+  "_doc": "All x distances are in metres (1 column = 1 m = 4 studs); heights are in studs. Roblox's own scale is 1 stud = 0.28 m; 4 studs/m is rounded for simple numbers.",
+  "teleport_grace_s": 0.5,
+  "standing_root_y_studs": 3
  },
  "server": {
   "max_players": 12
@@ -386,5 +396,6 @@
  },
  "playtime_gems_active_window_s": 60,
  "dash_grace_s": 0.5,
- "thorn_note": "Warning shows 0.8 s before the wave spawns 15 m ahead of serverX; waves pause while the player is at a boss wall."
+ "thorn_note": "Warning shows 0.8 s before the wave spawns 15 m ahead of serverX; waves pause while the player is at a boss wall.",
+ "sounds_note": "asset ids live in src/shared/Config/Sounds.luau, not here"
 }

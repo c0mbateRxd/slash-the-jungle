@@ -70,3 +70,12 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Proposal | Rejected because |
 |---|---|
 | Share the crit random seed so the client predicts server damage (inventive) | `LaneDelta` already returns damage and crit per column; a shared seed tells the client future crits |
+
+## Rejected in round 7
+
+| Proposal | Rejected because |
+|---|---|
+| `PendingTrait = {uid = 0, trait = ""}` instead of `false` (structural) | `false` is a valid non-nil default for `Reconcile`, and `if PendingTrait then` reads more plainly than checking `uid ~= 0` |
+| Replace every `tools/economy.json` mention in the GDD with the M1 path (structural) | before M1 the file really is in `tools/`; 09 already notes the move |
+| Lengthen the Mega-Pod to 120 s (design) | scaling hits per column with player count fixes small servers without making full servers wait longer |
+| Client predicts thorn waves from the delve seed (round 6) | server-sent `Hazard` warnings cannot drift; the seed is kept only for static pod and hanging-thorn positions |

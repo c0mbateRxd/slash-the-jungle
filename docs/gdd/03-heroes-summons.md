@@ -24,7 +24,7 @@ Basis: AV odds are Rare 75.5 / Epic 20 / Legendary 4 / Mythic 0.5 / Vanguard 0.0
 ## Luck (round-2 fix: potions add, they don't multiply)
 
 ```
-FinalLuck = (1 + 0.05×Rebirths + Potion + ServerBoost) × LuckyPass(2) × VIP(1.2)     capped at 10
+FinalLuck = (1 + 0.05×Rebirths + Potion + ServerBoost + EventAdd) × LuckyPass(2) × VIP(1.2)     capped at 10
             Potion: +0.5 or +1.0; ServerBoost: +1.0 (product or Mega-Pod; sold as "+100% Server Luck", not "×2")
 weights   = base chance × FinalLuck for Legendary, Mythic and Secret; Rare and Epic keep their base chance
 odds      = weights / sum(weights)      (sums to exactly 100% at every luck value; self-tested)
@@ -56,7 +56,7 @@ Trait Scrolls: 5 for each first-ever boss kill (simulated; tracked by `MaxZoneEv
 Rolling: `RollTrait {uid}` spends a scroll and stores the result in `PendingTrait` (saved, so a disconnect never loses a paid roll). The player then keeps or discards it with `ConfirmTrait {accept}`; a new roll is blocked until the pending one is resolved. `Pity.trait` counts every roll, resets on any Rootborn, and at 1,500 the roll is Rootborn (simulated in v5).
 
 - **Shiny Secret Rootborn** = 1 in 10,000 × 100 × 1,000 = 1 in 1,000,000,000.
-- **Announcements:** above 1 in 1,000,000 → message to the whole server plus a screen flash for everyone (at most 1 per 10 s per server, matching the gong in [07](07-audio.md)). Rarity for announcements uses the base odds of the result (rarity × Shiny), counted only on summons, not trait rolls. Above 1 in 100,000,000 → a message on every server via MessagingService. To stay inside publish limits at any server count, a server must first win a 10 s lock (`MemoryStoreService` sorted map key `GlobalAnnounce`, written with `UpdateAsync` only when empty, 10 s expiry); only the winner publishes, so the whole game sends at most 1 global message per 10 s. A losing server still shows its own in-server message; a lost lock is not an error and is not counted in `announce_fail`. Sol's RNG threshold for global messages: 1 in 99,999,998.
+- **Announcements:** above 1 in 1,000,000 → message to the whole server plus a screen flash for everyone (at most 1 per 10 s per server, matching the gong in [07](07-audio.md)). The `Summon` reply returns at once; the global lock and publish run afterwards in a separate thread (`task.spawn`), and a failure only writes a `warn()`. Rarity for announcements uses the base odds of the result (rarity × Shiny), counted only on summons, not trait rolls. Above 1 in 100,000,000 → a message on every server via MessagingService. To stay inside publish limits at any server count, a server must first win a 10 s lock (`MemoryStoreService` sorted map key `GlobalAnnounce`, written with `UpdateAsync` only when empty, 10 s expiry); only the winner publishes, so the whole game sends at most 1 global message per 10 s. A losing server still shows its own in-server message; a lost lock is not an error and is not counted in `announce_fail`. Sol's RNG threshold for global messages: 1 in 99,999,998.
 
 ## Duplicates and storage
 
@@ -64,7 +64,7 @@ Rolling: `RollTrait {uid}` spends a scroll and stores the result in `PendingTrai
 - Every hero grant (summon, FTUE Epic, Starter Pack, login day 7) goes through one `addHero(heroId, shiny)` path. A duplicate (same `heroId` **and** same shiny flag) adds an **Awakening star** (+25% bonus per star, max 5). A shiny and a normal copy are separate entries. After 5 stars, a copy converts to Gems: Rare 10, Epic 25, Legendary 50, Mythic 150, Secret 500 (`dupe_overflow_gems`).
 - A `heroId` this server does not know (added by a newer update) is kept in the save but ignored with 0 bonus.
 - Storage holds 100 entries (no unbounded arrays in saves); at 100, a new hero converts to its overflow Gems instead. With merging, 8 launch heroes fill at most 16 entries; the cap matters only after many Saturday heroes.
-- The **Dojo auto-fills** with the 6 strongest heroes not in the squad; there is no Dojo menu. The simulator models all of this (sim v4).
+- The **Dojo auto-fills** with the 6 strongest heroes not in the squad (highest HeroBonus first, then lowest uid, the same order the simulator uses); there is no Dojo menu. The simulator models all of this (sim v4).
 
 ## Launch roster: 8 heroes (round 2 cut from 12; zoom-out asked for 6, design review for 16–20)
 

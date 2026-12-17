@@ -30,7 +30,7 @@ All touch targets are at least 44 × 44 px with at least 8 px between them (rese
 
 - **In the lane** only the top bar and the three combat buttons show. Menu buttons hide, so nothing can be tapped by mistake mid-run.
 - **In the hub** the 4 menu buttons appear on the right edge, and the **Upgrades panel opens by itself** as a side panel after each bank (not a pop-up; it collapses with one tap and stays collapsed if the player collapses it twice). Bank → buy an upgrade = 1 tap.
-- **More [≡]** drawer: Settings, Codes, Index (hero collection), Update notes. (Quests are cut from V1; round 4.) APL puts its secondary items in a "More" menu; DevForum creators report cluttered mobile HUDs using 40–50% of the screen.
+- **More [≡]** drawer: Settings, Codes, Index (hero collection), Update notes (text from `LiveOps/Schedule` `notes {version, text}`; red dot when `version` is newer than `Settings.notesSeen`). (Quests are cut from V1; round 4.) APL puts its secondary items in a "More" menu; DevForum creators report cluttered mobile HUDs using 40–50% of the screen.
 - `ScreenGui.ScreenInsets = CoreUISafeInsets` on every interactive ScreenGui, so nothing sits under a notch or the Roblox menu.
 
 ### Tap counts **[TARGET]**
@@ -51,9 +51,9 @@ All touch targets are at least 44 × 44 px with at least 8 px between them (rese
 | Fonts | **Fredoka** for titles and button labels; **Builder Sans** for numbers and small labels (heavy strokes on Luckiest Guy cause overlap artifacts). Minimum 16 px |
 | Text sizing | fixed `TextSize` + `AutomaticSize`. No `TextScaled` on damage numbers or any animated text (it rebuilds glyphs at every size and spikes the frame time) |
 | Theme | one `StyleSheet` with design tokens (Roblox UI Styling, fully released), so colours and corner sizes change in one place |
-| Colours | Coins gold, Gems cyan, Crystals magenta. Buy buttons green, close × red. Rarity: Rare blue, Epic purple, Legendary gold, Mythic red, Secret rainbow gradient |
+| Colours **[TUNE]** | panel `#1E1E2E`, text `#FFFFFF`, muted text `#C8C8D8`; Coins `#FFC83D`, Gems `#3DD8FF`, Crystals `#FF4FD8`; buy button `#15803D`, close × `#B91C1C` (dark enough for white text); rarity frames Rare `#3B82F6`, Epic `#A855F7`, Legendary `#F5B700`, Mythic `#EF4444`, Secret gradient `#FF4D4D → #FFD84D → #4DFF88 → #4DB8FF → #B84DFF` (text on it sits on a `#1E1E2E` label) |
 | Colour-blind rule | colour never carries meaning alone: every rarity also has its own frame shape and icon, and the Spore bar's states also change the icon (more than 5% of people have colour-vision deficiency, Roblox accessibility guide) |
-| Contrast | every text/background pair passes a contrast ratio of at least 4.5 via `Color3:GetContrastRatio`, checked by a Studio self-test over the StyleSheet tokens **[TARGET]** |
+| Contrast | every text/background pair passes a contrast ratio of at least 4.5 via `Color3:GetContrastRatio`, checked once in M2 for the token pairs above (and again only if a colour changes) **[TARGET]** |
 | Red dots | appear only for something **free to claim** (daily reward, free summon, new hero in the index), never for a sale, so the dot keeps its meaning. PS99 uses red badges `#F71053` |
 
 ## Settings (More → Settings; saved in the profile's `Settings`)
@@ -62,13 +62,13 @@ Chosen from what the top games offer and what players ask for most (separate vol
 
 | Setting | Default | Notes |
 |---|---|---|
-| Music volume / SFX volume | 50% / 80% **[TUNE]** | separate sliders, as asked on DevForum; Master volume is Roblox's own |
-| Low graphics mode | off; on automatically if `UserGameSettings.SavedQualityLevel` ≤ 3 **[TUNE]** | removes particles, other players' heroes and shadows (PS99 "Potato Mode", Blox Fruits "Fast Mode") |
-| Hide other players' heroes | off | PS99 "Show Other Pets" |
-| Damage numbers | on | Blox Fruits "Damage Counter" |
-| Screen shake and hit-stop | follows `GuiService.ReducedMotionEnabled` | Roblox reduced-motion guidance |
-| Skip summon animation below | Legendary | Sol's RNG "cutscene skip rarity"; Mythic and Secret always play |
-| Show other players' rare pulls | on | turns off server announcements for that player only |
+| Music volume / SFX volume (`musicVol`, `sfxVol`) | 0.5 / 0.8 **[TUNE]** | separate sliders, as asked on DevForum; Master volume is Roblox's own |
+| Low graphics mode (`lowGfx`) | off; on automatically if `UserGameSettings.SavedQualityLevel` ≤ 3 **[TUNE]** | removes particles, other players' heroes and shadows (PS99 "Potato Mode", Blox Fruits "Fast Mode") |
+| Hide other players' heroes (`hideOtherHeroes`) | off | PS99 "Show Other Pets" |
+| Damage numbers (`dmgNumbers`) | on | Blox Fruits "Damage Counter" |
+| Screen shake and hit-stop (`shake`) | `"auto"` = follows `GuiService.ReducedMotionEnabled`; or on/off | Roblox reduced-motion guidance |
+| Skip summon animation below (`skipBelow`) | 4 (Legendary) | Sol's RNG "cutscene skip rarity"; Mythic and Secret always play |
+| Show other players' rare pulls (`showAnnounce`) | on | turns off server announcements for that player only |
 
 The Squad panel shows a one-line Dojo summary ("Dojo: 6 heroes · 1.2M an hour") so players can see what the auto-filled Dojo earns. The game also reads `GuiService.PreferredTextSize` (scales text through the StyleSheet) and `GuiService.PreferredTransparency` (multiplies panel background transparency). Language: Roblox automatic translation (AutoLocalize) only in V1.
 
@@ -81,13 +81,13 @@ Roblox's guidance prefers a shop players open themselves over interruptions, and
 
 | Trigger (the screen already open) | Card | Limit |
 |---|---|---|
-| Out-of-Spore screen, bag > 0 | Keep Loot 29 R$ (or free by rewarded video once a day, when eligible) | every time; it is the screen's choice |
-| Out of Spore 3 times in a row within 10 m of the same depth | Deep Lungs pass card on the same screen (replaces nothing; Keep Loot stays) | once a day **[TUNE]** |
+| Out-of-Spore screen, bag > 0 | Keep Loot 29 R$ (or free by rewarded video once a day, when eligible) | every time; it is the screen's choice, so the 5-min gap does not apply |
+| Out of Spore 3 times in a row, the deepest and shallowest of the 3 within 10 m (a bank or Recall in between resets the count) | Deep Lungs pass card on the same screen (replaces nothing; Keep Loot stays) | once a day **[TUNE]** |
 | Zone 1 boss victory screen, at least 60 s after join | Starter Pack 49 R$ with a real 24 h timer | once per account |
 | Upgrades panel when no card is affordable after 3 banks in a row | 2× Coins pass card at the bottom of the panel | once per session **[TUNE]** |
 | Summon screen (its header shows the Crystal balance) | Crystal packs in a strip under the summon buttons (hidden for restricted players) | always there; it is the shop |
 
-3. Offer state ("3 banks in a row", "collapsed twice") is kept for the session only; the Starter Pack and the once-a-day Deep Lungs card are saved (`StarterPack`, `LastLungsOfferUtc`).
+3. Offer state ("3 banks in a row", "collapsed twice") is kept for the session only, in the client's `Hud` module, and passed to the pure `OfferRules.canShow(trigger, ctx)`; the Starter Pack and the once-a-day Deep Lungs card are saved (`StarterPack`, `LastLungsOfferUtc`).
 4. **Never during a delve, never covering the combat buttons, never more than one product card per 5 minutes outside the shop [TUNE].** Every card closes with one tap on a 44 px ×.
 5. **Shop** is a destination: passes, Crystals, potions, Server Luck, Trait Scrolls; season pass from update 3.
 6. **Timers are real** (no reset countdowns), as Roblox policy requires. Purchases cannot complete in the first 60 s in-experience (Roblox), which the rules above already respect.
