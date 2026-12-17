@@ -2,11 +2,11 @@
 
 * **Author:** c0mbateRxd
 * **Date:** 2026-12-18
-* **Status:** Round 0 (before the Goldfish review). Sources: `GAME_BRIEF.md`, `docs/research/market-2026-12.md`, `docs/research/luau-tech-2026-12.md`.
+* **Status:** Round 1 review done (7 Goldfish lenses on agy-medium; raw reviews in `.conductor/wt/misc-gf-*/reviews/round-1/`). Sources: `GAME_BRIEF.md`, `docs/research/market-2026-12.md`, `docs/research/luau-tech-2026-12.md`.
 
 ## Overview
 
-The game is a side-scrolling action incremental for Roblox: cut into hostile, regrowing terrain, earn more per item the deeper you go, get back out before your meter runs out, spend what you banked on upgrades, then break the zone's boss. The mechanical reference is the GrassChopper demo. Its full game has still not shipped six months after the demo, and it has no mobile version. The target player is a Roblox player aged 9 to 16, mostly on a phone. Success means D1 retention of at least 12% (Roblox's own peer median), sessions of at least 19 minutes, and 5% or more of daily players buying something.
+The game is a side-scrolling action incremental for Roblox: cut into hostile, regrowing terrain, earn more per item the deeper you go, get back out before your meter runs out, spend what you banked on upgrades, then break the zone's boss. The mechanical reference is the GrassChopper demo. Its full game has still not shipped six months after the demo, and it has no mobile version. The target player is a young Roblox player on a phone. **Targets (our goals, not research findings):** D1 retention of 12% or more (the Roblox dashboard docs show 12.11% as an example peer median, not a platform figure), sessions of 19 minutes or more (from GAME_BRIEF, unverified), and a payer rate measured in the soft launch, not guessed in advance.
 
 **Author's ranking rule (2026-12-18):** pick whatever reaches the widest Roblox audience, keeps players coming back, and earns the most per player. Concepts may be mixed. No other constraints were given.
 
@@ -41,7 +41,7 @@ The game is a side-scrolling action incremental for Roblox: cut into hostile, re
 | 1 | Boring farm | The hub runs itself: creatures or machines work without any planting step. Rare **mutations** roll on a timer, and joining shows an "offline earnings" popup. |
 | 2 | Jump is pointless | Three jobs for jumping. Ground hazards force you to jump over them. Rare loot hangs above the ground and can only be hit in the air. Pressing down in the air does a **slam** that clears a wide area and is the boss's weak-point attack. |
 | 3 | Skill-tree panning | No graph. One vertical list of cards with **Buy** and **Buy Max**, sorted so the next affordable card is on top. |
-| 4 | Stutter | Everything pooled. Foliage is built from a fixed set of reusable "column" parts that scroll with the player. Draw-call budget of 300 for mobile. |
+| 4 | Stutter | Everything pooled. Foliage is built from a fixed set of reusable "column" parts that scroll with the player. Draw-call cap of 300 on mobile (our own safety margin; Roblox staff guidance is 500). |
 | 5 | Economy bugs | Server-owned integers only. The cost formulas live in one config module and are covered by a self-test module. The server rejects swings that come too fast or reach too far. |
 | 6 | Weak feedback | The loot magnet starts at 8 studs. Hit-stop is 40 ms. Screen shake is off by default for mobile. Boss attacks show a red warning shape 0.8 s ahead. Skill presses are buffered for 150 ms. **Auto-swing is always on.** |
 | 7 | 2.5–3 h ceiling | Five zones, then Rebirth (a permanent multiplier), plus a creature/mutation index and Saturday updates. |
@@ -149,10 +149,37 @@ Free side: playtime gifts at 5/15/30/60 min, a login streak, a group-join gift (
 - The tunnel closing behind you could feel unfair instead of tense. The regrowth time must be tuned in playtests (20 s is a guess).
 - A solo developer can't make Saturday updates weekly without a data-only content pipeline. If adding one Sprout needs code, the cadence slips.
 
+## Round 1 Goldfish Review: Findings and Changes
+
+All 7 lenses picked **Concept A**. Two of them (inventive, zoom-out) changed what A should be. These changes are now part of the recommendation.
+
+| # | Finding (lenses) | Severity | Change made |
+|---|---|---|---|
+| 1 | A free **Recall** cancels the "tunnel closes behind you" twist (comprehension, inventive) | Blocker | Recall now takes a 2.5 s stand-still channel that is cancelled if you are hit, **or** you pay 25% of the unbanked bag to recall at once. Banking happens automatically when you reach the hub (x ≤ 0), with a "+X banked" popup. Regrown "retreat vines" have 25% HP and drop 2× coins, so cutting your way out pays instead of punishing. |
+| 2 | V1 is too big for one developer; nothing yet proves a 2.5D game holds Roblox players (zoom-out) | Blocker | **V1 = 2 zones + 1 boss + Grove + 3 passes + 2 products.** Zones 3–5, Rebirth and weather mutations become the **first Saturday updates**. The weekly cadence then ships content we already designed instead of content invented under deadline. |
+| 3 | The worker check (`rojo build`) does not check Luau syntax or catch undefined globals (design, details, inventive, structural, zoom-out: 5 of 7) | Major | **Open, author decision needed.** Option: one extra exe, `selene` 0.33.0, used only in worker checks. Without it, broken scripts are found only in Studio playtests. |
+| 4 | `PurchaseIdCache` grows forever; the receipt wait has no timeout; there is no save schema or versioning (design, details, readiness) | Blocker | Cap the cache at 50 IDs (oldest dropped first). Wait for `LastSavedData` at most 10 s while `Profile:IsActive()` holds, otherwise return `NotProcessedYet`. A `DataSchema.luau` with `SchemaVersion = 1`, `Reconcile()` on join, and additive-only keys on Saturdays. |
+| 5 | Server pooled parts can stream out and break damage labels (design, details, structural) | Major | `Workspace.StreamingEnabled = false` (one 2.5D lane is small). All visual pools (vines, orbs, labels) are created on the client. The server keeps only vine HP numbers per player. |
+| 6 | No rule says whether the delve lane is shared; cut requests are unbounded (design) | Blocker | **Each player gets a separate lane**, offset 40 studs in depth from the others; the hub is shared. The client batches cut requests at most 5 times a second (a list of target IDs). Sprout auto-cuts run on a 2 Hz server tick. Servers hold 12 players. |
+| 7 | Slam by dragging the thumbstick down misfires on phones (comprehension, design, readiness) | Major | Slam = **press Jump again while in the air**, on every device. No thumbstick gesture. |
+| 8 | No telemetry before M5, so a drop-off can't be traced (details) | Blocker | `Telemetry.luau` from M1: `ftue_step` 1–8, `delve_end` (bank/death/recall, depth, bag), `upgrade_buy`, receipt failures. These use Roblox `AnalyticsService` funnels. |
+| 9 | Saturday updates need a fixed set of event options or each one turns into a code change (inventive, readiness, structural) | Major | A `ZoneConfig` schema from M1 (`DepthRange`, `DrainPerSec`, `HazardType`, `LightRadius`, `GravityScale`) plus 6 event options (yield ×, luck ×, hazard on/off, mutation weight, light radius, gravity). A schedule key in a DataStore switches events without republishing. |
+| 10 | A becomes "another pet game" and loses C's best clip (inventive) | Major | **Mega-Pods:** at 60 m and below, a rare pod spawns that you carry overhead (30% slower) back to the hub. In a server event, a giant Mega-Pod appears in a shared lane and everyone escorts it for a group reward. This keeps C's carry-under-pressure drama without theft. |
+| 11 | Numbers stated as facts without a research source (all 7) | Minor | Relabelled above as targets. All tuning values (20 s regrowth, 40 ms hit-stop, depth/25, 8 h cap and others) are **starting values for playtests**, not data. |
+| 12 | Trading at M5 risks item duplication (design, readiness, structural) | Major | Trading is cut from M1–M5. It ships later only with a locked two-player swap. |
+| 13 | Crowded hub events exceed the mobile draw-call cap (design, inventive) | Major | When the frame takes longer than 16.6 ms or more than 6 players are near, the client hides other players' Sprouts and damage text. Characters don't collide with each other. |
+
+Rejected review suggestion: zoom-out's "skip pooling in M1". The brief lists stutter as a top complaint, and a pool of 60 vine parts with CFrame offsets costs about the same code as no pool. `BulkMoveTo` is added only if profiling shows more than 2 ms per frame.
+
+### Revised recommendation: A+ "Rootbound" (A + Mega-Pod carry, lean V1)
+
+V1 contents: Zone 1 Rootwild + Zone 2 Thornmarsh, the Heartroot boss, auto-swing, jump/aerial pods/slam, retreat through regrowth (vines with 25% HP), Sprout hatching, the Grove (coins per second + 1 mutation roll every 10 min), an 8 h offline cap, the Mega-Pod server event every 15 min, passes (2× Coins 349, Deep Lungs 299, VIP 449), and products (Keep Loot 29 / free with an ad, Server Bloom Storm 149).
+Saturday updates 1–6: Zone 3, weather mutations, Zone 4, Rebirth, Zone 5, Super Magnet and Grove-slot passes plus pod packs.
+
 ## Goals vs. Non-Goals
 
-* **In-Scope Goals:** one 2.5D delve loop with oxygen, a depth multiplier and an unbanked bag; jumping that matters (hazards, aerial loot, slam); auto-swing; 5 zones with bosses; a self-running AFK hub with mutations and offline earnings; a server event every 15 min; 5 game passes plus 4–6 products; ProfileStore saving with receipt safety; pooled foliage, loot and text; all content in config tables; a phone-first HUD within the button budget.
-* **Out-of-Scope Non-Goals (V1):** PvP stealing; trading before M5; Blender or custom meshes; frameworks (Knit, Flamework, React-Lua, Fusion); external backends; Rokit, StyLua and Selene; console-specific UI beyond Roblox defaults; a live ops tool outside Roblox.
+* **In-Scope Goals (V1 = A+ lean):** 2 zones in V1 (zones 3–5 by Saturday updates); one 2.5D delve loop with oxygen, a depth multiplier and an unbanked bag; jumping that matters (hazards, aerial loot, slam); auto-swing; 5 zones with bosses; a self-running AFK hub with mutations and offline earnings; a server event every 15 min; 5 game passes plus 4–6 products; ProfileStore saving with receipt safety; pooled foliage, loot and text; all content in config tables; a phone-first HUD within the button budget.
+* **Out-of-Scope Non-Goals (V1):** PvP stealing; trading in M1–M5; shared delve lanes; Blender or custom meshes; frameworks (Knit, Flamework, React-Lua, Fusion); external backends; Rokit, StyLua and Selene; console-specific UI beyond Roblox defaults; a live ops tool outside Roblox.
 
 ## Alternatives Weighed
 
@@ -160,7 +187,10 @@ Free side: playtime gifts at 5/15/30/60 min, a login streak, a group-join gift (
 - **Concept B Tidebreaker:** ranked third. The low-gravity side-scroll controller carries the highest feel risk on mobile.
 - **Concept C Overgrowth Heist:** ranked second. PvP theft costs too much for a solo first build and reads as a Steal a Brainrot clone; it is kept as a later co-op event test.
 - **Old `PlayerModule:GetMoveVector()` controller:** rejected. It is removed in mid-2027 when the Input Action System becomes mandatory.
-- **Rokit + StyLua + Selene:** rejected by the author: install only what building needs (Rojo).
+- **Rokit + StyLua:** rejected by the author: install only what building needs (Rojo). Selene: reopened by 5 of 7 reviewers, see finding 3.
+- **Free Recall teleport:** rejected in round 1: it cancels the regrowth twist.
+- **Thumbstick-down slam:** rejected in round 1: it misfires on phones; slam is a double jump.
+- **5 zones + Rebirth + weather in V1:** rejected in round 1 (zoom-out): they ship as Saturday updates instead.
 
 ## Key Decisions & Staging for Next Steps
 
