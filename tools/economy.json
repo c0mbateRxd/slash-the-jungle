@@ -284,7 +284,7 @@
   "_doc_hits": "hits per column = clamp(players in the Mega-Pod lane, 2, 6), read when the column takes its first hit",
   "progress_window_s": 5,
   "progress_min_m": 2,
-  "spawn_x_m": 1,
+  "spawn_x_m": 0.5,
   "pod_reach_m": 1.5,
   "interval_clamp_s": [
    60,
@@ -292,7 +292,10 @@
   ],
   "portal_debounce_s": 0.5,
   "idle_move_m": 0.1,
-  "deliver_x_m": 0.5
+  "deliver_x_m": 0.5,
+  "solo_hits": 1,
+  "grief_regrab_s": 5,
+  "backward_drop_m": 1.5
  },
  "friends": {
   "coin_bonus_each": 0.1,
@@ -355,7 +358,10 @@
   "lane_delta_hz": 5,
   "megapod_state_hz": 5,
   "cut_reject_log_s": 10,
-  "default_remote_per_s": 5
+  "default_remote_per_s": 5,
+  "cut_entries_max": 8,
+  "drift_snap_m": 6,
+  "mark_seen_max": 10
  },
  "receipt_wait_s": 15,
  "owned": [],
@@ -374,7 +380,9 @@
   "lag_window_s": 0.5,
   "_doc": "All x distances are in metres (1 column = 1 m = 4 studs); heights are in studs. Roblox's own scale is 1 stud = 0.28 m; 4 studs/m is rounded for simple numbers.",
   "teleport_grace_s": 0.5,
-  "standing_root_y_studs": 3
+  "standing_root_y_studs": 3,
+  "teleport_grace_max_s": 2,
+  "teleport_arrive_m": 2
  },
  "server": {
   "max_players": 12
@@ -427,15 +435,16 @@
  "playtime_gems_tick_s": 60,
  "autopilot_jump_lead_s": 0.35,
  "skip_below_free_max": 3,
- "liveops_poll_jitter_s": 30,
+ "liveops_poll_jitter_s": 120,
  "liveops_fail_alert": 3,
  "playtime_active_move_m": 1,
- "liveops_poll_s": 300,
- "liveops_start_jitter_s": 15,
+ "liveops_poll_s": 600,
+ "liveops_start_jitter_s": 120,
  "slam_down_studs_s": 60,
  "camera": {
   "depth_studs": 24,
   "lead_studs": 6
  },
- "best_depth_push_s": 1
+ "best_depth_push_s": 1,
+ "liveops_max_bytes": 2048
 }

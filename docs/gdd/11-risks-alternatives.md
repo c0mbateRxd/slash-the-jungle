@@ -131,3 +131,12 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | A `ClientEvent` kind for "join card closed" (comprehension) | not needed: the server sends the pending reveal right after `InitState` and the client holds it until the card closes |
 | `MegaPodAction {action = "carry"}` with a button (from round 10) | replaced: the server assigns the carrier by distance, so the HUD keeps 3 buttons |
 | Fixed `StarterCharacter` rig (comprehension) | players keep their avatars; R15 with default scales plus a computed `HipHeight` gives the fixed root height |
+
+## Rejected or narrowed in round 14
+
+| Proposal | Decision |
+|---|---|
+| Drop `offer_buy` attribution (zoomout) | kept: it is the only way to see which offer card sells, and it costs one table in `Economy` |
+| Drop the empty `MIGRATIONS` list (zoomout) | kept: one line now saves a schema change later from being written in a hurry |
+| Save the profile right after the Dojo payout (round 13) | removed: Coins and `LastOnline` roll back together, so the extra save only added DataStore writes |
+| `LastKeepLootBag` = 0 on an empty out-of-Spore (zoomout) | not done: a late receipt should still pay the bag the player bought, so an empty run leaves the older bag |

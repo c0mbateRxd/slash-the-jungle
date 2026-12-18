@@ -21,10 +21,10 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61�
 
 | Event | value | Custom fields (≤ 3) |
 |---|---|---|
-| `ftue_step` | step 1–8 | onboarding funnel event (`LogOnboardingFunnelStepEvent`), step names spawn, first_cut, upgrade_affordable, epic_granted, spore_warning, first_bank, summon_unlocked, second_summon |
+| `ftue_step` | step 1–8 | onboarding funnel event (`LogOnboardingFunnelStepEvent`), step names spawn, first_cut, upgrade_affordable, epic_granted, spore_warning, first_bank, first_upgrade, second_summon |
 | `api_fail` | 1 | `service` policy / gamepass |
 | `session_start` | 1 | `days_since_last`: 0 / 1 / 2–7 / 8+; `friends_in_server`: 0 / 1 / 2 / 3+ |
-| `delve_end` | depth (m) | `reason` bank/out_of_spore/recall, `is_auto`, `zone` |
+| `delve_end` | the run's deepest metre (`runMaxX`) | `reason` bank/out_of_spore/recall/disconnect, `is_auto`, `zone` |
 | `boss_kill` | minutes since first join | `zone`, `rebirths` 0 / 1–2 / 3–5 / 6+ |
 | `rebirth` | rebirth count | none |
 | `upgrade_buy` | new level | `card` |
