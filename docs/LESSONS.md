@@ -74,3 +74,4 @@ Read this before planning or building. Add a line whenever a mistake costs a rer
 - "blocked (permission/auth)" alerts at worker start usually clear on their own; read the pane (`hc read <id>`) before acting.
 - Worker shells run bash, while task `# Check` lines are PowerShell; write checks that run in both or call `powershell -Command` explicitly.
 - Python search-and-replace edits must `assert old in text` so a missed match fails loudly.
+| 2026-12-18 | conductor/product.md and workflow.md were 13 h stale; no final design copy existed | Each round touched only the GDD | After each round, update conductor/*.md and copy design_draft.md to docs/designs/ in the same commit |

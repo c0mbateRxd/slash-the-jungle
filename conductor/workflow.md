@@ -1,5 +1,6 @@
 - Read CLAUDE.md, docs/LESSONS.md and the GDD files the task names before starting.
 - One task = one module or one feature; it names its GDD section and its check.
 - Every pure module (Formulas, SummonOdds, Format, DataSchema migrations) ships with an assert self-test run in Studio.
-- Numbers change only in src/shared/Config/Economy.json; rerun `python tools/econ_sim.py 30 10` after any change and paste the result into the commit message.
+- Numbers change only in tools/economy.json (copied to src/shared/Config/Economy.json at build); rerun `python tools/econ_sim.py 30 10` plus `play_min_per_day=20` and `=10` after any change and paste the result into the commit message.
+- Check every change against the 8 edge guardrails in docs/gdd/00-master.md; breaking one is a Blocker.
 - Log every mistake and its rule in docs/LESSONS.md.
