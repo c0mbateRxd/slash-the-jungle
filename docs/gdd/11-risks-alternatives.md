@@ -232,3 +232,14 @@ Adopted: Recall becomes a red-Spore rescue only (Opus B1: a full-bag 2.5 s hold 
 | Free summons 2 → 1 a day | Rebirth 5 366 → 363, zone 2 boss 105.5 → 109 | no change: within noise |
 | Daily Shop Epic 800 → 300 Gems | a chosen Epic costs about 500 Gems by summoning (20% Epic, 2 Epics, 50 a pull) | rejected: 300 would undercut summons |
 | Shiny Secret announcements never fire | the threshold is 1 in 1M; every Secret (1 in 10,000) is announced | not a bug |
+
+## External review (Gemini, high effort, 2026-12-18)
+
+Adopted (all 8 bugs verified against the repo and build-refs): retreat swing direction, `UseJumpPower = false`, `MaxPlayers` out of Rojo, analytics field values as strings, FTUE numbering in 09, sim first-kill per zone, volume-tween ducking, live `PriceInRobux`, thumbstick snap. Also adopted: Motor6D rig with 3 clips, 3-part vine clusters, parallax layers, hub archway, leaderboards and Dojo mat, a 150 m cosmetic landmark, `Highlight` on rare proxy leads, the friend bonus in M4, and two ad test waves.
+
+| Proposal | Decision |
+|---|---|
+| 50-Gem reward at the 150 m landmark | narrowed: cosmetic title only, so no economy number changes |
+| `.claudeignore` | replaced: not a Claude Code feature; `conductor/workflow.md` tells builders which files not to read |
+| Install selene | open: the author decided Rojo only; recommended as a single binary |
+| Scores (8.1 / 6.0) | noted, not adopted: opinion, not measurement |
