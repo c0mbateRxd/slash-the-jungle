@@ -171,7 +171,7 @@ The author's rule: change nothing that breaks the economy maths, Roblox's terms,
 | V1 scope | soft launch M1–M4 first; Mega-Pod, Auto-Delve, the LiveOps reader, Blood Bloom and darkness follow as Saturday updates (00). No sim number or Robux product is removed |
 | Roster | [3, 2, 3, 2, 1] with Kaida Emberfang, Juro Galeblade and Mirelle Starweaver; the Starter Pack hero is Kaida. `dojo_rate` 0.003 → 0.0015 keeps offline income at 0.24× (sim v10) |
 | VIP | 150 Gems a day (was 500), which protects Crystal sales; VIP now speeds Rebirth 5 by 8% instead of 14% |
-| Mega-Pod reward | 20 Gems and +25% server luck for 5 min, so Server Luck keeps selling |
+| Mega-Pod reward | 20 Gems, 2 Trait Scrolls and +25% server luck for 5 min, so Server Luck keeps selling |
 | Days 2–7 | one cosmetic unlock per Rebirth (no number changes) |
 | First minute | no cost change (it would move every milestone); instead each Blade level visibly grows the blade glow and the damage numbers (12) |
 | Auto-Delve Gems | none |

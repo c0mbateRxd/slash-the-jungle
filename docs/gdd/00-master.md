@@ -90,7 +90,9 @@ First upgrade 24 s · zone 1 boss 17.0 min · 1B coins 32.7 min · zone 2 boss 1
 
 The game ships in two steps. Everything below is already specified; only the order changes.
 
-- **Soft launch (V0.9):** M1–M4 as specified (lane, combat, bosses, upgrades, Rebirth, summons with traits and Shiny, Dojo, all passes and products, Keep Loot, Starter Pack, daily shop, codes from a config table). Gate: D1 ≥ 12% and the first-3-minute funnel (10).
-- **First Saturday updates after the gate:** Mega-Pod, Auto-Delve, the `LiveOps/Schedule` reader, Blood Bloom and darkness.
+- **Soft launch (V0.9):** M1–M4 as specified (lane, combat, bosses, upgrades, Rebirth, summons with traits and Shiny, Dojo, all passes and products, Keep Loot, Starter Pack, codes from the `Events.luau` defaults table). Gate: D1 ≥ 12% and the first-3-minute funnel (10).
+- **First Saturday updates after the gate:** the daily shop (week 2, as in 08), Mega-Pod, Auto-Delve, the `LiveOps/Schedule` reader, Blood Bloom and darkness.
 
 None of the deferred features is in the simulator, so the soft launch keeps every sim v10 number and every Robux product.
+
+M5 is built after the gate. Until then `Bootstrap` sends `Events.luau` defaults, `inMegaPod = false` and `autoDelve = "off"` in `InitState`, and `Lane`/`Economy` keep their M5 hooks as no-ops.

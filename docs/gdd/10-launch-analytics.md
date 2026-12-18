@@ -9,7 +9,7 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61�
 | Signal | Our feature | Telemetry event |
 |---|---|---|
 | Bounce < 60 s | first cut in under 3 s, first upgrade at 24 s (sim v10), free Epic at 45 s | `ftue_step` 1–4 |
-| Bounce 61–180 s | Spore lesson 1:30, first bank + 50 Gems, second summon before 3:00 | `ftue_step` 5–8 |
+| Bounce 61–180 s | Spore lesson ~0:12, first bank + 50 Gems, second summon before 3:00 | `ftue_step` 5–8 |
 | Playtime | zone 1 boss at 17.0 min (sim v10) | `delve_end`, `boss_kill` |
 | Play days | 8 h Dojo cap, daily login (day 7 = Legendary), free summon every 4 h, Saturday updates | `session_start` with `days_since_last` |
 | Co-play | Mega-Pod, +10% coins per friend in the server (max +30%) | `megapod_join`, `session_start.friends_in_server` |

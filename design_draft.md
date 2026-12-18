@@ -1,7 +1,7 @@
 # Slash the Jungle V1: Build Design
 
 *   **Author:** c0mbateRxd
-*   **Status:** Draft (GDD Goldfish rounds 3–16 applied; fresh-context review pending)
+*   **Status:** Draft (GDD Goldfish rounds 3–17 applied; fresh-context review pending)
 *   **Date:** 2026-12-18
 *   **Source:** `docs/gdd/00-master.md` and files 01–13 (the design), `tools/economy.json` + `tools/econ_sim.py` (the numbers), `docs/research/` (the evidence). This document does not repeat the GDD: it says how to build it, file by file.
 
@@ -9,7 +9,7 @@
 
 ## Overview
 
-Slash the Jungle is a 2.5D side-view delve game for Roblox, phones first. The player walks right into a lane of vines that an automatic blade cuts, pushes deeper while the Spore bar drains, walks back to bank before it runs out, then spends coins on upgrades and Gems on anime-archetype heroes who follow them and multiply their damage. Zone bosses grant Blade Tiers, Rebirth resets for a permanent bonus, and an offline Dojo earns while the player is away. V1 ships zones 1–2, 8 heroes, 6 passes and 12 products, built in 5 milestones (M1–M5); the code for Saturday weeks 1–2 (Blood Bloom, darkness, daily shop) is built in M5 behind flags.
+Slash the Jungle is a 2.5D side-view delve game for Roblox, phones first. The player walks right into a lane of vines that an automatic blade cuts, pushes deeper while the Spore bar drains, walks back to bank before it runs out, then spends coins on upgrades and Gems on anime-archetype heroes who follow them and multiply their damage. Zone bosses grant Blade Tiers, Rebirth resets for a permanent bonus, and an offline Dojo earns while the player is away. V1 ships zones 1–2, 11 heroes, 6 passes and 12 products, built in 5 milestones (M1–M5); the code for Saturday weeks 1–2 (Blood Bloom, darkness, daily shop) is built in M5 behind flags.
 
 ## The Problem
 
@@ -52,7 +52,7 @@ Each is a **[TARGET]** and is measured by telemetry or Creator Analytics.
 ### CUJ 1: First session
 *   **Given**: a new account on a phone, no data.
 *   **When**: the player joins and holds right.
-*   **Then**: the first cut lands in < 3 s; the first upgrade is affordable at ~24 s and bought in 1 tap in the hub; an Epic hero is granted at 45 s; the Spore warning teaches retreat by ~1:30; the first bank gives +50 Gems; `ftue_step` 1–8 fire in order.
+*   **Then**: the first cut lands in < 3 s; the first upgrade is affordable at ~24 s and bought in 1 tap in the hub; an Epic hero is granted at 45 s; the Spore warning teaches retreat at ~0:12; the first bank gives +50 Gems; `ftue_step` 1–8 fire in order.
 
 ### CUJ 2: Return after 9 hours
 *   **Given**: a player with 6 heroes outside the squad, best depth 80 m this life.
@@ -67,7 +67,7 @@ Each is a **[TARGET]** and is measured by telemetry or Creator Analytics.
 ### CUJ 4: Restricted market
 *   **Given**: `ArePaidRandomItemsRestricted` is true.
 *   **When**: the player opens Summon and Shop.
-*   **Then**: Crystal packs and Trait Scroll packs are hidden; the Starter Pack gives 500 Gems; passes, potions, Server Luck and Keep Loot remain.
+*   **Then**: Crystal packs and Trait Scroll packs are hidden; Lucky Summoner, Luck potions and Server Luck are hidden; the Starter Pack gives only Kaida; VIP gives +25% coins instead of luck and Gems; the other passes and Keep Loot remain.
 
 ### CUJ 5: Mega-Pod
 *   **Given**: 12 players in one server, mixed progress.
@@ -169,7 +169,7 @@ Every path is under the repo root. Milestone in brackets. "Self-test" = a `selfT
 
 #### 5. `src/shared/Config/Zones.luau`, `Heroes.luau`, `Products.luau`, `Events.luau`, `Sounds.luau` (Create) [M1–M4]
 *   **Type / Scope**: non-numeric config.
-*   **Proposed Changes**: `Zones`: `{[id] = {name, colors (hex from GDD 12), assetIds}}`. `Sounds`: asset ids and volumes for the GDD 07 list. `Heroes`: the 8 rows of GDD 03 `{id (snake_case of the full name), name, rarity (1–5), template ("slash"|"projectile"|"dash"|"field"), palette = {primary, secondary, accent}, hair}`; every reader checks `Heroes[id]` first (unknown ids give 0 bonus). `Products`: `{passes = {vip, coins2x, lucky, extra_slot, deep_lungs, skip_anim}, products = {starter, crystals_300, crystals_900, crystals_2000, crystals_4500, crystals_10000, luck50, luck100, server_luck, keep_loot, scrolls_10, scrolls_50}}` each `{id, price, grant}` (`grant` e.g. `{crystals = 300}`, `{scrolls = 10}`, starter `{heroId = "hayate_tidecutter", crystals = 500}`, paid as 500 Gems to restricted players; `{potion = "luck50"}`, `{potion = "luck100"}`, `{serverLuck = true}`, `{keepLoot = true}`; `Receipts` dispatches only on `grant` keys; ids filled after creating them in the Creator Dashboard). `Events`: defaults `{yieldMult = 1, luckAdd = 0, shinyMult = 1, megapodIntervalS = Economy.megapod.interval_s, enabledFeatures = {}}`. Feature specs for Blood Bloom, darkness and the daily shop are in GDD 08.
+*   **Proposed Changes**: `Zones`: `{[id] = {name, colors (hex from GDD 12), assetIds}}`. `Sounds`: asset ids and volumes for the GDD 07 list. `Heroes`: the 11 rows of GDD 03 `{id (snake_case of the full name), name, rarity (1–5), template ("slash"|"projectile"|"dash"|"field"), palette = {primary, secondary, accent}, hair}`; every reader checks `Heroes[id]` first (unknown ids give 0 bonus). `Products`: `{passes = {vip, coins2x, lucky, extra_slot, deep_lungs, skip_anim}, products = {starter, crystals_300, crystals_900, crystals_2000, crystals_4500, crystals_10000, luck50, luck100, server_luck, keep_loot, scrolls_10, scrolls_50}}` each `{id, price, grant}` (`grant` e.g. `{crystals = 300}`, `{scrolls = 10}`, starter `{heroId = "kaida_emberfang", crystals = 500}`, hero only for restricted players; `{potion = "luck50"}`, `{potion = "luck100"}`, `{serverLuck = true}`, `{keepLoot = true}`; `Receipts` dispatches only on `grant` keys; ids filled after creating them in the Creator Dashboard). `Events`: defaults `{yieldMult = 1, luckAdd = 0, shinyMult = 1, megapodIntervalS = Economy.megapod.interval_s, enabledFeatures = {}}`. Feature specs for Blood Bloom, darkness and the daily shop are in GDD 08.
 
 #### 6. `src/shared/Formulas.luau` (Create) [M1]
 *   **Type / Scope**: pure functions, used by server, client and tests.

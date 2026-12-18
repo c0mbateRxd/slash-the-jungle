@@ -36,7 +36,7 @@ Structure from Sol's RNG's published formula: `(((1 + Basic) × Bonus) + Special
 
 - **Gems**: earned (playtime 4/min, aerial pods, bosses, daily login, Mega-Pods, codes, duplicate overflow), plus the Starter Pack and VIP daily Gems. Roblox counts currency bought "directly or indirectly" with Robux, so for players with `ArePaidRandomItemsRestricted` no Robux product adds Gems or luck (05); for them Gems are earned only. Source: create.roblox.com/docs/production/monetization/paid-random-items.
 - **Crystals**: bought with Robux. 50 Crystals = 1 summon, with the same odds and **the same pity counters** as Gems (players keep their progress whichever currency they use).
-- If `PolicyService:GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted` is true, **or the call fails** (fail closed: treated as restricted for that session; `Summon` also rejects Crystals server-side): Crystal packs and paid Trait Scrolls are hidden for that player. The 49 R$ starter pack gives 500 **Gems** instead of Crystals, and that player can still buy passes. Restricted markets named by Roblox: AU, BE, NL, UK, BR.
+- If `PolicyService:GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted` is true, **or the call fails** (fail closed: treated as restricted for that session; `Summon` also rejects Crystals server-side): Crystal packs and paid Trait Scrolls are hidden for that player. The 49 R$ Starter Pack gives only its hero (no Crystals, no Gems), VIP gives +25% coins (`vip.restricted_coin_mult`) instead of luck and Gems, and Lucky Summoner, Luck potions and Server Luck are hidden too (05). Restricted markets named by Roblox: AU, BE, NL, UK, BR.
 
 ## Variants and traits
 
@@ -63,12 +63,12 @@ Rolling: `RollTrait {uid}` spends a scroll and stores the result in `PendingTrai
 - Each owned hero is one entry `{uid, heroId, shiny, stars, trait}`; `uid` comes from a per-player counter `NextHeroUid`. Squad and Dojo store uids, never list positions.
 - Every hero grant (summon, FTUE Epic, Starter Pack, login day 7) goes through one `addHero(heroId, shiny)` path. A duplicate (same `heroId` **and** same shiny flag) adds an **Awakening star** (+25% bonus per star, max 5). A shiny and a normal copy are separate entries. After 5 stars, a copy converts to Gems: Rare 10, Epic 25, Legendary 50, Mythic 150, Secret 500 (`dupe_overflow_gems`).
 - A `heroId` this server does not know (added by a newer update) is kept in the save but ignored with 0 bonus: every reader of `Heroes.luau` (`Formulas.heroBonus`, `Combat.ultimate`, the Dojo, `LaneView`) checks `Heroes[heroId]` first and skips it (no Ultimate, no Dojo slot, a plain stand-in look).
-- A new entry (not a star merge or overflow) joins the squad by itself while it has a free slot (3, or 4 with +1 Squad Slot). Storage holds 100 entries (no unbounded arrays in saves); at 100, a new entry converts to its overflow Gems instead (duplicates of owned entries still add stars). With merging, 8 launch heroes fill at most 16 entries; the cap matters only after many Saturday heroes.
+- A new entry (not a star merge or overflow) joins the squad by itself while it has a free slot (3, or 4 with +1 Squad Slot). Storage holds 100 entries (no unbounded arrays in saves); at 100, a new entry converts to its overflow Gems instead (duplicates of owned entries still add stars). With merging, 11 launch heroes fill at most 22 entries; the cap matters only after many Saturday heroes.
 - The **Dojo auto-fills** with the 6 strongest heroes not in the squad (highest HeroBonus first, then lowest uid, the same order the simulator uses); there is no Dojo menu. The simulator models all of this (sim v4).
 
-## Launch roster: 8 heroes (round 2 cut from 12; zoom-out asked for 6, design review for 16–20)
+## Launch roster: 11 heroes (round 2 cut from 12; zoom-out asked for 6, design review for 16–20)
 
-Decision: 8 at launch, with 4 Ultimate templates (slash, projectile, dash, field), plus 2–3 heroes every Saturday. 8 is enough to fill every rarity and the 3-slot squad without a week-1 roster that is mostly one Mythic.
+Decision: 11 at launch (8 until the round-17 roster change), with 4 Ultimate templates (slash, projectile, dash, field), plus 2–3 heroes every Saturday. 11 is enough to fill every rarity and the 3-slot squad without a week-1 roster that is mostly one Mythic.
 
 | Rarity | Hero | Archetype | Ultimate template |
 |---|---|---|---|

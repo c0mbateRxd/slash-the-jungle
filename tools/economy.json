@@ -145,7 +145,8 @@
   "vip": {
    "luck_mult": 1.2,
    "gem_mult": 1.25,
-   "daily_gems": 150
+   "daily_gems": 150,
+   "restricted_coin_mult": 1.25
   },
   "coins2x": {
    "coin_mult": 2
@@ -181,7 +182,8 @@
  "recall": {
   "hold_s": 2.5,
   "red_spore_frac": 0.3,
-  "tap_fee": 0.25
+  "tap_fee": 0.25,
+  "wave_block_s": 3
  },
  "auto_delve": {
   "coin_mult": 0.5,
@@ -458,5 +460,13 @@
   "Larger": 1.3,
   "Largest": 1.5
  },
- "dojo_cap_last_session": 0.5
+ "dojo_cap_last_session": 0.5,
+ "starter_hero_id": "kaida_emberfang",
+ "rebirth_cosmetics": [
+  "blade_glow_colour",
+  "hub_banner",
+  "cut_trail",
+  "title_tag",
+  "vine_skin"
+ ]
 }
