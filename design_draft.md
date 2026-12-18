@@ -23,9 +23,9 @@ Slash the Jungle is a 2.5D side-view delve game for Roblox, phones first. The pl
 
 Each is a **[TARGET]** and is measured by telemetry or Creator Analytics.
 
-*   **G1, first minutes:** first cut < 3 s, first upgrade ~24 s (sim v9), free Epic at 45 s, second summon < 3:00. 70% of new players reach `ftue_step` 6.
+*   **G1, first minutes:** first cut < 3 s, first upgrade ~24 s (sim v10), free Epic at 45 s, second summon < 3:00. 70% of new players reach `ftue_step` 6.
 *   **G2, retention:** D1 ≥ 12% (Roblox example peer median 12.11%).
-*   **G3, paced progression:** the live game's medians stay within ±25% of sim v9: zone 1 boss 17.0 min, zone 2 boss 103.7 min, Rebirth 5 363 min (`docs/research/sim-v9-results.txt`).
+*   **G3, paced progression:** the live game's medians stay within ±25% of sim v10: zone 1 boss 17.0 min, zone 2 boss 105.5 min, Rebirth 5 366 min (`docs/research/sim-v10-results.txt`).
 *   **G4, every GrassChopper flaw fixed:** jumping has 3 uses; the Dojo runs itself; upgrades are one card list with Buy Max; every 5th Blade level widens the cut; weekly content.
 *   **G5, phone performance:** ≤ 16.6 ms frames and ≤ 300 draw calls in the phone emulator, including a 12-player Mega-Pod; 0 instances created in hot loops after warm-up.
 *   **G6, no lost purchases or saves:** a purchase retried after a disconnect is granted exactly once; data survives a rejoin and a server shutdown.
@@ -72,7 +72,7 @@ Each is a **[TARGET]** and is measured by telemetry or Creator Analytics.
 ### CUJ 5: Mega-Pod
 *   **Given**: 12 players in one server, mixed progress.
 *   **When**: the 15-minute timer opens the shared lane.
-*   **Then**: every column needs 2–6 hits (players in the lane, clamped), whoever hits it; anyone can carry the pod; if it reaches the hub within 90 s, every participant gets 50 Gems, 2 Trait Scrolls and 15 min of +100% server luck; frames stay ≤ 16.6 ms.
+*   **Then**: every column needs 1–6 hits (players who cut in the last 5 s; 1 when only one did, else clamped to 2–6), whoever hits it; anyone can carry the pod; if it reaches the hub within 90 s, every participant gets 20 Gems, 2 Trait Scrolls and 5 min of +25% server luck; frames stay ≤ 16.6 ms.
 
 ### CUJ 6: Saturday event without publishing
 *   **Given**: Blood Bloom is pre-built and off.

@@ -156,8 +156,22 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Escalating Mega-Pod re-grab penalties (inventive) | replaced by the simpler zoomout rule: one progress check, one 3 s cooldown |
 | Refresh the schedule on an unknown code (inventive) | not done: codes are written 15 min ahead like events |
 | Fail receipts at 7.5 s (inventive) | not done: the M1 ProfileStore check comes first |
-| Playtime Gems while Auto-Delve runs (inventive) | open for the author: the sim pays 4/min of play, so Auto time may be under-counted in sim v8 |
+| Playtime Gems while Auto-Delve runs (inventive) | decided 2026-12-18: none (`auto_delve.gems_per_min` 0). The sim counts active play only, so its Gem pacing stays valid, and Auto ships after the soft launch anyway |
 
 ## Fresh Opus review (2026-12-18), compared with rounds 3–16
 
 Full report: `reviews/opus-fresh/findings.md`. Adopted: restricted-market Robux products no longer add Gems or luck (policy), the Dojo cap of half the last session's bank (sim v9: casual players were getting 0.72×–1.46× offline income), the FTUE Spore-warning time, three one-time hints (jump, Skill, boss), Keep Loot before Starter on one return, no Recall hold with a wave under 3 s away, the Secret announcement rule and the AV comparison, and track-file counts. Rejected: the missing `ui-2026-12.md` claim (the file exists). Left for the author: V1 scope cut, roster [3,2,3,2,1], VIP and Mega-Pod reward size, Rebirth unlocks, first-minute pacing, Auto-Delve Gems, payer-rate scenarios.
+
+## Author decisions on the Opus items (2026-12-18)
+
+The author's rule: change nothing that breaks the economy maths, Roblox's terms, or revenue.
+
+| Item | Decision |
+|---|---|
+| V1 scope | soft launch M1–M4 first; Mega-Pod, Auto-Delve, the LiveOps reader, Blood Bloom and darkness follow as Saturday updates (00). No sim number or Robux product is removed |
+| Roster | [3, 2, 3, 2, 1] with Kaida Emberfang, Juro Galeblade and Mirelle Starweaver; the Starter Pack hero is Kaida. `dojo_rate` 0.003 → 0.0015 keeps offline income at 0.24× (sim v10) |
+| VIP | 150 Gems a day (was 500), which protects Crystal sales; VIP now speeds Rebirth 5 by 8% instead of 14% |
+| Mega-Pod reward | 20 Gems and +25% server luck for 5 min, so Server Luck keeps selling |
+| Days 2–7 | one cosmetic unlock per Rebirth (no number changes) |
+| First minute | no cost change (it would move every milestone); instead each Blade level visibly grows the blade glow and the damage numbers (12) |
+| Auto-Delve Gems | none |

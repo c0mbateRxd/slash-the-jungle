@@ -1,6 +1,6 @@
 # 04 · Economy and Progression
 
-Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v9-results.txt` (every row below is in that file).
+Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v10-results.txt` (every row below is in that file).
 
 ## Upgrade cards (one vertical list; Buy and Buy Max; cheapest affordable card on top)
 
@@ -26,13 +26,13 @@ Buy Max adds the `round3` price of each next level until the next one is unaffor
 
 ## Rebirth
 
-Unlocked after the zone 2 boss. Cost `round3(1.9e11 × 7^n)` coins, where n = Rebirths already done (the first costs 190B). It works only in the hub (`serverX` ≤ 0, not in the Mega-Pod lane). It is opened by the Rebirth button at the bottom of the Upgrades panel, shown once the zone 2 boss is cleared, with the cost on it. It resets coins, upgrades, zones, Blade Tiers and both Keep Loot bags (`PendingKeepLootBag` and `LastKeepLootBag`). It keeps heroes, Gems and passes. Best depth (the deepest whole metre reached this life, `floor(serverX)`, updated live, even on a run that fails) also resets, which lowers Dojo income until the player pushes deep again; the Rebirth confirm screen says so in one line. Reward: +0.5× coins and damage per Rebirth (additive) and +5% luck.
+Unlocked after the zone 2 boss. Cost `round3(1.9e11 × 7^n)` coins, where n = Rebirths already done (the first costs 190B). It works only in the hub (`serverX` ≤ 0, not in the Mega-Pod lane). It is opened by the Rebirth button at the bottom of the Upgrades panel, shown once the zone 2 boss is cleared, with the cost on it. It resets coins, upgrades, zones, Blade Tiers and both Keep Loot bags (`PendingKeepLootBag` and `LastKeepLootBag`). It keeps heroes, Gems and passes. Best depth (the deepest whole metre reached this life, `floor(serverX)`, updated live, even on a run that fails) also resets, which lowers Dojo income until the player pushes deep again; the Rebirth confirm screen says so in one line. Reward: +0.5× coins and damage per Rebirth (additive) and +5% luck. Each Rebirth also unlocks one cosmetic, which changes no number: Rebirth 1 a Blade glow colour, 2 a hub banner with the player's name, 3 a cutting trail, 4 a title tag, 5 a vine-skin set; later ones cycle trail colours.
 Basis: Treasure Hunt Simulator (+0.5× per rebirth; cost ×1.9–2.0 at first) and PS99 (+75% pet strength per rebirth, capped at 9). Our cost step is steeper because V1 has fewer steps. A free ×3 Rebirth in sim v2 let the bot rebirth every 2 minutes; this design replaced it (LESSONS.md).
 
 ## Offline Dojo
 
 Dojo income is credited automatically on join (only if `LastOnline` > 0, so a new profile gets none); the server then sets `LastOnline` to now, refreshes it every 60 s (Coins and `LastOnline` are in the same profile, so a crash rolls both back together and cannot pay the same hours twice), so a crash cannot pay the same offline hours twice. The 6 strongest heroes outside the squad (highest HeroBonus first) fill the Dojo automatically and earn coins: `Σ dojo factor × 0.003 × ColumnCoins(best depth this life)` per second, capped at 8 h **[TUNE]**. The dojo factor is the base rarity factor only (1/3/10/40/200); stars, Shiny and traits do not change it. The rate rose from 0.0005 to 0.003 in sim v4: merging duplicates left only the 5 non-squad launch heroes in the Dojo. The return popup on join ("Your Dojo earned 4.2B while you were away") is the only screen shown at join ([06](06-ux-hud-offers.md)).
-Simulator check (v9): offline income is a median 0.21× the previous day's active income (p90 0.50). Target 0.25. The Dojo never pays more than half of the coins the last session banked (`dojo_cap_last_session` 0.5, saved as `LastSessionBanked`): without it a 20-min-a-day player got 0.72× and a 10-min player 1.46× (sim v9 runs at 20 and 10 min a day). Grow a Garden and PS99's Daycare prove the pull of offline progress. The cap at 8 h, not Bee Swarm's 24 h, is meant to bring players back about 3 times a day (play days are a ranking signal) **[TARGET]**.
+Simulator check (v10): offline income is a median 0.24× the previous day's active income (p90 0.50). Target 0.25. The Dojo never pays more than half of the coins the last session banked (`dojo_cap_last_session` 0.5, saved as `LastSessionBanked`): without it a 20-min-a-day player got 0.72× and a 10-min player 1.46× (sim v10 runs at 20 and 10 min a day). Grow a Garden and PS99's Daycare prove the pull of offline progress. The cap at 8 h, not Bee Swarm's 24 h, is meant to bring players back about 3 times a day (play days are a ranking signal) **[TARGET]**.
 
 ## Simulated pacing: 30 bots, 60 min of play per day, greedy buying, no purchases
 
@@ -42,14 +42,14 @@ Simulator check (v9): offline income is a median 0.21× the previous day's activ
 | Hold 1K | 3.0 min | 3.5 min | 4.0 min |
 | Hold 1M | 12.1 | 12.3 | 13.4 |
 | Zone 1 boss | 13.3 | 17.0 | 18.8 |
-| Hold 1B | 24.1 | 32.7 | 39.0 |
-| Zone 2 boss | 74.9 | 103.7 | 121.4 |
-| Rebirth 1 | 88.1 | 117.3 | 133.8 |
-| Rebirth 2 | 126.3 | 170.1 | 181.1 |
-| Hold 1T | 142.4 | 171.4 | 191.7 |
-| Rebirth 3 | 173.3 | 219.1 | 236.3 |
-| Rebirth 5 | 306.1 | 363.0 | 392.3 |
-| Hold 1Qa | 388.6 | 455.3 | 483.9 |
+| Hold 1B | 24.9 | 32.7 | 39.0 |
+| Zone 2 boss | 82.3 | 105.5 | 121.4 |
+| Rebirth 1 | 95.5 | 119.7 | 134.1 |
+| Rebirth 2 | 141.9 | 170.8 | 188.0 |
+| Hold 1T | 138.7 | 166.4 | 186.4 |
+| Rebirth 3 | 182.2 | 213.1 | 242.9 |
+| Rebirth 5 | 322.4 | 366.0 | 401.8 |
+| Hold 1Qa | 422.9 | 459.8 | 504.6 |
 
 Sim v8 models session 1 as designed: no login Gems and only the FTUE free summon (v7 gave 300 Gems and 2 summons at second 0, which made every milestone 10–30% too early).
 
@@ -59,12 +59,12 @@ At 60 min a day (the ranking cap), Rebirth 5 lands on about day 6–7. **The fir
 
 | Setup | Rebirth 5 | Change |
 |---|---|---|
-| No passes | 363.0 | |
-| 2× Coins | 234.7 | −35% |
-| Lucky Summoner ×2 | 318.8 | −12% |
-| Deep Lungs (Spore ×1.5) | 235.8 | −35% |
-| VIP (luck ×1.2, playtime Gems +25%, 500/day) | 312.5 | −14% |
-| 2× Coins + Lucky + VIP | 185.2 | −49% |
+| No passes | 366.0 | |
+| 2× Coins | 234.1 | −36% |
+| Lucky Summoner ×2 | 323.6 | −12% |
+| Deep Lungs (Spore ×1.5) | 236.5 | −35% |
+| VIP (luck ×1.2, playtime Gems +25%, 150/day) | 335.6 | −8% |
+| 2× Coins + Lucky + VIP | 200.3 | −45% |
 
 Reading: 2× Coins is a real speed-up but gates nothing (a free player gets the same content about 2 days later). Lucky Summoner barely changes progress; its value is chasing Secret heroes, so the shop text sells it as "rarer heroes", not "faster".
 

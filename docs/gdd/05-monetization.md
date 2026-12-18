@@ -14,11 +14,11 @@ Part of the [GDD master](00-master.md). How offers are shown is in [06](06-ux-hu
 
 | Pass | R$ | Effect | Comparable |
 |---|---|---|---|
-| VIP | 299 | luck ×1.2, +25% playtime Gems (5/min instead of 4, as in the simulator), 500 Gems a day, a gold "VIP" tag before the name in chat (`TextChatService` `OnIncomingMessage`) | AV VIP 299; APL VIP 199 (+25% gems, 500/day) |
-| 2× Coins | 399 | coins ×2 (sim v9: Rebirth 5 35% sooner) | APL 2× Drops 399 |
-| Lucky Summoner | 449 | luck ×2 (sim v9: progress −12%; sold as "rarer heroes") | AV Shiny Hunter 1,299 |
+| VIP | 299 | luck ×1.2, +25% playtime Gems (5/min instead of 4, as in the simulator), 150 Gems a day (500 made VIP pay for itself in 2–4 days against Crystal packs), a gold "VIP" tag before the name in chat (`TextChatService` `OnIncomingMessage`) | AV VIP 299; APL VIP 199 (+25% gems, 500/day) |
+| 2× Coins | 399 | coins ×2 (sim v10: Rebirth 5 36% sooner) | APL 2× Drops 399 |
+| Lucky Summoner | 449 | luck ×2 (sim v10: progress −12%; sold as "rarer heroes") | AV Shiny Hunter 1,299 |
 | +1 Squad Slot | 299 | a 4th hero follows you | APL fields 4 heroes |
-| Deep Lungs | 199 | +50% Spore (sim v9: Rebirth 5 35% sooner, as strong as 2× Coins at half the price; the cheap entry pass on purpose) | APL Bigger Bag 149 |
+| Deep Lungs | 199 | +50% Spore (sim v10: Rebirth 5 35% sooner, as strong as 2× Coins at half the price; the cheap entry pass on purpose) | APL Bigger Bag 149 |
 | Skip Summon Animation | 99 | every summon instant, every rarity, and ×10 shows one results grid. Free players can already skip Rare and Epic reveals in Settings (06); Mythic and Secret reveals always play for them | APL 99 |
 
 All six: 1,744 R$ (APL's seven: 1,243; PS99's ten: 9,050).
@@ -27,7 +27,7 @@ All six: 1,744 R$ (APL's seven: 1,243; PS99's ten: 9,050).
 
 | Product | R$ | Notes |
 |---|---|---|
-| Starter Pack (once; offered after the zone 1 boss; real 24 h expiry, and in the Shop for those 24 h; `StarterPack.shownUtc` is set when the card first shows, and a receipt that completes after expiry is still granted) | 49 | Hayate Tidecutter (a fixed Legendary, so the pack contains nothing random) + 500 Crystals (500 Gems for restricted players). Sol's RNG starter: 49 |
+| Starter Pack (once; offered after the zone 1 boss; real 24 h expiry, and in the Shop for those 24 h; `StarterPack.shownUtc` is set when the card first shows, and a receipt that completes after expiry is still granted) | 49 | Kaida Emberfang (a fixed Legendary that is not the day-7 login hero, so the pack contains nothing random) + 500 Crystals (500 Gems for restricted players). Sol's RNG starter: 49 |
 | Crystals 300 / 900 / 2,000 / 4,500 / 10,000 | 79 / 199 / 399 / 799 / 1,599 | bigger packs give more per Robux (price anchoring); APL: 300 = 79, 900 = 199 |
 | Luck Potion +50% / +100% (15 min, additive) | 99 / 199 | AV potions 99 / 199. Each potion has its own timer; buying the same one again adds 15 min (at most 60 min remaining); both can run together. Shown greyed out when luck is already at the cap, or when that potion has more than 45 min left (another 15 min would pass the 60 min limit), so nobody wastes Robux |
 | +100% Server Luck (15 min, buyer named in the server; adds 1.0 to the additive luck bucket, see 03; greyed out like the potions when more than 45 min of server luck is left) | 199 | the PSX server boost pattern; helps everyone, which adds social proof |

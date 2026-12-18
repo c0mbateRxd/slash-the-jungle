@@ -78,10 +78,13 @@ Decision: 8 at launch, with 4 Ultimate templates (slash, projectile, dash, field
 | Epic | Ryo Thunderstep | lightning-fast rival | dash: 10 m lightning dash |
 | Epic | Shin Mirrorkin | prankster with clone swarm | field: 5 clones for 5 s |
 | Legendary | Hayate Tidecutter | disciplined water swordsman | slash: water-dragon arc |
+| Legendary | Kaida Emberfang | hot-headed fire brawler | projectile: three fireballs |
+| Legendary | Juro Galeblade | calm wind ronin | dash: 10 m cyclone dash |
 | Mythic | Sora Stillhour | sleepy genius | field: 5 s stop-time zone (visual), 4× damage (1 + Mythic multiplier 3) |
+| Mythic | Mirelle Starweaver | star-reading sorceress | slash: falling-star arc |
 | Secret | Rootking Eon | the jungle's own god | dash: cuts the whole visible lane |
 
-Names are working names until the search check above.
+Names are working names until the search check above. The roster is [3, 2, 3, 2, 1] (`roster` in economy.json): three Legendaries and two Mythics so a pity pull is not always a hero the player already owns (sim v10). The new rows reuse the 4 Ultimate templates and the shared hair models, so they cost config rows only.
 
 ## Look (round 2: 6 of 7 reviewers chose Part rigs; final choice waits for the art research)
 

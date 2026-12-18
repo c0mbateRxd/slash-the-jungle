@@ -24,7 +24,7 @@ A 2.5D side-view delve game for Roblox. The player walks right through a lane of
 | 12 | [Art style](12-art-style.md) | look, palette, thumbnails, mobile budget |
 | 13 | [Toolchain](13-toolchain.md) | software, accounts, keys, limits, worker models |
 
-Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/econ_sim.py`](../../tools/econ_sim.py); results in [`docs/research/sim-v9-results.txt`](../research/sim-v9-results.txt). Research: [`docs/research/`](../research/). Mistakes and lessons: [`docs/LESSONS.md`](../LESSONS.md). Build milestones: [`conductor/tracks/`](../../conductor/tracks/).
+Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/econ_sim.py`](../../tools/econ_sim.py); results in [`docs/research/sim-v10-results.txt`](../research/sim-v10-results.txt). Research: [`docs/research/`](../research/). Mistakes and lessons: [`docs/LESSONS.md`](../LESSONS.md). Build milestones: [`conductor/tracks/`](../../conductor/tracks/).
 
 ## Locked decisions (do not reopen without new data)
 
@@ -37,9 +37,9 @@ Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/ec
 7. Every number lives in `economy.json` and is simulated before it ships.
 8. Weekly Saturday updates; code for weeks 1–2 is built before launch, later code is specified first and built 2 weeks ahead ([08](08-liveops-events.md)).
 
-## Key numbers (sim v9, median bot, 60 min a day, no purchases)
+## Key numbers (sim v10, median bot, 60 min a day, no purchases)
 
-First upgrade 24 s · zone 1 boss 17.0 min · 1B coins 32.7 min · zone 2 boss 103.7 min · Rebirth 1 117.3 min · Rebirth 5 363.0 min (about day 6–7) · offline income 0.21× active.
+First upgrade 24 s · zone 1 boss 17.0 min · 1B coins 32.7 min · zone 2 boss 105.5 min · Rebirth 1 119.7 min · Rebirth 5 366.0 min (about day 6–7) · offline income 0.24× active.
 
 ## Tags used in every file
 
@@ -85,3 +85,12 @@ First upgrade 24 s · zone 1 boss 17.0 min · 1B coins 32.7 min · zone 2 boss 1
 | rolearn | a third-party Roblox stats site cited in 10 |
 | GAME_BRIEF | `GAME_BRIEF.md`, the original brief in the repo root |
 | conductor | the build workflow: an orchestrator agent plans, free worker agents build and review |
+
+## Launch scope (decided 2026-12-18)
+
+The game ships in two steps. Everything below is already specified; only the order changes.
+
+- **Soft launch (V0.9):** M1–M4 as specified (lane, combat, bosses, upgrades, Rebirth, summons with traits and Shiny, Dojo, all passes and products, Keep Loot, Starter Pack, daily shop, codes from a config table). Gate: D1 ≥ 12% and the first-3-minute funnel (10).
+- **First Saturday updates after the gate:** Mega-Pod, Auto-Delve, the `LiveOps/Schedule` reader, Blood Bloom and darkness.
+
+None of the deferred features is in the simulator, so the soft launch keeps every sim v10 number and every Robux product.
