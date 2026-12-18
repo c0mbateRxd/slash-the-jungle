@@ -18,6 +18,7 @@ src/
     Config/
       Economy.json        numbers (moved from tools/economy.json at M1)
       Zones.luau          names, colours and asset ids per zone only; zone numbers live in Economy.json `zones`
+      Strings.luau        every player-facing name and label (GDD 14); code keys never change
       Heroes.luau         hero rows {id, name, rarity, template, palette, hair}; id = snake_case of the full name (ryo_thunderstep)
       Products.luau       pass and product ids, fallback prices and grants (the UI shows `GetProductInfoAsync(id, InfoType).PriceInRobux` so regional prices match the buy prompt) ({crystals}, {scrolls}, starter {heroId, crystals})
       Events.luau         event keys and defaults: yieldMult 1, luckAdd 0, shinyMult 1, megapodIntervalS 900 (clamped 60–3600), enabledFeatures {}

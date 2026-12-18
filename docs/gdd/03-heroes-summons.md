@@ -70,6 +70,8 @@ Rolling: `RollTrait {uid}` spends a scroll and stores the result in `PendingTrai
 
 Decision: 11 at launch (8 until the round-17 roster change), with 4 Ultimate templates (slash, projectile, dash, field), plus 2–3 heroes every Saturday. 11 is enough to fill every rarity and the 3-slot squad without a week-1 roster that is mostly one Mythic.
 
+Display names of each Ultimate and every player-facing label live in [14](14-naming.md) (`Config/Strings.luau`).
+
 | Rarity | Hero | Archetype | Ultimate template |
 |---|---|---|---|
 | Rare | Kenta Windstep | calm wandering swordsman | slash: 3-hit wind arc |

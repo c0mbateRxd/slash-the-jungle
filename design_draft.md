@@ -3,7 +3,7 @@
 *   **Author:** c0mbateRxd
 *   **Status:** Draft (GDD Goldfish rounds 3–21 and the final Opus review applied; fresh-context review pending)
 *   **Date:** 2026-12-18
-*   **Source:** `docs/gdd/00-master.md` and files 01–13 (the design), `tools/economy.json` + `tools/econ_sim.py` (the numbers), `docs/research/` (the evidence). This document does not repeat the GDD: it says how to build it, file by file.
+*   **Source:** `docs/gdd/00-master.md` and files 01–14 (the design), `tools/economy.json` + `tools/econ_sim.py` (the numbers), `docs/research/` (the evidence). This document does not repeat the GDD: it says how to build it, file by file.
 
 --------------------------------------------------------------------------------
 
@@ -137,7 +137,7 @@ The full list with reasons is in `docs/gdd/11-risks-alternatives.md` (concept-le
 
 ## Additional Resources
 
-*   `docs/gdd/00-master.md` … `13-toolchain.md`; `docs/research/*-2026-12.md`; `docs/LESSONS.md`; `conductor/tracks/m1.md` … `m5.md`.
+*   `docs/gdd/00-master.md` … `14-naming.md`; `docs/research/*-2026-12.md`; `docs/LESSONS.md`; `conductor/tracks/m1.md` … `m5.md`.
 
 ## Future Improvements
 
@@ -167,9 +167,9 @@ Every path is under the repo root. Milestone in brackets. "Self-test" = a `selfT
 *   **Type / Scope**: test fixture.
 *   **Proposed Changes**: written only by `econ_sim.py --parity`; read by the Formulas and SummonOdds self-tests so Luau and Python can never drift (LESSONS: config drift).
 
-#### 5. `src/shared/Config/Zones.luau`, `Heroes.luau`, `Products.luau`, `Events.luau`, `Sounds.luau` (Create) [M1–M4]
+#### 5. `src/shared/Config/Zones.luau`, `Heroes.luau`, `Products.luau`, `Events.luau`, `Sounds.luau`, `Strings.luau` (Create) [M1–M4]
 *   **Type / Scope**: non-numeric config.
-*   **Proposed Changes**: `Zones`: `{[id] = {name, colors (hex from GDD 12), assetIds}}`. `Sounds`: asset ids and volumes for the GDD 07 list. `Heroes`: the 11 rows of GDD 03 `{id (snake_case of the full name), name, rarity (1–5), template ("slash"|"projectile"|"dash"|"field"), palette = {primary, secondary, accent}, hair}`; every reader checks `Heroes[id]` first (unknown ids give 0 bonus). `Products`: `{passes = {vip, coins2x, lucky, extra_slot, deep_lungs, skip_anim}, products = {starter, crystals_300, crystals_900, crystals_2000, crystals_4500, crystals_10000, luck50, luck100, server_luck, keep_loot, scrolls_10, scrolls_50}}` each `{id, price, grant}` (`grant` e.g. `{crystals = 300}`, `{scrolls = 10}`, starter `{heroId = "kaida_emberfang", crystals = 500}`, hero only for restricted players; `{potion = "luck50"}`, `{potion = "luck100"}`, `{serverLuck = true}`, `{keepLoot = true}`; `Receipts` dispatches only on `grant` keys; ids filled after creating them in the Creator Dashboard). `Events`: defaults `{yieldMult = 1, luckAdd = 0, shinyMult = 1, megapodIntervalS = Economy.megapod.interval_s, enabledFeatures = {}, codes = {{code = "SLASH", gems = 100, expiresUtc = 0}}, notes = {version = 0, text = ""}}`. Feature specs for Blood Bloom, darkness and the daily shop are in GDD 08.
+*   **Proposed Changes**: `Strings`: every player-facing name from GDD 14 (`{coins = "Amber", gems = "Gems", ...}`, Ultimate names per hero id); UI reads names only from here. `Zones`: `{[id] = {name, colors (hex from GDD 12), assetIds}}`. `Sounds`: asset ids and volumes for the GDD 07 list. `Heroes`: the 11 rows of GDD 03 `{id (snake_case of the full name), name, rarity (1–5), template ("slash"|"projectile"|"dash"|"field"), palette = {primary, secondary, accent}, hair}`; every reader checks `Heroes[id]` first (unknown ids give 0 bonus). `Products`: `{passes = {vip, coins2x, lucky, extra_slot, deep_lungs, skip_anim}, products = {starter, crystals_300, crystals_900, crystals_2000, crystals_4500, crystals_10000, luck50, luck100, server_luck, keep_loot, scrolls_10, scrolls_50}}` each `{id, price, grant}` (`grant` e.g. `{crystals = 300}`, `{scrolls = 10}`, starter `{heroId = "kaida_emberfang", crystals = 500}`, hero only for restricted players; `{potion = "luck50"}`, `{potion = "luck100"}`, `{serverLuck = true}`, `{keepLoot = true}`; `Receipts` dispatches only on `grant` keys; ids filled after creating them in the Creator Dashboard). `Events`: defaults `{yieldMult = 1, luckAdd = 0, shinyMult = 1, megapodIntervalS = Economy.megapod.interval_s, enabledFeatures = {}, codes = {{code = "SLASH", gems = 100, expiresUtc = 0}}, notes = {version = 0, text = ""}}`. Feature specs for Blood Bloom, darkness and the daily shop are in GDD 08.
 
 #### 6. `src/shared/Formulas.luau` (Create) [M1]
 *   **Type / Scope**: pure functions, used by server, client and tests.
