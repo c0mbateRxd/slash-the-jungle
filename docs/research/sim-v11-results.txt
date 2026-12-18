@@ -1,0 +1,10 @@
+== sim v11: VIP luck x1.5 (was 1.2), everything else as v10 (final-review decision 2026-12-18)
+boss1_r0   p10    11.3  median    17.0  p90    18.8 min   (reached by 30/30)
+boss2_r0   p10    63.2  median    82.0  p90   113.0 min   (reached by 30/30)
+rebirth5   p10   288.7  median   316.0  p90   369.4 min   (reached by 30/30)
+offline Dojo income / previous day's active income: median 0.33, p90 0.50
+== owned=coins2x+lucky+vip
+boss1_r0   p10     7.3  median    10.6  p90    10.6 min   (reached by 30/30)
+rebirth5   p10   168.8  median   191.3  p90   210.1 min   (reached by 30/30)
+== owned=lucky (unchanged)
+rebirth5   p10   274.1  median   323.6  p90   350.8 min   (reached by 30/30)

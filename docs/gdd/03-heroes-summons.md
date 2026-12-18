@@ -24,13 +24,13 @@ Basis: AV odds are Rare 75.5 / Epic 20 / Legendary 4 / Mythic 0.5 / Vanguard 0.0
 ## Luck (round-2 fix: potions add, they don't multiply)
 
 ```
-FinalLuck = (1 + 0.05×Rebirths + Potion + ServerBoost + EventAdd) × LuckyPass(2) × VIP(1.2, not for restricted players)     capped at 10
+FinalLuck = (1 + 0.05×Rebirths + Potion + ServerBoost + EventAdd) × LuckyPass(2) × VIP(1.5, not for restricted players)     capped at 10
             Potion: +0.5 or +1.0; ServerBoost: +1.0 from the product (sold as "+100% Server Luck", not "×2") plus +0.25 from a Mega-Pod, adding up to +1.25 together; owned by `LiveOps` (`paidLuckUntil`, `megaPodLuckUntil`, sent in `State`); another product grant extends only the end time by 15 min, at most 60 min remaining; the paid boost is always +1.0, so with an active Mega-Pod reward the server bucket tops out at +1.25
 weights   = base chance × FinalLuck for Legendary, Mythic and Secret; Rare and Epic keep their base chance
 odds      = weights / sum(weights)      (sums to exactly 100% at every luck value; self-tested)
 ```
 
-Structure from Sol's RNG's published formula: `(((1 + Basic) × Bonus) + Special) × VIP`, with potions in the additive Special bucket and VIP ×1.2. At the cap (10), odds are Rare 49.6%, Epic 13.3%, Legendary 33.3%, Mythic 3.67%, Secret 0.067% (computed by `odds(10)` in the simulator). The summon screen shows these live odds plus the pity counters "Legendary in 23 · Mythic in 377", as required by Roblox's 26 May 2026 rules.
+Structure from Sol's RNG's published formula: `(((1 + Basic) × Bonus) + Special) × VIP`, with potions in the additive Special bucket and VIP ×1.5 (Sol's RNG uses 1.2; raised in the final review because VIP was the weakest pass). At the cap (10), odds are Rare 49.6%, Epic 13.3%, Legendary 33.3%, Mythic 3.67%, Secret 0.067% (computed by `odds(10)` in the simulator). The summon screen shows these live odds plus the pity counters "Legendary in 23 · Mythic in 377", as required by Roblox's 26 May 2026 rules.
 
 ## Two currencies (paid random items compliance)
 

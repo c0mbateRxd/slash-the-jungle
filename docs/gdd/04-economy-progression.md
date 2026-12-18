@@ -63,9 +63,9 @@ At 60 min a day (the ranking cap), Rebirth 5 lands on about day 6–7. **The fir
 | 2× Coins | 234.1 | −36% |
 | Lucky Summoner ×2 | 323.6 | −12% |
 | Deep Lungs (Spore ×1.5) | 236.5 | −35% |
-| VIP (luck ×1.2, playtime Gems +25%, 150/day) | 335.6 | −8% |
+| VIP (luck ×1.5, playtime Gems +25%, 150/day; sim v11) | 316.0 | −14% |
 | +1 Squad Slot | 348.9 | −5% |
-| 2× Coins + Lucky + VIP | 200.3 | −45% |
+| 2× Coins + Lucky + VIP (sim v11) | 191.3 | −48% |
 
 Reading: 2× Coins is a real speed-up but gates nothing (a free player gets the same content about 2 days later). Lucky Summoner barely changes progress; its value is chasing Secret heroes, so the shop text sells it as "rarer heroes", not "faster".
 

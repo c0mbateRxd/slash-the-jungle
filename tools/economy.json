@@ -143,7 +143,7 @@
  "_doc_live_keys": "Keys below are used by the game (not all by the simulator). Pass values in sim runs are overrides, e.g. pass_luck_mult=2.",
  "passes": {
   "vip": {
-   "luck_mult": 1.2,
+   "luck_mult": 1.5,
    "gem_mult": 1.25,
    "daily_gems": 150,
    "restricted_coin_mult": 1.25
