@@ -13,7 +13,7 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | 5 | Paid random items violation | Roblox's 26 May 2026 rules | Single `SummonOdds` module; live odds; restricted-market check; self-test | moderator notes |
 | 6 | Copyright claim | Anime Adventures, AFS X, Anime Rangers X removals | Archetype heroes, name search before shipping | none should arrive |
 | 7 | Purchase loss or data loss | Grow a Garden buyer complaints | ProfileStore with a PurchaseId cache (50), an immediate save and a 15 s wait for it | `receipt` telemetry |
-| 8 | Mobile frame drops in crowded events | 12 players × 4 heroes in the hub | Level-of-detail limits above 6 players nearby or 16.6 ms frames; pooling | frame-time telemetry |
+| 8 | Mobile frame drops in crowded events | 12 players × 4 heroes in the hub | Level-of-detail limits above 16.6 ms frames (09 Performance); pooling | frame-time telemetry |
 | 9 | Exploits on cuts | GrassChopper attack-rate exploit | Server-side vine HP, batch checks, rejection counters | `cut_reject` |
 | 10 | Solo-dev burnout on a weekly cadence | GAG has 12 devs; SAB has about 12 | Config-only content; conductor workers build | missed Saturdays |
 
@@ -112,3 +112,14 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Delete `OfferRules.luau` (zoomout, again) | kept (round 9 reason); its rules now name `ctx` and which cards are exempt from the 5-min gap |
 | A separate `ClientNotice` remote for one-shot messages (structural) | `State` marks `recall` and `offer` as one-shot keys instead; no new remote |
 | Per-hero palette hexes and hair shapes in the GDD (readiness) | left to the M3 art pass inside the 12 budget (≤ 20 parts, rarity colour as accent); they change no rule or number |
+
+## Rejected or narrowed in round 12
+
+| Proposal | Decision |
+|---|---|
+| Split `Lane` into `MovementClamp`/`LaneMovement` and `LaneCombat` (inventive, structural) | kept as one module: one writer for `serverX` (rounds 8, 10); `Lane` now fires signals and other modules call its setters |
+| `MessagingService` push when the schedule changes (inventive) | not needed: events are written ≥ 10 min ahead, and the 5-min poll with jitter is enough |
+| One active event only, no `minPlaceVersion` (zoomout) | kept: the overlap math is three lines, and `minPlaceVersion` stops old servers from running new event code |
+| Reject hazard immunity after 1.2 s airborne (inventive) | not added: the stakes (4 s Spore, ≤ 15 Gems a pod) are an accepted risk (02) |
+| Set `StarterPack.shownUtc` when the server sends the offer (design) | kept on `offer_view`: a player who disconnects before seeing it should still get the full 24 h |
+| Hold the player in the hub while a Keep Loot bag is pending (round 11) | replaced: `LastKeepLootBag` lets a late receipt pay after a decline, so nothing blocks movement or Rebirth |

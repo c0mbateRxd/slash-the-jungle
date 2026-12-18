@@ -119,9 +119,11 @@ def sim(seed=1, hours=10.0):
                 off = p.dojo_per_s() * E["offline_cap_h"] * 3600; p.coins += off
                 p.offline_share.append(off / max(1.0, p.day_active))
             p.day_active = 0.0
-            p.gems += E["login"]["day_gems"] + pv("vip", "daily_gems", 0); next_day += day_len
-            if int(next_day // day_len) == 7: add_hero(p, 2, False, idx=0)  # login streak day 7: Hayate (the only Legendary)
-            for _ in range(int(E["free_summons_per_day_assumed"])): summon(p, rng)  # free summon every 4 h; assume 2 claimed/day
+            day1 = next_day == 0  # session 1: no login card until the first bank (GDD 06), so the streak starts on play day 2
+            if not day1: p.gems += E["login"]["day_gems"] + pv("vip", "daily_gems", 0)
+            next_day += day_len
+            if int(next_day // day_len) == 8: add_hero(p, 2, False, idx=0)  # login day 7 (play day 8): Hayate (the only Legendary)
+            for _ in range(1 if day1 else int(E["free_summons_per_day_assumed"])): summon(p, rng)  # free summon every 4 h; day 1 only the FTUE one, then assume 2 claimed/day
         if T >= E["ftue_epic_s"] and "ftue_epic" not in marks:
             add_hero(p, 1, False, idx=0); mark("ftue_epic")  # scripted Epic at 45 s: always Ryo (ftue_epic_id), roster index 0
         c0 = p.coins; dt = delve(p); T += dt; p.day_active += p.coins - c0; p.gems += E["gems_per_min"] * pv("vip", "gem_mult") * dt / 60

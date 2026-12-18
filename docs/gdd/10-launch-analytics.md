@@ -8,9 +8,9 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61�
 
 | Signal | Our feature | Telemetry event |
 |---|---|---|
-| Bounce < 60 s | first cut in under 3 s, first upgrade at 22 s (sim v7), free Epic at 45 s | `ftue_step` 1–4 |
+| Bounce < 60 s | first cut in under 3 s, first upgrade at 24 s (sim v8), free Epic at 45 s | `ftue_step` 1–4 |
 | Bounce 61–180 s | Spore lesson 1:30, first bank + 50 Gems, second summon before 3:00 | `ftue_step` 5–8 |
-| Playtime | zone 1 boss at 13.5 min (sim v7) | `delve_end`, `boss_kill` |
+| Playtime | zone 1 boss at 17.0 min (sim v8) | `delve_end`, `boss_kill` |
 | Play days | 8 h Dojo cap, daily login (day 7 = Legendary), free summon every 4 h, Saturday updates | `session_start` with `days_since_last` |
 | Co-play | Mega-Pod, +10% coins per friend in the server (max +30%) | `megapod_join`, `session_start.friends_in_server` |
 | Spend days | daily shop (week 2), starter pack | `offer_view`, `offer_buy` |
@@ -32,7 +32,7 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61�
 | `offer_view` / `offer_buy` | 1 | `trigger` |
 | `dojo_claim` | hours away (capped 8) | none |
 | `cut_reject` | 1 (at most once per 10 s per player) | `reason` |
-| `megapod_join` | 1 | `completed` yes/no |
+| `megapod_join` | 1 | `completed` yes/no (logged for each participant when the event ends, or on leaving the server mid-event as no) |
 | `schema_mismatch_kick`, `profile_lock_fail` | 1 | none |
 
 That is 15 event names, inside the limit of 100; frame time comes from Creator Analytics' own performance dashboard, so there is no custom perf event. Allowed field values (asserted by `Telemetry`): `cut_reject.reason` beyond_reach / no_token / spore_zero / boss_rule / kick; `offer_view.trigger` and `offer_buy.trigger` keep_loot / lungs / starter / coins2x / crystals (`crystals` is viewed once per Summon panel open; `offer_buy` is logged when the matching product or pass is bought within 120 s of an `offer_view` of that trigger, which the server keeps per session); `receipt.product` the `Products.luau` product keys; `upgrade_buy.card` blade / lungs / speed; `summon_roll.rarity` 1–5 and `shiny` true / false (fixed grants: FTUE Epic, Starter Pack, login day 7 and the daily featured Epic, send `SummonResult` but log no `summon_roll`); `delve_end.zone` and `boss_kill.zone` 1 to the number of zones; `receipt.result` granted / cached / timeout / error; `summon_roll.currency` gems / crystals / free / shop. `LogCustomEvent` needs a player, so server-wide failures (`liveops_fetch_fail`) are not analytics events: they are `warn()` lines with `game.JobId`, place version and UTC time. For 3 AM debugging, every failure also writes one `warn()` line with session id, `game.JobId`, place version and reason; these lines are meant to appear in the Creator Dashboard error report (**UNVERIFIED** that `warn` lines are included: check in M1, and use error-level output if not).

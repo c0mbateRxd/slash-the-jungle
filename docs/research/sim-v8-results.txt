@@ -1,0 +1,31 @@
+# sim v8: v7 + session 1 has no login Gems and only the FTUE free summon; login day 7 (Hayate) is play day 8; python tools/econ_sim.py 30 10 [owned=...]
+first upgrade (s): median 24
+hold 1K    p10     3.0  median     3.5  p90     4.0 min   (reached by 30/30)
+hold 1M    p10    12.1  median    12.3  p90    13.4 min   (reached by 30/30)
+boss1_r0   p10    13.3  median    17.0  p90    18.8 min   (reached by 30/30)
+hold 1B    p10    24.1  median    32.7  p90    39.0 min   (reached by 30/30)
+boss2_r0   p10    74.9  median   103.7  p90   121.4 min   (reached by 30/30)
+rebirth1   p10    88.1  median   117.3  p90   133.8 min   (reached by 30/30)
+rebirth2   p10   126.3  median   170.1  p90   181.1 min   (reached by 30/30)
+hold 1T    p10   142.4  median   171.4  p90   191.7 min   (reached by 30/30)
+rebirth3   p10   173.3  median   219.1  p90   236.3 min   (reached by 30/30)
+rebirth5   p10   306.1  median   362.2  p90   391.2 min   (reached by 30/30)
+hold 1Qa   p10   388.6  median   455.3  p90   483.9 min   (reached by 30/30)
+offline Dojo income / previous day's active income: median 0.21, p90 0.60
+unique heroes owned (median): 8.0
+squad bonus sum (median): 5.15
+== owned=coins2x
+boss1_r0   p10     9.1  median    10.6  p90    10.7 min   (reached by 30/30)
+rebirth5   p10   200.1  median   234.7  p90   264.8 min   (reached by 30/30)
+== owned=lucky
+boss1_r0   p10    11.3  median    17.0  p90    18.0 min   (reached by 30/30)
+rebirth5   p10   265.1  median   313.1  p90   358.5 min   (reached by 30/30)
+== owned=deep_lungs
+boss1_r0   p10    12.4  median    13.9  p90    14.6 min   (reached by 30/30)
+rebirth5   p10   184.7  median   234.3  p90   245.4 min   (reached by 30/30)
+== owned=vip
+boss1_r0   p10    11.7  median    17.0  p90    18.8 min   (reached by 30/30)
+rebirth5   p10   265.8  median   311.4  p90   338.7 min   (reached by 30/30)
+== owned=coins2x+lucky+vip
+boss1_r0   p10     7.3  median    10.6  p90    10.6 min   (reached by 30/30)
+rebirth5   p10   166.3  median   185.2  p90   206.0 min   (reached by 30/30)

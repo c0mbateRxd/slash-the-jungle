@@ -1,6 +1,6 @@
 # 04 · Economy and Progression
 
-Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v7-results.txt` (every row below is in that file).
+Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v8-results.txt` (every row below is in that file).
 
 ## Upgrade cards (one vertical list; Buy and Buy Max; cheapest affordable card on top)
 
@@ -26,43 +26,45 @@ Buy Max adds the `round3` price of each next level until the next one is unaffor
 
 ## Rebirth
 
-Unlocked after the zone 2 boss. Cost `round3(1.9e11 × 7^n)` coins, where n = Rebirths already done (the first costs 190B). It works only in the hub (`serverX` ≤ 0, not in the Mega-Pod lane) and with no Keep Loot bag pending. It is opened by the Rebirth button at the bottom of the Upgrades panel, shown once the zone 2 boss is cleared, with the cost on it. It resets coins, upgrades, zones, Blade Tiers and any unclaimed Keep Loot bag. It keeps heroes, Gems and passes. Best depth (the deepest whole metre reached this life, `floor(serverX)`, updated live, even on a run that fails) also resets, which lowers Dojo income until the player pushes deep again; the Rebirth confirm screen says so in one line. Reward: +0.5× coins and damage per Rebirth (additive) and +5% luck.
+Unlocked after the zone 2 boss. Cost `round3(1.9e11 × 7^n)` coins, where n = Rebirths already done (the first costs 190B). It works only in the hub (`serverX` ≤ 0, not in the Mega-Pod lane). It is opened by the Rebirth button at the bottom of the Upgrades panel, shown once the zone 2 boss is cleared, with the cost on it. It resets coins, upgrades, zones, Blade Tiers and any unclaimed Keep Loot bag. It keeps heroes, Gems and passes. Best depth (the deepest whole metre reached this life, `floor(serverX)`, updated live, even on a run that fails) also resets, which lowers Dojo income until the player pushes deep again; the Rebirth confirm screen says so in one line. Reward: +0.5× coins and damage per Rebirth (additive) and +5% luck.
 Basis: Treasure Hunt Simulator (+0.5× per rebirth; cost ×1.9–2.0 at first) and PS99 (+75% pet strength per rebirth, capped at 9). Our cost step is steeper because V1 has fewer steps. A free ×3 Rebirth in sim v2 let the bot rebirth every 2 minutes; this design replaced it (LESSONS.md).
 
 ## Offline Dojo
 
 Dojo income is credited automatically on join (only if `LastOnline` > 0, so a new profile gets none); the server then sets `LastOnline` to now in memory and refreshes it every 60 s, so a crash cannot pay the same offline hours twice. The 6 strongest heroes outside the squad (highest HeroBonus first) fill the Dojo automatically and earn coins: `Σ dojo factor × 0.003 × ColumnCoins(best depth this life)` per second, capped at 8 h **[TUNE]**. The dojo factor is the base rarity factor only (1/3/10/40/200); stars, Shiny and traits do not change it. The rate rose from 0.0005 to 0.003 in sim v4: merging duplicates left only the 5 non-squad launch heroes in the Dojo. The return popup on join ("Your Dojo earned 4.2B while you were away") is the only screen shown at join ([06](06-ux-hud-offers.md)).
-Simulator check (v7): offline income is a median 0.24× the previous day's active income (p90 0.67). Target 0.25. Grow a Garden and PS99's Daycare prove the pull of offline progress. The cap at 8 h, not Bee Swarm's 24 h, is meant to bring players back about 3 times a day (play days are a ranking signal) **[TARGET]**.
+Simulator check (v8): offline income is a median 0.21× the previous day's active income (p90 0.60). Target 0.25. Grow a Garden and PS99's Daycare prove the pull of offline progress. The cap at 8 h, not Bee Swarm's 24 h, is meant to bring players back about 3 times a day (play days are a ranking signal) **[TARGET]**.
 
 ## Simulated pacing: 30 bots, 60 min of play per day, greedy buying, no purchases
 
 | Milestone | p10 | median | p90 |
 |---|---|---|---|
-| First upgrade | | 22 s | |
-| Hold 1K | 2.0 min | 2.8 min | 3.6 min |
-| Hold 1M | 9.3 | 11.6 | 12.7 |
-| Zone 1 boss | 9.7 | 13.5 | 15.9 |
-| Hold 1B | 20.6 | 27.6 | 31.8 |
-| Zone 2 boss | 61.6 | 76.8 | 118.4 |
-| Rebirth 1 | 70.7 | 90.8 | 121.5 |
-| Rebirth 2 | 106.8 | 142.5 | 180.6 |
-| Hold 1T | 117.0 | 144.4 | 180.9 |
-| Rebirth 3 | 143.7 | 184.0 | 224.1 |
-| Rebirth 5 | 268.2 | 326.8 | 364.6 |
-| Hold 1Qa | 354.9 | 422.7 | 463.7 |
+| First upgrade | | 24 s | |
+| Hold 1K | 3.0 min | 3.5 min | 4.0 min |
+| Hold 1M | 12.1 | 12.3 | 13.4 |
+| Zone 1 boss | 13.3 | 17.0 | 18.8 |
+| Hold 1B | 24.1 | 32.7 | 39.0 |
+| Zone 2 boss | 74.9 | 103.7 | 121.4 |
+| Rebirth 1 | 88.1 | 117.3 | 133.8 |
+| Rebirth 2 | 126.3 | 170.1 | 181.1 |
+| Hold 1T | 142.4 | 171.4 | 191.7 |
+| Rebirth 3 | 173.3 | 219.1 | 236.3 |
+| Rebirth 5 | 306.1 | 362.2 | 391.2 |
+| Hold 1Qa | 388.6 | 455.3 | 483.9 |
 
-At 60 min a day (the ranking cap), Rebirth 5 lands on about day 5–6. **The first Saturday update (zone 3) must ship by day 7.**
+Sim v8 models session 1 as designed: no login Gems and only the FTUE free summon (v7 gave 300 Gems and 2 summons at second 0, which made every milestone 10–30% too early).
+
+At 60 min a day (the ranking cap), Rebirth 5 lands on about day 6–7. **The first Saturday update (zone 3) must ship by day 7.**
 
 ### Pass effects measured in the simulator (median minutes to Rebirth 5)
 
 | Setup | Rebirth 5 | Change |
 |---|---|---|
-| No passes | 326.8 | |
-| 2× Coins | 216.1 | −34% |
-| Lucky Summoner ×2 | 300.2 | −8% |
-| Deep Lungs (Spore ×1.5) | 219.8 | −33% |
-| VIP (luck ×1.2, playtime Gems +25%, 500/day) | 288.8 | −12% |
-| 2× Coins + Lucky + VIP | 166.2 | −49% |
+| No passes | 362.2 | |
+| 2× Coins | 234.7 | −35% |
+| Lucky Summoner ×2 | 313.1 | −14% |
+| Deep Lungs (Spore ×1.5) | 234.3 | −35% |
+| VIP (luck ×1.2, playtime Gems +25%, 500/day) | 311.4 | −14% |
+| 2× Coins + Lucky + VIP | 185.2 | −49% |
 
 Reading: 2× Coins is a real speed-up but gates nothing (a free player gets the same content about 2 days later). Lucky Summoner barely changes progress; its value is chasing Secret heroes, so the shop text sells it as "rarer heroes", not "faster".
 

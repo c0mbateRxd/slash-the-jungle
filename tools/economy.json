@@ -290,7 +290,9 @@
    60,
    3600
   ],
-  "portal_debounce_s": 0.5
+  "portal_debounce_s": 0.5,
+  "idle_move_m": 0.1,
+  "deliver_x_m": 0.5
  },
  "friends": {
   "coin_bonus_each": 0.1,
@@ -324,7 +326,6 @@
   }
  ],
  "offers": {
-  "min_gap_s": 300,
   "lungs_card_runs": 3,
   "lungs_card_depth_m": 10,
   "coins_card_banks": 3,
@@ -349,7 +350,11 @@
   "kick_slack_m": 5,
   "announce_per_s": 0.1,
   "mark_seen_per_s": 2,
-  "client_event_per_s": 1
+  "client_event_per_s": 3,
+  "state_hz": 10,
+  "lane_delta_hz": 5,
+  "megapod_state_hz": 5,
+  "cut_reject_log_s": 10
  },
  "receipt_wait_s": 15,
  "owned": [],
@@ -423,5 +428,12 @@
  "skip_below_free_max": 3,
  "liveops_poll_jitter_s": 30,
  "liveops_fail_alert": 3,
- "playtime_active_move_m": 1
+ "playtime_active_move_m": 1,
+ "liveops_poll_s": 300,
+ "liveops_start_jitter_s": 15,
+ "slam_down_studs_s": 60,
+ "camera": {
+  "depth_studs": 24,
+  "lead_studs": 6
+ }
 }
