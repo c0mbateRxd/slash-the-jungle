@@ -1,4 +1,4 @@
-- Read CLAUDE.md, docs/LESSONS.md and the GDD files the task names before starting.
+- Read CLAUDE.md, docs/LESSONS.md, the GDD files the task names and the matching file in docs/research/build-refs/ (index in its README) before starting.
 - One task = one module or one feature; it names its GDD section and its check.
 - Every pure module (Formulas, SummonOdds, Format, DataSchema migrations) ships with an assert self-test run in Studio.
 - Numbers change only in tools/economy.json until M1, which moves it to src/shared/Config/Economy.json (econ_sim.py then reads that path; never keep two copies); rerun `python tools/econ_sim.py 30 10` plus `play_min_per_day=20` and `=10` after any change and paste the result into the commit message.

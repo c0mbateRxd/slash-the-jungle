@@ -131,7 +131,7 @@ The full list with reasons is in `docs/gdd/11-risks-alternatives.md` (concept-le
 *   **Security**: every remote validates types, ownership and rate (`economy.json` → `limits`). Client-reported hazards and pods are accepted risks (≤ 4 s Spore, ≤ 15 Gems a pod); damage, coins, Gems from play time, summons and purchases are server-only.
 *   **Performance**: budgets in `docs/gdd/12` (≤ 300 draw calls, ≤ 200k triangles, 24 damage billboards, other players shown as their lead hero only).
 *   **Data and rollout**: `SchemaVersion` 1 with `Reconcile` for added keys; flags in `LiveOps/Schedule`; rollback = clear the flag or republish the previous place version (saved data stays readable because keys are only added).
-*   **Compliance**: Roblox paid random item rules (live odds, pity shown, restricted markets), real timers, 60 s purchase rule, rewarded-video limits.
+*   **Compliance**: Roblox paid random item rules (live odds, pity shown, restricted markets), real timers, rewarded-video limits.
 
 --------------------------------------------------------------------------------
 

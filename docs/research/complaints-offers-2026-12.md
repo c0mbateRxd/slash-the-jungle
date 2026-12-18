@@ -24,7 +24,7 @@ Every claim carries a source URL. Items marked UNVERIFIED were not confirmed by 
 
 Roblox's official policy: present products "transparent, honest, and user-friendly"; never use a countdown that is false or restarts for the same item; avoid pushy language with minors; and expect downvotes when players disapprove of your methods (https://create.roblox.com/docs/production/monetization). There is no explicit ban on a join-time pop-up in that document.
 
-Roblox limits prompt frequency: 9 successful purchases per minute per user, one request per 2 seconds per item, and 60 seconds in-experience before a purchase completes (quoted from docs at https://devforum.roblox.com/t/whats-the-promptpurchase-rate-limit/2540749).
+Roblox limits prompt frequency: 9 successful purchases per minute per user, one request per 2 seconds per item, and 60 seconds in-experience before a purchase completes (quoted from docs at https://devforum.roblox.com/t/whats-the-promptpurchase-rate-limit/2540749). **Correction 2026-12-18:** the current page scopes all of these limits, including the 60 s rule, to Limiteds; developer products and passes have no documented 60 s rule.
 
 Evidence that prompt spam lowers likes or retention on Roblox: UNVERIFIED. No published study or DevForum dataset was found. The closest guidance is a thread telling devs to check session-duration stats for player drops at their prompt intervals (https://devforum.roblox.com/t/is-it-a-good-strategy-to-constantly-show-the-player-gamepasses/1090505).
 
