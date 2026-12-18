@@ -39,7 +39,7 @@ Each is a **[TARGET]** and is measured by telemetry or Creator Analytics.
 *   Quests (cut in round 4 until a Saturday update designs them).
 *   Zones 3–5 content in V1; code for Saturday weeks 3–6 (season pass, aerial crystals, Rebirth shrines, boss rush) is specified and built later, 2 weeks before each ships.
 *   Blender assets, frameworks (Knit, Flamework, React-Lua, Fusion), external servers.
-*   Tools beyond Rojo (user decision: no Rokit, StyLua, Selene, luau-lsp, Lune).
+*   Tools beyond Rojo and Selene (user decision: no Rokit, StyLua, luau-lsp, Lune).
 *   Rewarded-video Keep Loot (Roblox ads need 2,000 monthly visitors) and global rare-pull announcements (no V1 summon is rarer than 1 in 1M).
 
 ## Open Questions
@@ -255,7 +255,7 @@ Every path is under the repo root. Milestone in brackets. "Self-test" = a `selfT
 
 ### Verification Plan
 
-*   **Compilation/Build**: `rojo build -o build.rbxlx` exits 0.
+*   **Compilation/Build**: `rojo build -o build.rbxlx` exits 0, and `selene src` reports 0 errors.
 *   **Unit Tests**: in a Studio playtest (through MCP), the console shows `SELFTEST OK` (Formulas, SummonOdds, Format, OfferRules, DataSchema) and no errors.
 *   **Parity**: `python tools/econ_sim.py --parity` then the Formulas self-test passes, so Luau matches the simulator.
 *   **Static Analysis & Linting**: none installed by user decision; self-tests and playtests replace them.

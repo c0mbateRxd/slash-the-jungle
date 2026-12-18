@@ -1,7 +1,7 @@
 # 13 · Toolchain, Accounts and Services
 
 Part of the [GDD master](00-master.md). Source: `docs/research/tools-2026-12.md` (researched 2026-12-18; prices in USD).
-**Install policy (user decision, 2026-12-18): install only Rojo for building.** Everything marked *optional* stays uninstalled unless the user changes that decision.
+**Install policy (user decision, 2026-12-18): install only Rojo and Selene for building.** Everything marked *optional* stays uninstalled unless the user changes that decision.
 
 ## Software
 
@@ -14,7 +14,7 @@ Part of the [GDD master](00-master.md). Source: `docs/research/tools-2026-12.md`
 | Python 3 | **required** (installed) | `tools/econ_sim.py` | free |
 | Git | **required** (installed) | version control | free |
 | ProfileStore 1.0.3 | **required** (vendored file, not a tool) | player data | Apache-2.0, copied into `src/server/Data/` |
-| Selene 0.33.0 | optional | lint: undefined globals, shadowing | free. Round-2 and 3 reviewers asked for it; skipped by user decision |
+| Selene 0.33.0 | installed 2026-12-18 | lint: undefined globals, typos, shadowing; `selene.toml` sets `std = "roblox"` | free single binary (Windows build in `~/.local/bin`); added after the external Gemini review because free worker models write most of the Luau |
 | luau-lsp / luau-analyze | optional | type checking outside Studio | free |
 | Lune 0.11.2 | optional | run pure-module tests (`Formulas`, `SummonOdds`) outside Studio | free. Without it, self-tests run in Studio through MCP |
 | TestEZ / Jest-Lua | not used | test frameworks | the project uses assert-based self-tests instead |

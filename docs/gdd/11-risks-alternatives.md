@@ -241,5 +241,5 @@ Adopted (all 8 bugs verified against the repo and build-refs): retreat swing dir
 |---|---|
 | 50-Gem reward at the 150 m landmark | narrowed: cosmetic title only, so no economy number changes |
 | `.claudeignore` | replaced: not a Claude Code feature; `conductor/workflow.md` tells builders which files not to read |
-| Install selene | open: the author decided Rojo only; recommended as a single binary |
+| Install selene | ADOPTED by the author 2026-12-18: Selene 0.33.0 installed, `selene src` is part of every worker check |
 | Scores (8.1 / 6.0) | noted, not adopted: opinion, not measurement |
