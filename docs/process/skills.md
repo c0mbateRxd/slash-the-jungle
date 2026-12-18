@@ -32,3 +32,19 @@ ponytail (minimal code), unslop (anti-AI-slop UI), humanizer (writing), Anthropi
 | marketingskills (coreyhaines31) | 67k | Useful for the launch (copy, ad creative, community). Install the 3–4 relevant skills at M4–M5, after reading them |
 | headroom, HyperFrames, OpenMontage, PPT Master, Career Ops, "I Have ADHD", Agent Skills handbook | — | Not relevant to building this game |
 | Hallmark | — | No matching repo found on GitHub |
+
+## Roblox and game-dev tools, planned by milestone (research 2026-12-18)
+
+Source: [docs/research/skills/roblox-skills-mcp.md](../research/skills/roblox-skills-mcp.md). Stars, licences and archived flags were checked with `gh api` on 18 Dec 2026. Read every skill file before installing it, and apply none that assumes Rokit, StyLua, luau-lsp, Lune, Knit, Fusion or React-Lua (13-toolchain).
+
+| When | Tool | Stars, licence | Use |
+|---|---|---|---|
+| M1 | Built-in Roblox Studio MCP | official | Run `selfTest()` and inspect Rojo-built instances; never edit synced scripts through it (CLAUDE.md) |
+| M1 | nonlooped/roblox-suite, subset: core, rojo, networking, datastores, user-interfaces, testing, audit | 51, MIT | Skills based on the Roblox docs for vanilla Luau and Rojo. Young repo (created Jun 2026), so read every file before installing |
+| M2 | TabooHarmony/roblox-brain: core, gameplay | 284, MIT | Short notes on engine traps, mobile defaults and recent API changes |
+| M2 | gamedev-skills/awesome-gamedev-agent-skills: game-feel, audio-design only | 16.3k, Apache-2.0 | Hit-stop, particles and sound feel for combat polish |
+| M2–M3 | Chrrxs/robloxstudio-mcp | 440, MIT | Scripted playtests, 12-player tests, MicroProfiler capture and screenshots for the GDD 15 budgets. Runs an npx server and a Studio plugin |
+| M4 | frrazer/roblox-analytics-mcp | 2, MIT | Read D1 and the FTUE funnel from Open Cloud. Read its source first; use a read-only key kept outside the repo |
+| Skip | Roblox/studio-rust-mcp-server, boshyxd/robloxstudio-mcp | — | Archived |
+| Skip | weppy-roblox-mcp, rbsmithy | — | Paid tiers, a remote installer script, and two-way sync that fights Rojo |
+| Skip | Claude-Code-Game-Studios (43.6k), claude-code-game-development | — | Large agent trees for browser, Unity and Godot that compete with conductor |

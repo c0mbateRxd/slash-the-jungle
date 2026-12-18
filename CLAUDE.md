@@ -4,5 +4,5 @@
 - No Instance.new/Destroy in hot loops for foliage, loot or damage text: use src/client/Pools.luau.
 - Receipts: wait for the profile if it is not loaded; return Granted if the PurchaseId is in Profile.LastSavedData; else grant (unless the id is already cached in memory), cache the id, Profile:Save(), wait ≤15 s for it in Profile.LastSavedData before PurchaseGranted.
 - HUD in the top 40% of the screen; max 2 custom combat buttons + Jump; touch targets ≥ 44 px; font ≥ 16 px.
-- Design source: docs/gdd/00-master.md (files 01–14); numbers only in Economy.json. Read docs/LESSONS.md first. Milestones: conductor/tracks/.
+- Design source: docs/gdd/00-master.md (files 01–15); numbers only in Economy.json. Read docs/LESSONS.md first. Milestones: conductor/tracks/.
 - Working rules (Karpathy principles, multica-ai/andrej-karpathy-skills, MIT): state assumptions and ask when unclear; minimum code, nothing speculative; touch only what the task needs and match existing style; turn each task into a check (`rojo build`, `selene src`, `selfTest()`, `econ_sim.py --test`) and loop until it passes. Skills: `systematic-debugging` (root cause before any fix) and `verification-before-completion` (no "done" without fresh check output) in .claude/skills.

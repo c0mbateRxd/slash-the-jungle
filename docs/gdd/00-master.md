@@ -24,6 +24,7 @@ A 2.5D side-view delve game for Roblox. The player walks right through a lane of
 | 12 | [Art style](12-art-style.md) | look, palette, thumbnails, mobile budget |
 | 13 | [Toolchain](13-toolchain.md) | software, accounts, keys, limits, worker models |
 | 14 | [Naming](14-naming.md) | naming registers, display strings, zone, boss and Ultimate names |
+| 15 | [Optimization](15-optimization.md) | performance rules, budgets, how and when each is measured |
 
 Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/econ_sim.py`](../../tools/econ_sim.py); results in [`docs/research/sim-v10-results.txt`](../research/sim-v10-results.txt). Research: [`docs/research/`](../research/). Mistakes and lessons: [`docs/LESSONS.md`](../LESSONS.md). Build milestones: [`conductor/tracks/`](../../conductor/tracks/).
 

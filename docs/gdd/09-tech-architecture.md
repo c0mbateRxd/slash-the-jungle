@@ -122,7 +122,7 @@ Template, version 1 (every V1 key exists from the start; defaults in brackets; n
 - Vine pool: one part per column over a 40 m window (about 2.5× the ~15 m the camera shows); parked by CFrame (not reparented); `BulkMoveTo` is added only if the profiler shows more than 2 ms per frame.
 - Damage text: 24 pooled BillboardGuis; when all are busy the oldest is reused; `MaxDistance` is set.
 - Other players always show only their lead hero (no particles; a Shiny or Secret lead gets a `Highlight` glow so rare pulls are seen), from a pool of 12 pre-made proxies; full squads are drawn only for the local player. 
-- Budget per frame on a phone: 300 draw calls **[TARGET]** (Roblox mobile guidance: under 1,000), 16.6 ms. Details in [12](12-art-style.md).
+- Full rules and budgets: [15](15-optimization.md). Budget per frame on a phone: 300 draw calls **[TARGET]** (Roblox mobile guidance: under 1,000), 16.6 ms. Details in [12](12-art-style.md).
 - `Players.MaxPlayers = 12`. Characters go into a `Players` collision group that does not collide with itself, so players on the shared hub and Mega-Pod lane (all on one plane) never block each other.
 
 ## Movement and camera

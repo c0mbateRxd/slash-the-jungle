@@ -243,3 +243,9 @@ Adopted (all 8 bugs verified against the repo and build-refs): retreat swing dir
 | `.claudeignore` | replaced: not a Claude Code feature; `conductor/workflow.md` tells builders which files not to read |
 | Install selene | ADOPTED by the author 2026-12-18: Selene 0.33.0 installed, `selene src` is part of every worker check |
 | Scores (8.1 / 6.0) | noted, not adopted: opinion, not measurement |
+
+## Naming, skills and optimization (2026-12-18)
+
+- **Naming (14):** two registers (anime heroes, botanical jungle), recipes for 13 kinds of name, a word bank, a banned list and a 7-step checklist. The soft currency shows as **Amber**; its code key stays `coins`. Research: 22 Roblox games and fantasy naming systems (`docs/research/naming/`).
+- **Skills:** installed systematic-debugging and verification-before-completion (obra/superpowers, MIT) and the Karpathy rules. Roblox tools are planned per milestone in `docs/process/skills.md` (roblox-suite at M1, robloxstudio-mcp at M2, analytics MCP at M4). Each is read before install.
+- **Optimization (15):** 24 rules and 11 budgets, with a perf check added to every track. The worker report's Highlight cap, unreliable-payload cap and park-not-reparent claims were not on the cited pages, so they are marked UNVERIFIED and our limits sit well below them. Selene does not flag `wait()`, so a grep check was added.

@@ -3,7 +3,7 @@
 *   **Author:** c0mbateRxd
 *   **Status:** Draft (GDD Goldfish rounds 3–21 and the final Opus review applied; fresh-context review pending)
 *   **Date:** 2026-12-18
-*   **Source:** `docs/gdd/00-master.md` and files 01–14 (the design), `tools/economy.json` + `tools/econ_sim.py` (the numbers), `docs/research/` (the evidence). This document does not repeat the GDD: it says how to build it, file by file.
+*   **Source:** `docs/gdd/00-master.md` and files 01–15 (the design), `tools/economy.json` + `tools/econ_sim.py` (the numbers), `docs/research/` (the evidence). This document does not repeat the GDD: it says how to build it, file by file.
 
 --------------------------------------------------------------------------------
 
@@ -137,7 +137,7 @@ The full list with reasons is in `docs/gdd/11-risks-alternatives.md` (concept-le
 
 ## Additional Resources
 
-*   `docs/gdd/00-master.md` … `14-naming.md`; `docs/research/*-2026-12.md`; `docs/LESSONS.md`; `conductor/tracks/m1.md` … `m5.md`.
+*   `docs/gdd/00-master.md` … `15-optimization.md`; `docs/research/*-2026-12.md`; `docs/LESSONS.md`; `conductor/tracks/m1.md` … `m5.md`.
 
 ## Future Improvements
 
