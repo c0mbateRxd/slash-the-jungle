@@ -33,7 +33,7 @@ Currencies and system words stay plain or keep a single owned word. Top Roblox g
 | Offline income | **Dojo** | Hero register (heroes train while you are away), kept |
 | Prestige | **Rebirth** | Universal on Roblox; an owned word here would cost comprehension |
 | Damage step per boss | **Blade Tier** | Kept |
-| Buttons | **Slam**, **Recall**, **Ultimate** | 1 word each, kept |
+| Buttons and moves | **Skill** (button that fires the lead hero's **Ultimate**), **Recall**; **Slam** is Jump again in the air (06) | 1 word each, kept |
 | Upgrades | **Blade**, **Lungs**, **Swing** | 1 word each; "Swing Speed" shortens to Swing on the card title |
 | Rarities | Rare, Epic, Legendary, Mythic, Secret, later **Rootgod** | The standard ladder players read at a glance; Rootgod is the owned top tier, like Brainrot God and LastStandian |
 | Traits | Keen, Sharp, Fierce, Titan, Ancient, **Rootborn** | Kept; Rootborn is the owned top |

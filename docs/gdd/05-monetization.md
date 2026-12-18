@@ -15,10 +15,10 @@ Part of the [GDD master](00-master.md). How offers are shown is in [06](06-ux-hu
 | Pass | R$ | Effect | Comparable |
 |---|---|---|---|
 | VIP | 299 | luck ×1.5, +25% playtime Gems (5/min instead of 4, as in the simulator), 150 Gems a day (150 a day is 1,050 Gems a week, about 3.5 Crystal packs of 79 R$, before the luck), a gold "VIP" tag before the name in chat (`TextChatService` `OnIncomingMessage`) | AV VIP 299; APL VIP 199 (+25% gems, 500/day) |
-| 2× Coins | 399 | coins ×2 (sim v10: Rebirth 5 36% sooner) | APL 2× Drops 399 |
+| 2× Amber | 399 | coins ×2 (sim v10: Rebirth 5 36% sooner) | APL 2× Drops 399 |
 | Lucky Summoner | 449 | luck ×2 (sim v10: progress −12%; sold as "rarer heroes") | AV Shiny Hunter 1,299 |
 | +1 Squad Slot | 299 | a 4th hero follows you (sim v10: Rebirth 5 5% sooner; it sells the collection, not speed) | APL fields 4 heroes |
-| Deep Lungs | 199 | +50% Spore (sim v10: Rebirth 5 35% sooner, as strong as 2× Coins at half the price; the cheap entry pass on purpose) | APL Bigger Bag 149 |
+| Deep Lungs | 199 | +50% Spore (sim v10: Rebirth 5 35% sooner, as strong as 2× Amber at half the price; the cheap entry pass on purpose) | APL Bigger Bag 149 |
 | Skip Summon Animation | 99 | every summon instant, every rarity, and ×10 shows one results grid. Free players can already skip Rare and Epic reveals in Settings (06); Mythic and Secret reveals always play for them | APL 99 |
 
 All six: 1,744 R$ (APL's seven: 1,243; PS99's ten: 9,050).

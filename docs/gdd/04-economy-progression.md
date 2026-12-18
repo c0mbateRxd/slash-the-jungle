@@ -1,6 +1,6 @@
 # 04 · Economy and Progression
 
-Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v10-results.txt` (every row below is in that file).
+Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v10-results.txt` and, for the pass rows marked sim v11, `docs/research/sim-v11-results.txt`.
 
 ## Upgrade cards (one vertical list; Buy and Buy Max; cheapest affordable card on top (ties: Blade, Lungs, Speed))
 
@@ -18,7 +18,7 @@ Buy Max adds the `round3` price of each next level until the next one is unaffor
 |---|---|---|
 | Coins (K…Qa) | cutting, banking, Dojo, regrown columns (50% coins for 25% HP) | upgrade cards, Rebirth |
 | Gems | 4/min of active play (paid per 60 s of active time, `playtime_gems_tick_s`), 150 per first-ever kill of a zone's boss (zone > `MaxZoneEverCleared`; 25 for later kills, as in the simulator), 300 daily, 50 at the first bank, aerial pods, Mega-Pods, duplicate overflow (10–500), VIP +25% and 150/day | summons (50), daily shop (08) |
-| Free summons | the scripted FTUE Epic at 45 s is Ryo Thunderstep (`ftue_epic_id`), granted by the server at 45 s of play in the player's first session (the 45 s count restarts each session until granted) (once per account, `FtueEpicGranted`, whatever the FTUE step; a player who leaves earlier gets it at 45 s of the next session) and placed straight into the squad's lead slot (the others move down one slot and the squad is trimmed to its limit) with a small top-bar toast; its full reveal plays at the first bank (or, if the player banked before 45 s, at the next hub return or join; `FtueEpicRevealed` records that it played), so nothing interrupts the delve. 1 free summon every 4 h; the first is ready at once (`LastFreeSummonUtc` = 0) for FTUE step 7. The simulator assumes 2 claimed a day | |
+| Free summons | the scripted FTUE Epic at 45 s is Ryo Thunderstep (`ftue_epic_id`), granted by the server at 45 s of play in the player's first session (the 45 s count restarts each session until granted) (once per account, `FtueEpicGranted`, whatever the FTUE step; a player who leaves earlier gets it at 45 s of the next session) and placed straight into the squad's lead slot (the others move down one slot and the squad is trimmed to its limit) with a small top-bar toast; its full reveal plays at the first bank (or, if the player banked before 45 s, at the next hub return or join; `FtueEpicRevealed` records that it played), so nothing interrupts the delve. 1 free summon every 4 h; the first is ready at once (`LastFreeSummonUtc` = 0) for FTUE step 8 (the first real summon). The simulator assumes 2 claimed a day | |
 | Login streak | days 1–6: 300 Gems each; day 7: 300 Gems plus Hayate Tidecutter the first week (a duplicate adds a star like any grant), or 1,000 Gems in total on day 7 from week 2 on; days are UTC calendar days; a missed day restarts at day 1 (day index = floor(UTC seconds / 86400); the streak goes up only when today's index is the last claim's index + 1), and after day 7 the next day is day 1 again (day 7 pays Hayate once per account, `LoginDay7HeroClaimed`, then 1,000 Gems; the simulator pays 300 Gems every day, so it underpays later day 7s, which is conservative). VIP's 150 Gems are added to the same daily claim (a VIP bought after today's claim starts paying the next day) | |
 | Codes | Gems from codes listed in `LiveOps/Schedule` (player-count codes, 08); one use per account | |
 | Crystals (paid) | Robux packs, the starter pack | summons (50); same odds and pity as Gems |
@@ -60,14 +60,14 @@ At 60 min a day (the ranking cap), Rebirth 5 lands on about day 6–7. **The fir
 | Setup | Rebirth 5 | Change |
 |---|---|---|
 | No passes | 366.0 | |
-| 2× Coins | 234.1 | −36% |
+| 2× Amber | 234.1 | −36% |
 | Lucky Summoner ×2 | 323.6 | −12% |
 | Deep Lungs (Spore ×1.5) | 236.5 | −35% |
 | VIP (luck ×1.5, playtime Gems +25%, 150/day; sim v11) | 316.0 | −14% |
 | +1 Squad Slot | 348.9 | −5% |
-| 2× Coins + Lucky + VIP (sim v11) | 191.3 | −48% |
+| 2× Amber + Lucky + VIP (sim v11) | 191.3 | −48% |
 
-Reading: 2× Coins is a real speed-up but gates nothing (a free player gets the same content about 2 days later). Lucky Summoner barely changes progress; its value is chasing Secret heroes, so the shop text sells it as "rarer heroes", not "faster".
+Reading: 2× Amber is a real speed-up but gates nothing (a free player gets the same content about 2 days later). Lucky Summoner barely changes progress; its value is chasing Secret heroes, so the shop text sells it as "rarer heroes", not "faster".
 
 ## What the simulator does not model yet (known gaps)
 

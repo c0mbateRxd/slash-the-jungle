@@ -33,7 +33,7 @@ Measured on a real phone (the Studio Device Emulator does not simulate memory or
 6. Low graphics mode (06) turns off particles, shadows and other players' accessories.
 
 ### Parts and physics
-7. Every pooled or decorative part, vine clusters included: `Anchored = true`, `CanCollide = false`, `CanTouch = false`, `CanQuery = false`. Uncut vines block the player through one invisible anchored barrier part that the client moves to the front living column (02). The only colliding parts are the floor, walls, that barrier and the boss hitbox.
+7. Every pooled or decorative part, vine clusters included: `Anchored = true`, `CanCollide = false`, `CanTouch = false`, `CanQuery = false`. Uncut vines block the player through one invisible anchored barrier part that the client moves to the front living column (02). The only colliding parts are the floor, walls, that barrier and the boss hitbox. Exception: in hero rigs only the root part is anchored; limbs joined by Motor6D stay unanchored so the Animator can move them (still no collide, touch or query).
 8. Collision fidelity: `Box` for decorative meshes, `Hull` for chunky props; never `PreciseConvexDecomposition`.
 9. Hero squad rigs use `AnimationController` + `Animator`, never a `Humanoid` (12).
 

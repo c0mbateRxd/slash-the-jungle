@@ -2,7 +2,7 @@
 
 Research for `docs/gdd/12-art-style.md` and `docs/gdd/03-heroes-summons.md`. Every row checked **2026-12-18**.
 
-**Read first — one conflict.** GDD 12 says hero rigs use `welds`, "no Motor6D, no Humanoid", posed by CFrame in `Fx.luau`; this topic assumes Motor6D rigs. Both work: path A (as written) needs no Animator or animation assets; path B buys keyframed attacks for the 0.8 s squad swing at the cost of rig and asset plumbing. Also: R15 **avatars** no longer contain Motor6Ds (Avatar Joint Upgrade), so never scan player characters for one.
+**Resolved (2026-12-18):** GDD 12 now uses Motor6D rigs with an AnimationController + Animator (no Humanoid), as this topic assumes.
 
 ## 1. R6-style rigs from Parts with Motor6D
 

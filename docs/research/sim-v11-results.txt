@@ -1,4 +1,5 @@
 == sim v11: VIP luck x1.5 (was 1.2), everything else as v10 (final-review decision 2026-12-18)
+-- block 1: owned=vip
 boss1_r0   p10    11.3  median    17.0  p90    18.8 min   (reached by 30/30)
 boss2_r0   p10    63.2  median    82.0  p90   113.0 min   (reached by 30/30)
 rebirth5   p10   288.7  median   316.0  p90   369.4 min   (reached by 30/30)

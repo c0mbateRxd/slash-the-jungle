@@ -50,7 +50,7 @@ src/
     LaneView.luau                 vine pool (40 columns of 3-Part clusters, 1 m apart; 120 parts) + front barrier part, regrowth visuals
     Pools.luau                    generic part, billboard and sound pools
     Hud.luau, Panels/*.luau       HUD and the upgrade, summon, squad, shop and settings panels
-    Theme.luau                    builds the one StyleSheet (design tokens) from 06
+    Theme.luau                    builds the one StyleSheet (design tokens) from 06, and holds every UI and FX constant as a named value (button sizes, UIScale, Spore colour thresholds, thumbstick snap, damage-number pool size and MaxDistance, hit-stop, combo pitch cap and reset, voice limits); gameplay numbers stay in Economy.json
     Autopilot.luau                Auto-Delve movement (01)
     Panels/DailyShop.luau, Panels/Index.luau
     Fx.luau, Audio.luau           hit-stop, particles, combo pitch; Fx also draws the squad (2 studs apart, 0.8 s attack) and the 12 lead-hero proxies
@@ -122,7 +122,7 @@ Template, version 1 (every V1 key exists from the start; defaults in brackets; n
 - Vine pool: one 3-Part cluster per 1 m column over a 40 m window (120 parts, no collision; one invisible barrier part at the front living column blocks the player) (about 2.5× the ~15 m the camera shows); parked by CFrame (not reparented); `BulkMoveTo` is added only if the profiler shows more than 2 ms per frame.
 - Damage text: 24 pooled BillboardGuis; when all are busy the oldest is reused; `MaxDistance` is set.
 - Other players always show only their lead hero (no particles; a Shiny or Secret lead gets a `Highlight` glow so rare pulls are seen), from a pool of 12 pre-made proxies; full squads are drawn only for the local player. 
-- Full rules and budgets: [15](15-optimization.md). Budget per frame on a phone: 300 draw calls **[TARGET]** (Roblox mobile guidance: under 1,000), 16.6 ms. Details in [12](12-art-style.md).
+- Full rules and budgets: [15](15-optimization.md). Budget per frame on a phone: 300 draw calls **[TARGET]** (Roblox mobile guidance: under 1,000), 16.7 ms. Details in [12](12-art-style.md).
 - `Players.MaxPlayers = 12`. Characters go into a `Players` collision group that does not collide with itself, so players on the shared hub and Mega-Pod lane (all on one plane) never block each other.
 
 ## Movement and camera
