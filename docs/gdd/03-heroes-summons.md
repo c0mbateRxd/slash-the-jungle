@@ -15,11 +15,11 @@ Why: the documented removals of Anime Adventures and Anime Fighting Simulator X 
 | Epic | 20% | 5 | +30% | 3 | |
 | Legendary | 5% | 20 | +80% | 10 | guaranteed within 50 summons (Anime Vanguards: 50) |
 | Mythic | 0.55% | 182 | +200% | 40 | guaranteed within 400 summons (AV: 400). If both pities are due on one roll, Mythic wins; a Legendary or better resets the Legendary counter, a Mythic or better resets both (as in the simulator) |
-| Secret | 0.01% | 10,000 | +600% | 200 | none (AV and APL have no pity on their top tier); announced to the server |
+| Secret | 0.01% | 10,000 | +600% | 200 | none (AV and APL have no pity on their top tier); every Secret is announced to the server |
 
 Saturday updates may add a tier above Secret (working name **Rootgod**); Steal a Brainrot added "Brainrot God" and "OG" the same way.
 
-Basis: AV odds are Rare 75.5 / Epic 20 / Legendary 4 / Mythic 0.5 / Vanguard 0.0075%; APL's normal-row Secret is 0.002%. We set Secret at 0.01% (1 in 10,000), which is 5× easier than AV's top tier and still a clip-worthy moment.
+Basis: AV odds are Rare 75.5 / Epic 20 / Legendary 4 / Mythic 0.5 / Vanguard 0.0075%; APL's normal-row Secret is 0.002%. We set Secret at 0.01% (1 in 10,000), which is 1.33× easier than AV's top tier (0.0075%) and 5× easier than APL's (0.002%) and still a clip-worthy moment.
 
 ## Luck (round-2 fix: potions add, they don't multiply)
 
@@ -34,7 +34,7 @@ Structure from Sol's RNG's published formula: `(((1 + Basic) × Bonus) + Special
 
 ## Two currencies (paid random items compliance)
 
-- **Gems**: earned only (playtime 4/min, aerial pods, bosses, daily login, Mega-Pods, codes, duplicate overflow). Summons with Gems are not paid random items.
+- **Gems**: earned (playtime 4/min, aerial pods, bosses, daily login, Mega-Pods, codes, duplicate overflow), plus the Starter Pack and VIP daily Gems. Roblox counts currency bought "directly or indirectly" with Robux, so for players with `ArePaidRandomItemsRestricted` no Robux product adds Gems or luck (05); for them Gems are earned only. Source: create.roblox.com/docs/production/monetization/paid-random-items.
 - **Crystals**: bought with Robux. 50 Crystals = 1 summon, with the same odds and **the same pity counters** as Gems (players keep their progress whichever currency they use).
 - If `PolicyService:GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted` is true, **or the call fails** (fail closed: treated as restricted for that session; `Summon` also rejects Crystals server-side): Crystal packs and paid Trait Scrolls are hidden for that player. The 49 R$ starter pack gives 500 **Gems** instead of Crystals, and that player can still buy passes. Restricted markets named by Roblox: AU, BE, NL, UK, BR.
 
@@ -56,7 +56,7 @@ Trait Scrolls: 5 for each first-ever boss kill (simulated; tracked by `MaxZoneEv
 Rolling: `RollTrait {uid}` spends a scroll and stores the result in `PendingTrait` (saved, so a disconnect never loses a paid roll). The player then keeps or discards it with `ConfirmTrait {accept}`; a new roll is blocked until the pending one is resolved. `Pity.trait` counts every roll, resets on any Rootborn, and at 1,500 the roll is Rootborn (simulated in v5).
 
 - **Shiny Secret Rootborn** = 1 in 10,000 × 100 × 1,000 = 1 in 1,000,000,000.
-- **Announcements:** 1 in 1,000,000 or rarer (in V1 only a Shiny Secret) → message to the whole server plus a screen flash for everyone (at most 1 per 10 s per server, matching the gong in [07](07-audio.md)). Rarity for announcements uses the base odds of the result (rarity × Shiny), counted only on summons, not trait rolls. **Global (every-server) messages are not in V1:** Sol's RNG uses 1 in 99,999,998, and no V1 summon is rarer than 1 in 1,000,000. When a rarer result ships, the plan is a 10 s `MemoryStoreService` lock (`GlobalAnnounce`, written with `UpdateAsync` only when empty) so the whole game publishes at most 1 MessagingService message per 10 s.
+- **Announcements:** every Secret gets a server chat line; 1 in 1,000,000 or rarer (in V1 only a Shiny Secret) → a message to the whole server plus a screen flash for everyone (at most 1 per 10 s per server, matching the gong in [07](07-audio.md)). Rarity for announcements uses the base odds of the result (rarity × Shiny), counted only on summons, not trait rolls. **Global (every-server) messages are not in V1:** Sol's RNG uses 1 in 99,999,998, and no V1 summon is rarer than 1 in 1,000,000. When a rarer result ships, the plan is a 10 s `MemoryStoreService` lock (`GlobalAnnounce`, written with `UpdateAsync` only when empty) so the whole game publishes at most 1 MessagingService message per 10 s.
 
 ## Duplicates and storage
 

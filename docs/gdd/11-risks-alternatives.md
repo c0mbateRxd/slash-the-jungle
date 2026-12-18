@@ -157,3 +157,7 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Refresh the schedule on an unknown code (inventive) | not done: codes are written 15 min ahead like events |
 | Fail receipts at 7.5 s (inventive) | not done: the M1 ProfileStore check comes first |
 | Playtime Gems while Auto-Delve runs (inventive) | open for the author: the sim pays 4/min of play, so Auto time may be under-counted in sim v8 |
+
+## Fresh Opus review (2026-12-18), compared with rounds 3–16
+
+Full report: `reviews/opus-fresh/findings.md`. Adopted: restricted-market Robux products no longer add Gems or luck (policy), the Dojo cap of half the last session's bank (sim v9: casual players were getting 0.72×–1.46× offline income), the FTUE Spore-warning time, three one-time hints (jump, Skill, boss), Keep Loot before Starter on one return, no Recall hold with a wave under 3 s away, the Secret announcement rule and the AV comparison, and track-file counts. Rejected: the missing `ui-2026-12.md` claim (the file exists). Left for the author: V1 scope cut, roster [3,2,3,2,1], VIP and Mega-Pod reward size, Rebirth unlocks, first-minute pacing, Auto-Delve Gems, payer-rate scenarios.

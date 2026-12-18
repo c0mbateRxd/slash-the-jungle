@@ -24,7 +24,7 @@ A 2.5D side-view delve game for Roblox. The player walks right through a lane of
 | 12 | [Art style](12-art-style.md) | look, palette, thumbnails, mobile budget |
 | 13 | [Toolchain](13-toolchain.md) | software, accounts, keys, limits, worker models |
 
-Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/econ_sim.py`](../../tools/econ_sim.py); results in [`docs/research/sim-v8-results.txt`](../research/sim-v8-results.txt). Research: [`docs/research/`](../research/). Mistakes and lessons: [`docs/LESSONS.md`](../LESSONS.md). Build milestones: [`conductor/tracks/`](../../conductor/tracks/).
+Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/econ_sim.py`](../../tools/econ_sim.py); results in [`docs/research/sim-v9-results.txt`](../research/sim-v9-results.txt). Research: [`docs/research/`](../research/). Mistakes and lessons: [`docs/LESSONS.md`](../LESSONS.md). Build milestones: [`conductor/tracks/`](../../conductor/tracks/).
 
 ## Locked decisions (do not reopen without new data)
 
@@ -37,9 +37,9 @@ Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/ec
 7. Every number lives in `economy.json` and is simulated before it ships.
 8. Weekly Saturday updates; code for weeks 1–2 is built before launch, later code is specified first and built 2 weeks ahead ([08](08-liveops-events.md)).
 
-## Key numbers (sim v8, median bot, 60 min a day, no purchases)
+## Key numbers (sim v9, median bot, 60 min a day, no purchases)
 
-First upgrade 24 s · zone 1 boss 17.0 min · 1B coins 32.7 min · zone 2 boss 103.7 min · Rebirth 1 117.3 min · Rebirth 5 362.2 min (about day 6–7) · offline income 0.21× active.
+First upgrade 24 s · zone 1 boss 17.0 min · 1B coins 32.7 min · zone 2 boss 103.7 min · Rebirth 1 117.3 min · Rebirth 5 363.0 min (about day 6–7) · offline income 0.21× active.
 
 ## Tags used in every file
 

@@ -116,7 +116,7 @@ def sim(seed=1, hours=10.0):
     while T < hours * 3600:
         if T >= next_day:  # new play day: daily gems + offline Dojo income (8 h cap)
             if next_day > 0:
-                off = p.dojo_per_s() * E["offline_cap_h"] * 3600; p.coins += off
+                off = min(p.dojo_per_s() * E["offline_cap_h"] * 3600, E["dojo_cap_last_session"] * p.day_active); p.coins += off  # Dojo never pays more than half of what the last session banked
                 p.offline_share.append(off / max(1.0, p.day_active))
             p.day_active = 0.0
             day1 = next_day == 0  # session 1: no login card until the first bank (GDD 06), so the streak starts on play day 2

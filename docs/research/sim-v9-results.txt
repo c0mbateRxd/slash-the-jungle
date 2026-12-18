@@ -1,0 +1,39 @@
+# sim v9: v8 + offline Dojo pays at most 50% of the previous session's banked coins (dojo_cap_last_session); python tools/econ_sim.py 30 10 [owned=...] [play_min_per_day=...]
+first upgrade (s): median 24
+hold 1K    p10     3.0  median     3.5  p90     4.0 min   (reached by 30/30)
+hold 1M    p10    12.1  median    12.3  p90    13.4 min   (reached by 30/30)
+boss1_r0   p10    13.3  median    17.0  p90    18.8 min   (reached by 30/30)
+hold 1B    p10    24.1  median    32.7  p90    39.0 min   (reached by 30/30)
+boss2_r0   p10    74.9  median   103.7  p90   121.4 min   (reached by 30/30)
+rebirth1   p10    88.1  median   117.3  p90   133.8 min   (reached by 30/30)
+rebirth2   p10   132.5  median   170.1  p90   181.7 min   (reached by 30/30)
+hold 1T    p10   142.4  median   171.5  p90   191.7 min   (reached by 30/30)
+rebirth3   p10   179.5  median   219.1  p90   236.3 min   (reached by 30/30)
+rebirth5   p10   306.1  median   363.0  p90   392.3 min   (reached by 30/30)
+hold 1Qa   p10   391.7  median   458.1  p90   483.9 min   (reached by 30/30)
+offline Dojo income / previous day's active income: median 0.21, p90 0.50
+unique heroes owned (median): 8.0
+squad bonus sum (median): 5.15
+== owned=coins2x
+boss1_r0   p10     9.1  median    10.6  p90    10.7 min   (reached by 30/30)
+rebirth5   p10   200.1  median   234.7  p90   264.8 min   (reached by 30/30)
+== owned=lucky
+boss1_r0   p10    11.3  median    17.0  p90    18.0 min   (reached by 30/30)
+rebirth5   p10   269.2  median   318.8  p90   358.5 min   (reached by 30/30)
+== owned=deep_lungs
+boss1_r0   p10    12.4  median    13.9  p90    14.6 min   (reached by 30/30)
+rebirth5   p10   188.3  median   235.8  p90   252.1 min   (reached by 30/30)
+== owned=vip
+boss1_r0   p10    11.7  median    17.0  p90    18.8 min   (reached by 30/30)
+rebirth5   p10   267.4  median   312.5  p90   340.3 min   (reached by 30/30)
+== owned=coins2x+lucky+vip
+boss1_r0   p10     7.3  median    10.6  p90    10.6 min   (reached by 30/30)
+rebirth5   p10   166.3  median   185.2  p90   206.0 min   (reached by 30/30)
+== play_min_per_day=20
+boss2_r0   p10    56.8  median    76.0  p90    81.7 min   (reached by 30/30)
+rebirth5   p10   244.9  median   281.2  p90   303.4 min   (reached by 30/30)
+offline Dojo income / previous day's active income: median 0.50, p90 0.50
+== play_min_per_day=10
+boss2_r0   p10    45.9  median    57.7  p90    63.9 min   (reached by 30/30)
+rebirth5   p10   216.2  median   243.3  p90   266.1 min   (reached by 30/30)
+offline Dojo income / previous day's active income: median 0.50, p90 0.50

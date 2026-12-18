@@ -15,10 +15,10 @@ Part of the [GDD master](00-master.md). How offers are shown is in [06](06-ux-hu
 | Pass | R$ | Effect | Comparable |
 |---|---|---|---|
 | VIP | 299 | luck ×1.2, +25% playtime Gems (5/min instead of 4, as in the simulator), 500 Gems a day, a gold "VIP" tag before the name in chat (`TextChatService` `OnIncomingMessage`) | AV VIP 299; APL VIP 199 (+25% gems, 500/day) |
-| 2× Coins | 399 | coins ×2 (sim v8: Rebirth 5 35% sooner) | APL 2× Drops 399 |
-| Lucky Summoner | 449 | luck ×2 (sim v8: progress −14%; sold as "rarer heroes") | AV Shiny Hunter 1,299 |
+| 2× Coins | 399 | coins ×2 (sim v9: Rebirth 5 35% sooner) | APL 2× Drops 399 |
+| Lucky Summoner | 449 | luck ×2 (sim v9: progress −12%; sold as "rarer heroes") | AV Shiny Hunter 1,299 |
 | +1 Squad Slot | 299 | a 4th hero follows you | APL fields 4 heroes |
-| Deep Lungs | 199 | +50% Spore (sim v8: Rebirth 5 35% sooner, as strong as 2× Coins at half the price; the cheap entry pass on purpose) | APL Bigger Bag 149 |
+| Deep Lungs | 199 | +50% Spore (sim v9: Rebirth 5 35% sooner, as strong as 2× Coins at half the price; the cheap entry pass on purpose) | APL Bigger Bag 149 |
 | Skip Summon Animation | 99 | every summon instant, every rarity, and ×10 shows one results grid. Free players can already skip Rare and Epic reveals in Settings (06); Mythic and Secret reveals always play for them | APL 99 |
 
 All six: 1,744 R$ (APL's seven: 1,243; PS99's ten: 9,050).
@@ -34,7 +34,7 @@ All six: 1,744 R$ (APL's seven: 1,243; PS99's ten: 9,050).
 | Keep Loot | 29 | only on the out-of-Spore screen when the bag is not empty; a free rewarded-video option is a later update (needs 2,000 monthly visitors) |
 | Trait Scrolls 10 / 50 | 99 / 399 | the AV reroll model |
 
-Restricted markets (`ArePaidRandomItemsRestricted`): Crystal packs and Trait Scroll packs are hidden; passes, potions, Server Luck and Keep Loot stay.
+Restricted markets (`ArePaidRandomItemsRestricted`): Crystal packs, Trait Scroll packs, Lucky Summoner, Luck potions and Server Luck are hidden. The Starter Pack grants only its hero and coins, and VIP gives +25% coins instead of its luck and Gem perks (the card says so before purchase). For everyone else each luck product's card shows the top odds with and without the boost.
 
 ## Season pass (Saturday update 3, not V1)
 

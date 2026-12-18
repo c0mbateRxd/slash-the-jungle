@@ -101,9 +101,11 @@ Roblox's guidance prefers a shop players open themselves over interruptions, and
 | 2 | < 3 s | first vine cut, coin pop and blip | coin counter appears |
 | 3 | 24 s (sim median) | first upgrade affordable | a small arrow at the screen edge points back to the hub (menus are hidden in the lane) |
 | 4 | 45 s | Ryo Thunderstep joins the squad as lead (scripted) | a small top-bar toast only; the full reveal plays at the first bank |
-| 5 | ~1:30 | first Spore warning (yellow, 50%) | Spore bar pulses; one-line hint "Walk back to bank!" |
+| 5 | ~0:12 (yellow at 50% Spore comes about 12 s into the first delve) | first Spore warning (yellow, 50%) | Spore bar pulses; one-line hint "Walk back to bank!" |
 | 6 | first bank | +50 Gems; Upgrades panel opens by itself; Summon, Squad and Shop buttons appear (hidden until `FirstBankDone`) | the arrow points at the affordable card |
 | 7 | first upgrade bought (server-set) | the Summon button gets its red dot | red dot (free to claim = allowed) |
 | 8 | < 3:00 | second summon done (any summon or free summon after the first bank while `FtueStep` < 8; server-set) | the new hero joins an empty squad slot by itself (any new hero does while a slot is free) |
 
 Each step is an `ftue_step` event ([10](10-launch-analytics.md)).
+
+Three one-time hints follow the FTUE (saved as `Hints {jump, skill, boss}` booleans): the first thorn warning shows a pooled red ground marker, an arrow and "JUMP"; the first full Skill charge makes the Skill button glow with "Tap!"; the first boss flashes its weak point with "Jump, then Jump again to Slam". Keep Loot and the Starter Pack never show on the same return to the hub: Keep Loot wins and the Starter card waits for the next return. A Recall hold cannot start while a warned thorn wave is less than 3 s away.

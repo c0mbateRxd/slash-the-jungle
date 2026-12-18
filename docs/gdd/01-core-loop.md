@@ -33,7 +33,7 @@ Running out of Spore: the player is pulled back to the hub and loses 100% of the
 | 2 Thornmarsh | 100–200 m | thorn waves + hanging thorns (jump timing) | Heartroot Elder | Blade Tier 3 (×7) + Rebirth unlocked |
 | 3–5 | Saturday updates | darkness, aerial crystals, boss rush | | |
 
-The Blade Tier jump came from the simulator. Without it, zone 2 took 209 minutes (median), a GrassChopper-style grind. With ×7, the median player beats zone 2's boss at 103.7 min (sim v8).
+The Blade Tier jump came from the simulator. Without it, zone 2 took 209 minutes (median), a GrassChopper-style grind. With ×7, the median player beats zone 2's boss at 103.7 min (sim v9).
 
 ## Squad behaviour
 

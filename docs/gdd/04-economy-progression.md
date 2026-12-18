@@ -1,6 +1,6 @@
 # 04 · Economy and Progression
 
-Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v8-results.txt` (every row below is in that file).
+Part of the [GDD master](00-master.md). Single source of numbers: `tools/economy.json`. Latest results: `docs/research/sim-v9-results.txt` (every row below is in that file).
 
 ## Upgrade cards (one vertical list; Buy and Buy Max; cheapest affordable card on top)
 
@@ -32,7 +32,7 @@ Basis: Treasure Hunt Simulator (+0.5× per rebirth; cost ×1.9–2.0 at first) a
 ## Offline Dojo
 
 Dojo income is credited automatically on join (only if `LastOnline` > 0, so a new profile gets none); the server then sets `LastOnline` to now, refreshes it every 60 s (Coins and `LastOnline` are in the same profile, so a crash rolls both back together and cannot pay the same hours twice), so a crash cannot pay the same offline hours twice. The 6 strongest heroes outside the squad (highest HeroBonus first) fill the Dojo automatically and earn coins: `Σ dojo factor × 0.003 × ColumnCoins(best depth this life)` per second, capped at 8 h **[TUNE]**. The dojo factor is the base rarity factor only (1/3/10/40/200); stars, Shiny and traits do not change it. The rate rose from 0.0005 to 0.003 in sim v4: merging duplicates left only the 5 non-squad launch heroes in the Dojo. The return popup on join ("Your Dojo earned 4.2B while you were away") is the only screen shown at join ([06](06-ux-hud-offers.md)).
-Simulator check (v8): offline income is a median 0.21× the previous day's active income (p90 0.60). Target 0.25. Grow a Garden and PS99's Daycare prove the pull of offline progress. The cap at 8 h, not Bee Swarm's 24 h, is meant to bring players back about 3 times a day (play days are a ranking signal) **[TARGET]**.
+Simulator check (v9): offline income is a median 0.21× the previous day's active income (p90 0.50). Target 0.25. The Dojo never pays more than half of the coins the last session banked (`dojo_cap_last_session` 0.5, saved as `LastSessionBanked`): without it a 20-min-a-day player got 0.72× and a 10-min player 1.46× (sim v9 runs at 20 and 10 min a day). Grow a Garden and PS99's Daycare prove the pull of offline progress. The cap at 8 h, not Bee Swarm's 24 h, is meant to bring players back about 3 times a day (play days are a ranking signal) **[TARGET]**.
 
 ## Simulated pacing: 30 bots, 60 min of play per day, greedy buying, no purchases
 
@@ -48,7 +48,7 @@ Simulator check (v8): offline income is a median 0.21× the previous day's activ
 | Rebirth 2 | 126.3 | 170.1 | 181.1 |
 | Hold 1T | 142.4 | 171.4 | 191.7 |
 | Rebirth 3 | 173.3 | 219.1 | 236.3 |
-| Rebirth 5 | 306.1 | 362.2 | 391.2 |
+| Rebirth 5 | 306.1 | 363.0 | 392.3 |
 | Hold 1Qa | 388.6 | 455.3 | 483.9 |
 
 Sim v8 models session 1 as designed: no login Gems and only the FTUE free summon (v7 gave 300 Gems and 2 summons at second 0, which made every milestone 10–30% too early).
@@ -59,11 +59,11 @@ At 60 min a day (the ranking cap), Rebirth 5 lands on about day 6–7. **The fir
 
 | Setup | Rebirth 5 | Change |
 |---|---|---|
-| No passes | 362.2 | |
+| No passes | 363.0 | |
 | 2× Coins | 234.7 | −35% |
-| Lucky Summoner ×2 | 313.1 | −14% |
-| Deep Lungs (Spore ×1.5) | 234.3 | −35% |
-| VIP (luck ×1.2, playtime Gems +25%, 500/day) | 311.4 | −14% |
+| Lucky Summoner ×2 | 318.8 | −12% |
+| Deep Lungs (Spore ×1.5) | 235.8 | −35% |
+| VIP (luck ×1.2, playtime Gems +25%, 500/day) | 312.5 | −14% |
 | 2× Coins + Lucky + VIP | 185.2 | −49% |
 
 Reading: 2× Coins is a real speed-up but gates nothing (a free player gets the same content about 2 days later). Lucky Summoner barely changes progress; its value is chasing Secret heroes, so the shop text sells it as "rarer heroes", not "faster".
