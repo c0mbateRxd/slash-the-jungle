@@ -35,7 +35,7 @@ cost = lambda n, l: round3(E[f"{n}_cost0"] * E[f"{n}_cost_growth"] ** l)  # read
 class Player:
     def __init__(s):
         s.lv = dict(blade=0, lungs=0, speed=0); s.rebirths = 0; s.heroes = []
-        s.pity_l = s.pity_m = 0; s.scrolls = 0; s.pity_t = 0; s.offline_share = []; s.day_active = 0.0; s.coins = s.gems = 0.0; s.zone_cleared = 0; s.best = 0
+        s.pity_l = s.pity_m = 0; s.scrolls = 0; s.pity_t = 0; s.offline_share = []; s.day_active = 0.0; s.coins = s.gems = 0.0; s.zone_cleared = 0; s.best = 0; s.max_zone = 0
     def hero_bonus(s, h):  # h = [rarity, shiny, stars, trait_mult]; mods apply to that hero's bonus only
         return E["odds"][h[0]][2] * (E["shiny_mult"] if h[1] else 1) * (1 + E["awaken_per_star"] * h[2]) * h[3]
     def squad(s): return sorted(s.heroes, key=s.hero_bonus, reverse=True)[:E["squad_size"] + int(pv("extra_slot", "squad_add", 0))]
@@ -65,8 +65,9 @@ def delve(p):
         need = E["boss_cols"] * hp(cap) / dps
         if (s - (cap / E["walk_mps"]) * drain(cap) * 1.2) / drain(cap) >= need:
             t += need; p.zone_cleared += 1
-            p.gems += E["gems_boss_first"] if p.rebirths == 0 else E["gems_boss_repeat"]
-            if p.rebirths == 0: p.scrolls += E["trait_scrolls_per_boss_first"]
+            first = p.zone_cleared > p.max_zone; p.max_zone = max(p.max_zone, p.zone_cleared)  # first-ever kill of this zone, any life
+            p.gems += E["gems_boss_first"] if first else E["gems_boss_repeat"]
+            if first: p.scrolls += E["trait_scrolls_per_boss_first"]
     for x in range(d - 1, -1, -1):
         if t - cut[x] > E["regrow_s"]:
             t += E["regrow_hp"] * hp(x) / dps; bag += E["regrow_coin"] * E["regrow_hp"] * coin(x)

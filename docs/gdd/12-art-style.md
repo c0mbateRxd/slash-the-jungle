@@ -5,7 +5,7 @@ Part of the [GDD master](00-master.md). Source: `docs/research/art-2026-12.md`. 
 ## Direction: bright toy jungle, anime heroes
 
 - **World:** saturated, toy-like, low-poly jungle seen from the side, the readable style of Grow a Garden and Steal a Brainrot. Big shapes, few materials, strong silhouettes against a darker background layer so the lane reads at phone size.
-- **Heroes:** anime archetypes as **part-built chibis**: a large sphere or rounded-block head (about 2.5 studs), short block torso and limbs, decal faces, hair from part tufts. Rig: minimal R6-style skeleton with `welds` (`HumanoidRootPart`, `Torso`, `Head`, 4 limbs; no Motor6D, no Humanoid; `Assets.HeroRig`, or a code-built 7-Part rig if it is missing): `Fx` poses them by CFrame and places them on the ground. One rig, recoloured and re-haired per hero, so 11 heroes cost one rig's work (round 2 decision; research: low triangle count, and parts that share materials instance into shared draw calls).
+- **Heroes:** anime archetypes as **part-built chibis**: a large sphere or rounded-block head (about 2.5 studs), short block torso and limbs, decal faces, hair from part tufts. Rig: minimal R6-style skeleton with `Motor6D` joints and an `AnimationController` + `Animator` (3 shared clips made in the Studio Animation Editor: Idle, Run, Slash; if a clip id is 0, `Fx` falls back to a Motor6D `C0` tween bob) (`HumanoidRootPart`, `Torso`, `Head`, 4 limbs; no Motor6D, no Humanoid; `Assets.HeroRig`, or a code-built 7-Part rig if it is missing): `Fx` poses them by CFrame and places them on the ground. One rig, recoloured and re-haired per hero, so 11 heroes cost one rig's work (round 2 decision; research: low triangle count, and parts that share materials instance into shared draw calls).
 - **Effects:** cel-style VFX like Anime Vanguards: lightning, wind arcs, water dragons from `ParticleEmitter`, `Beam` and `Trail`, one effect set per Ultimate template (slash, projectile, dash, field).
 - **Bosses:** the one place a generated mesh is allowed: Cube 3D (`generate_mesh`) produces a `MeshPart` of up to 10,000 triangles by default; we cap it at 4,000 **[TARGET]**, with weak points as separate glowing Parts.
 
@@ -19,7 +19,7 @@ Hex values are starting points **[TUNE]**; they go into `Config/Zones.luau`.
 | 1 Rootwild | leaf green `#3FA34D`, orange flowers `#FF8A1F` | yellow-orange `#FFB020` (warm palettes beat cool ones in the thumbnail A/B test) | dark green layers `#1F4D2B`, `#2E6B3A` |
 | 2 Thornmarsh | purple-teal marsh `#3C2F5C`, `#1F7A7A` | magenta thorns `#E0349B` | fog-blue layers `#4A6A8A`, `#7A93B0` |
 
-Vines get brighter neon tips the deeper they are, so depth is visible without reading the number. Rarity colours and shapes come from [06](06-ux-hud-offers.md).
+Each pooled vine column is a 3-Part cluster (stem, angled leaf or thorn, neon tip) that tilts and pops leaf chunks on a hit; behind the lane sit 2–3 parallax layers (canopy silhouettes, distant glowing roots, drifting spores) that scroll slower than the lane. Vines get brighter neon tips the deeper they are, so depth is visible without reading the number. Rarity colours and shapes come from [06](06-ux-hud-offers.md).
 
 ## Thumbnails and icon
 

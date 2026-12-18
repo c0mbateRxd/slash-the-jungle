@@ -6,7 +6,7 @@ Part of the [GDD master](00-master.md). Numbers come from `tools/economy.json` a
 
 | Step | What the player does | Rule |
 |---|---|---|
-| 1. Delve | Holds right (stick or D) in their own lane | Auto-swing cuts the vine columns in front of them (the client swings whenever a living column or boss is within 2 m ahead in +x, moving or not; it never swings backwards). A column's HP is `60 × 1.091^d` and its coins are `15 × 1.0745^d × (1 + d/25)` at depth `d` metres. |
+| 1. Delve | Holds right (stick or D) in their own lane | Auto-swing cuts the vine columns in front of them (the client swings whenever a living column or boss is within 2 m ahead in +x, moving or not; while walking left it swings at regrown columns within 2 m in −x, so the retreat cuts regrowth in the direction of travel; regrown columns have no collision). A column's HP is `60 × 1.091^d` and its coins are `15 × 1.0745^d × (1 + d/25)` at depth `d` metres. |
 | 2. Push or turn | Watches the Spore bar | Spore drains `1 + d/40` per second. Capacity is `25 + 4 × Lungs` seconds. The bar turns yellow at 50% and red at 30%. |
 | 3. Retreat | Walks left | Columns cut more than 20 s ago **[TUNE]** grow back with 25% of their HP and pay 50% of a fresh column's coins (twice the coins per HP; `regrow_hp` × `regrow_coin` in economy.json). Walking speed is 8 m/s. |
 | 4. Bank | Reaches the hub (x ≤ 0) | Banking is automatic: "+12.4M banked" pops up with a coin-burst sound (see [07](07-audio.md)). |
@@ -45,7 +45,7 @@ Up to 3 heroes (4 with the pass) walk behind the player in a line; `Squad[1]` is
 **Why:** APL players expect Auto, and Mega-Pod events need players online. Ranking ignores playtime past 60 min a day, so AFK time doesn't help ranking but doesn't hurt it either. Half-rate earnings keep active play the best way to progress (this answers APL's "AFK slop" complaint).
 **Counter-argument kept on record:** zoom-out said Auto weakens our "active control" difference. The 50% rate is our answer. Telemetry tags every run `is_auto` so the split can be measured.
 
-The hub (x from −15 m to 0) has no 3D shop pads: menus are the HUD buttons only. An invisible wall stands at x = −15 m, and the Mega-Pod portal is one part at x = −10 m (dim when idle, glowing with a timer while the event runs).
+The hub (x from −15 m to 0) has no 3D shop pads: menus are the HUD buttons only. It has a glowing vine archway at x = 0, two world `SurfaceGui` leaderboards (Deepest Depth and Top Rebirths, from `OrderedDataStore`, refreshed every 5 min, built in M4), and a Dojo mat at x = −8 where the player's idle heroes stand. At 150 m a mid-zone landmark ("Deep Marsh": palette and light shift, a brighter vine tier) marks progress inside zone 2 with a one-time toast and a cosmetic title; no currency, so no economy number changes. An invisible wall stands at x = −15 m, and the Mega-Pod portal is one part at x = −10 m (dim when idle, glowing with a timer while the event runs).
 
 ## Server event: Mega-Pod (every 15 min **[TUNE]**)
 

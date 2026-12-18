@@ -21,7 +21,7 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61�
 
 | Event | value | Custom fields (≤ 3) |
 |---|---|---|
-| `ftue_step` | step 1–8 | onboarding funnel event (`LogOnboardingFunnelStepEvent`), step names spawn, first_cut, spore_warning, upgrade_affordable, first_bank, first_upgrade, epic_granted, second_summon |
+| `ftue_step` | step 1–8 (all custom field values are sent as strings via `tostring`, keys `Enum.AnalyticsCustomFieldKeys.CustomField01–03.Name`, at most 3 per event) | onboarding funnel event (`LogOnboardingFunnelStepEvent`), step names spawn, first_cut, spore_warning, upgrade_affordable, first_bank, first_upgrade, epic_granted, second_summon |
 | `api_fail` | 1 | `service` policy / gamepass / datastore |
 | `session_start` | 1 | `days_since_last`: 0 / 1 / 2–7 / 8+; `friends_in_server`: 0 / 1 / 2 / 3+ |
 | `delve_end` | the run's deepest metre (`runMaxX`) | `reason` bank/out_of_spore/recall/disconnect/auto_force_off, `is_auto`, `zone` = `zoneAt(max(1, ceil(runMaxX)))` |
@@ -42,7 +42,7 @@ Alert thresholds **[TUNE]**: `api_fail` (policy) above 1% of `session_start`; `N
 ## Soft launch plan
 
 1. **Thumbnails:** 4 thumbnails through Roblox thumbnail personalization (each is shown to a random group of players and scored on qualified play-through). Two feature a Secret summon; two feature the giant slash.
-2. **Ads, used only to measure:** Roblox's Nov 2025 benchmark costs $0.0113 per play for retention campaigns. $110 buys about 10,000 plays. Read D1, the bounce bands, and the `ftue_step` funnel.
+2. **Ads, used only to measure:** Roblox's Nov 2025 benchmark costs $0.0113 per play for retention campaigns. $110 buys about 10,000 plays at that price; a weak thumbnail can cost $0.03–0.05 a play, so plan two test waves of $150–250 in total. Read D1, the bounce bands, and the `ftue_step` funnel.
 3. **Decide:**
    - If D1 is 12% or more **[TARGET]** and bounce under 60 s is below the peer median: open a Discord, run a creator contest of 10,000 R$ **[TUNE]** (APL ran 100,000 R$), and plan the seasonal update (Chop a Tree went from 1,159 to a 114,053 peak after its 30 Nov Christmas update).
    - If D1 is below 12%: fix the first 3 minutes, test again, and spend nothing on growth.
