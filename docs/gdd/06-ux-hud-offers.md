@@ -29,7 +29,7 @@ All touch targets are at least 44 × 44 px with at least 8 px between them (rese
 ```
 
 - **In the lane** only the top bar and the three combat buttons show. Menu buttons hide, so nothing can be tapped by mistake mid-run.
-- **In the hub** the 4 menu buttons appear on the right edge, and the **Upgrades panel opens by itself** as a side panel after each bank (not while Auto-Delve is on) (not a pop-up; it collapses with one tap and stays collapsed for the session if the player collapses it twice). Bank → buy an upgrade = 1 tap.
+- **In the hub** the 4 menu buttons appear on the right edge, and the **Upgrades panel opens by itself** as a side panel after each bank (not while Auto-Delve is on; while it is on, a top-bar chip "Auto: ON" turns it off with one tap anywhere). Any open offer card closes as soon as the player is in the lane (not a pop-up; it collapses with one tap and stays collapsed for the session if the player collapses it twice). Bank → buy an upgrade = 1 tap.
 - **More [≡]** drawer: Settings, Codes, Index (hero collection), Update notes (text from `LiveOps/Schedule` `notes {version, text}`; red dot when `version` is newer than `Settings.notesSeen`; opening the notes sends `UpdateSetting {key = "notesSeen", value = version}`). (Quests are cut from V1; round 4.) APL puts its secondary items in a "More" menu; DevForum creators report cluttered mobile HUDs using 40–50% of the screen.
 - Active boosts (potions, Server Luck, Blood Bloom, live events) show as small timer chips under the top-bar currencies. The Index is a grid of hero cards: unowned heroes as silhouettes, owned ones with shiny and star badges.
 - `ScreenGui.ScreenInsets = CoreUISafeInsets` on every interactive ScreenGui, so nothing sits under a notch or the Roblox menu.
@@ -64,14 +64,14 @@ Chosen from what the top games offer and what players ask for most (separate vol
 | Setting | Default | Notes |
 |---|---|---|
 | Music volume / SFX volume (`musicVol`, `sfxVol`) | 0.5 / 0.8 **[TUNE]** | separate sliders, as asked on DevForum; Master volume is Roblox's own |
-| Low graphics mode (`lowGfx`; values `"auto"`, true, false) | `"auto"` = on if `UserGameSettings.SavedQualityLevel` ≤ 3 **[TUNE]**; or on/off | removes particles, other players' heroes and shadows (PS99 "Potato Mode", Blox Fruits "Fast Mode") |
+| Low graphics mode (`lowGfx`; values `"auto"`, true, false; it also hides other players' accessories and layered clothing on this client) | `"auto"` = on if `UserGameSettings.SavedQualityLevel` ≤ 3 **[TUNE]**; or on/off | removes particles, other players' heroes and shadows (PS99 "Potato Mode", Blox Fruits "Fast Mode") |
 | Hide other players' heroes (`hideOtherHeroes`) | off | PS99 "Show Other Pets" |
 | Damage numbers (`dmgNumbers`) | on | Blox Fruits "Damage Counter" |
 | Screen shake and hit-stop (`shake`; values `"auto"`, true, false) | `"auto"` = follows `GuiService.ReducedMotionEnabled`; or on/off | Roblox reduced-motion guidance |
 | Skip summon animation below (`skipBelow`) | 3 (rarity ids: 1 Rare, 2 Epic, 3 Legendary, 4 Mythic, 5 Secret; reveals below the value are skipped, so 1 skips none and 3 skips Rare and Epic; Daily Shop rolls follow it too) | Sol's RNG "cutscene skip rarity"; free players can set at most 3 (`skip_below_free_max`), so Legendary, Mythic and Secret always play; the Skip Summon Animation pass skips every reveal whatever `skipBelow` says; the server clamps `skipBelow` to 3 for players without it |
 | Show other players' rare pulls (`showAnnounce`) | on | turns off server announcements for that player only |
 
-The Squad panel shows a one-line Dojo summary ("Dojo: 6 heroes · 1.2M an hour") so players can see what the auto-filled Dojo earns. The game also reads `GuiService.PreferredTextSize` (scales text through the StyleSheet) and `GuiService.PreferredTransparency` (multiplies panel background transparency). Language: Roblox automatic translation (AutoLocalize) only in V1.
+The Squad panel shows a one-line Dojo summary ("Dojo: 6 heroes · 1.2M an hour") so players can see what the auto-filled Dojo earns. The game also reads `GuiService.PreferredTextSize` (scales text through the StyleSheet: Normal 1, Large 1.15, Larger 1.3, Largest 1.5) and `GuiService.PreferredTransparency` (multiplies panel background transparency). Language: Roblox automatic translation (AutoLocalize) only in V1.
 
 ## Offers without pop-up spam
 
@@ -84,7 +84,7 @@ Roblox's guidance prefers a shop players open themselves over interruptions, and
 |---|---|---|
 | Out-of-Spore screen, bag > 0 | Keep Loot 29 R$ | every time; it is the screen's own choice |
 | Out of Spore 3 times in a row, the deepest and shallowest of the 3 within 10 m (a bank, Recall or Rebirth in between, or the card being added, resets the count) | Deep Lungs pass card, shown right after the Keep Loot screen closes; the streak is counted by the server in `Economy` (from `Lane.onOutOfSpore`), which adds `lungs` to the pending `offers` list only when that third run opens the out-of-Spore screen (bag > 0; otherwise the streak waits for the next such run) and the player does not own Deep Lungs; `LastLungsOfferUtc` is set only when the client reports `ClientEvent {kind = "offer_view", value = "lungs"}` | once a day **[TUNE]** |
-| First return to the hub (or join) after the first zone 1 boss kill, at least 60 s after join, while `StarterPack.shownUtc` = 0 and not bought (the boss itself shows only a toast in the lane) | Starter Pack 49 R$ with a real 24 h timer; `Economy` adds `starter` to the pending `offers` list (on hub return, or from a timer 60 s after join if the boss was already killed and the player is in the hub; if not, it waits for the next hub return) and the client opens the card by itself; `StarterPack.shownUtc` is set when the client reports `offer_view` = starter | once per account |
+| First return to the hub (or join) after the first zone 1 boss kill (`MaxZoneEverCleared` ≥ 1), at least 60 s after join, while `StarterPack.shownUtc` = 0 and not bought (the boss itself shows only a toast in the lane) | Starter Pack 49 R$ with a real 24 h timer; `Economy` adds `starter` to the pending `offers` list (on hub return, or from a timer 60 s after join if the boss was already killed and the player is in the hub; if not, it waits for the next hub return) and the client opens the card by itself; `StarterPack.shownUtc` is set when the client reports `offer_view` = starter | once per account |
 | Upgrades panel when no card is affordable after 3 banks in a row, and 2× Coins not owned | 2× Coins pass card at the bottom of the panel | once per session **[TUNE]** |
 | Summon screen (its header shows the Crystal balance) | Crystal packs in a strip under the summon buttons (hidden for restricted players) | always there; it is the shop |
 

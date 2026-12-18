@@ -148,3 +148,12 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Start jitter 300 s for the publish read wave (design) | not done: 8,000 servers × 2 KB in 2 min is about 8 MB a minute, under the per-key limit (UNVERIFIED, M5) |
 | Replace the receipt save coalescer with a save queue (design) | not done: the coalescer already queues one save; only FIFO eviction of `PurchaseIdCache` was added |
 | Remove Autopilot's stop-and-jump under hanging thorns (zoomout) | kept and moved into 01: without it, Auto-Delve turns itself off in Zone 2 |
+
+## Rejected or narrowed in round 16
+
+| Proposal | Decision |
+|---|---|
+| Escalating Mega-Pod re-grab penalties (inventive) | replaced by the simpler zoomout rule: one progress check, one 3 s cooldown |
+| Refresh the schedule on an unknown code (inventive) | not done: codes are written 15 min ahead like events |
+| Fail receipts at 7.5 s (inventive) | not done: the M1 ProfileStore check comes first |
+| Playtime Gems while Auto-Delve runs (inventive) | open for the author: the sim pays 4/min of play, so Auto time may be under-counted in sim v8 |
