@@ -180,10 +180,8 @@
  },
  "admin_abuse_luck_add": 4.0,
  "recall": {
-  "hold_s": 2.5,
   "red_spore_frac": 0.3,
-  "tap_fee": 0.25,
-  "wave_block_s": 2.5
+  "tap_fee": 0.25
  },
  "auto_delve": {
   "coin_mult": 0.5,

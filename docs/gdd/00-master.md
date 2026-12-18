@@ -35,7 +35,7 @@ Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/ec
 5. No pop-up offers: offers appear only inside screens that already exist ([06](06-ux-hud-offers.md)).
 6. No fake near-miss sounds or fake timers ([07](07-audio.md), [06](06-ux-hud-offers.md)).
 7. Every number lives in `economy.json` and is simulated before it ships.
-8. Weekly Saturday updates; code for weeks 1–2 is built before launch, later code is specified first and built 2 weeks ahead ([08](08-liveops-events.md)).
+8. Weekly Saturday updates; zone 3 numbers are simulated before launch and ship in week 1; all M5 code (darkness, Blood Bloom, daily shop) is built only after the D1 gate, later code is specified first and built 2 weeks ahead ([08](08-liveops-events.md)).
 9. **The GrassChopper edge stays** (below): every change is checked against the 8 guardrails before it ships.
 
 ## The edge: what we keep from GrassChopper (decided 2026-12-18)
@@ -46,7 +46,7 @@ Roblox already has grass games: +1 Cut Grass Adventure (82.4M visits), Cut Grass
 |---|---|---|---|
 | 1 | **Every delve risks the bag.** Running out of Spore loses 100% of the unbanked bag. Keep Loot (29 R$) is the only way back, and no pass, Gem item or upgrade removes the loss (before the first bank it is free, in the FTUE only). | 01, 05 | a passes-owning bot still loses its bag at Spore 0 |
 | 2 | **Deeper pays more and drains faster.** `ColumnCoins` and Spore drain both grow with depth, so the deepest metre is the best and the riskiest; the HUD shows depth and the bag at all times. | 02, 06 | coins per column and drain per second rise every metre in `Formulas` self-tests |
-| 3 | **"One more metre" is a real choice.** The walk back is never free: Recall above 30% Spore needs a 2.5 s still hold, below 30% costs 25% of the bag. No instant teleport home is sold. | 01, 05 | no product grants a free Recall |
+| 3 | **"One more metre" is a real choice.** The walk back is never free: above 30% Spore the only way home with the full bag is to walk; Recall works only below 30% and costs 25% of the bag. No instant teleport home is sold. | 01, 05 | no product grants a free Recall |
 | 4 | **Cutting is the main verb and must feel good.** Dense columns, hit-stop, chunk particles, combo pitch, a coin pop on each kill, and every upgrade visibly changes the cut (width, blade glow, damage numbers). | 02, 07, 12 | the first upgrade at 24 s is visible on screen |
 | 5 | **The jungle fights back.** Columns regrow, thorn waves force jumps, hanging thorns punish careless jumps, pods reward good ones. | 02 | hazards are on from 40 m |
 | 6 | **A root boss guards every zone.** A zone opens only by killing its boss with the weak-point Slam; no coins, Gems or Robux skip a boss. | 02, 04 | no product or upgrade sets `ZoneCleared` |
@@ -57,7 +57,7 @@ What we add that GrassChopper lacks: phones and consoles on day one, jumping wit
 
 ## Key numbers (sim v10, median bot, 60 min a day, no purchases)
 
-First upgrade 24 s · zone 1 boss 17.0 min · 1B coins 32.7 min · zone 2 boss 105.5 min · Rebirth 1 119.7 min · Rebirth 5 366.0 min (about day 6–7) · offline income 0.24× active.
+First upgrade 24 s · zone 1 boss 17.0 min · 1B coins 32.7 min · zone 2 boss 105.5 min · Rebirth 1 119.7 min · Rebirth 5 366.0 min (about day 6–7) · offline income 0.24× active (0.5×, the cap, at 10–20 min a day). The bot never loses a bag, so these are perfect-play times.
 
 ## Tags used in every file
 

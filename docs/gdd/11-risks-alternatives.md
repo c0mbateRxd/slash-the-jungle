@@ -202,3 +202,21 @@ All 7 reviewers checked the 8 GrassChopper-edge guardrails in 00: all hold.
 | Soft pull instead of the 6 m snap (inventive) | not now: the M1 lag test decides (Opus review) |
 | MemoryStore cache in front of `LiveOps/Schedule` (inventive) | deferred to M5, only if the per-key limit check fails |
 | `laneProfile` table instead of `inMegaPod` branches in `Lane` (inventive) | not done (round 12: one writer of `serverX`); M5 may adopt it |
+
+## Final review (round 21): fresh Opus 5.5, 7 Gemini, OpenCode Zen (Hy, DeepSeek, MiMo), OpenRouter (Nemotron Ultra, Lightning)
+
+Adopted: Recall becomes a red-Spore rescue only (Opus B1: a full-bag 2.5 s hold let a bot reach Rebirth 5 in 169 min instead of 366; no economy number changes, the sim bot already walks home); FTUE steps renumbered by real time; `DojoCapLeft` so joins without a bank cannot repeat the payout; full odds display rules for summons and traits; M5 strictly after the gate with zone 3 rows in week 1; funnel, thumbnails, telemetry and Codes in M4; Starter Pack repeat-buy guard; Tier 3 labelled ×49; `LastKeepLootBag` survives Rebirth; `UltimateCharge` owner; Input Action System property type; DataStore limits from the Roblox page.
+
+| Proposal | Decision |
+|---|---|
+| Keep the Recall hold and retune every cost (Opus B1 option B) | rejected: changes many economy numbers and keeps a near-free ride home |
+| Free summons assumed 1 a day instead of 2 (Opus m3) | rejected: the plan targets 2–3 sessions a day; changing it moves every hero timing |
+| Thorn waves from 25 m (Opus m4) | rejected: aerial pods from 10 m teach jumping in the first minute |
+| Defer the Ultimate dash; 2 Rebirth cosmetics (Opus m6) | rejected: no new evidence beyond round 5; cosmetics are cheap and carry the Rebirth reward |
+| Bag-loss rate in the sim (Hy B1) | narrowed: the tables are labelled perfect-play and the gate reads the out-of-Spore share instead; a loss rate would be a guess until telemetry |
+| Build M5 before launch with flags off (Hy B2) | rejected: the author chose M5 after the D1 gate; zone 3 ships as data in week 1, darkness follows with M5 |
+| Lower the Dojo cap to 0.35 (Hy m7) | rejected: guardrail 7 allows 0.5 for casual players; documented instead |
+| Auto-Delve split, daily cap, hazard tiers (Ultra 1, 10) | deferred: M5 adds an Auto bot to the sim first (Opus M6) |
+| RTT-adaptive slack, MegaPod opt-in carry, MemoryStore shards (Ultra 2, 4, 5) | rejected: the M1 lag test decides slack; Mega-Pod is M5; 50K CCU is about 4,200 servers × 2 KB per 10 min ≈ 0.9 MB a minute, far under 25 MB |
+| Price and pass changes: Lucky split, VIP ×1.5, Daily Shop Epic 300 Gems, storage 200 (Ultra 7–9, 12) | rejected: author rule, no economy changes in the final review; revisit with soft-launch data |
+| `delve_end.zone` off by one (DeepSeek 5) | not a bug: `ceil(runMaxX)` is the column index, and column 100 spans 99–100 m in zone 1 |

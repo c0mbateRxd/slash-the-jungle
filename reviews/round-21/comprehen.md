@@ -1,0 +1,17 @@
+# Round 21 Comprehension Review
+
+**Nothing left to change.**
+
+## Paraphrase (Comprehension Check)
+
+**What this proposes:** *Slash the Jungle* (codename *Rootbound Heroes*) is a 2.5D side-view delve-and-retreat Roblox game built for mobile first (two custom combat buttons: Skill and Recall, plus Jump). Players walk right through a vine lane to auto-cut columns for Coins while their Spore bar drains, then retreat or Recall to bank before Spore hits 0 (which loses the unbanked bag, with 29 R$ Keep Loot as the only recovery). Coins buy Blade, Lungs, and Swing Speed upgrades; Gems and Robux Crystals summon original anime-archetype heroes with shared pity and live odds; zone bosses at 100 m and 200 m unlock Blade Tiers (×7) and Rebirth (+0.5× additive coins/damage, +5% luck); and an offline Dojo earns capped passive coins. Soft launch (V0.9) ships M1–M4; M5 (Mega-Pod, Auto-Delve at 50%, `LiveOps/Schedule`, Blood Bloom, Darkness, Daily Shop) ships after the D1 ≥ 12% gate.
+
+**How the system works, per the docs:** The server (`Lane.luau`, `Economy.luau`, `Summon.luau`, `Combat.luau`, `Receipts.luau`) owns all authoritative state, currency, vine HP tables, `serverX` movement bounds, token-bucket swing validation, and ProfileStore persistence (`PurchaseIdCache` + `Profile:Save()` + 15 s wait). Shared pure modules (`Formulas.luau`, `SummonOdds.luau`, `Format.luau`, `OfferRules.luau`) read `src/shared/Config/Economy.json` and are verified against `tools/econ_sim.py --parity` via `SelfTest.server.luau`. The client handles pooled visuals (`LaneView`, `Fx`, `Audio`), Input Action System bindings, and hub-only menus/offers.
+
+## Audit Summary (Comprehension Lens)
+
+- **Definitions & self-containment:** All project-specific terms (`Spore`, `Dojo`, `Blade Tier`, `Rebirth`, `Mega-Pod`, `Blood Bloom`, `Auto-Delve`, `Rootgod`, `EGM`, `Rojo`, `Reconcile`, `M1–M5`, `A+ Rootbound lean`) and external references (`AV`, `APL`, `PS99`, `GAG`, `SAB`, `GrassChopper`, `rolearn`) are defined in `docs/gdd/00-master.md` or inline where used.
+- **Formulas & numbers:** Every number in `docs/gdd/01`–`12` matches `tools/economy.json` and `docs/research/sim-v10-results.txt` (including `10/20/60` min/day offline Dojo ratios and pass deltas). Unit conversions (1 column = 1 m = 4 studs, 0-based depth `d = i - 1` vs 1-based column index `i`) are explicitly reconciled across `02-combat-math.md`, `design_draft.md`, and `Parity.json`.
+- **Cross-doc consistency:** `design_draft.md`, `docs/designs/slash-the-jungle-v1.md`, `conductor/product.md`, `conductor/tech-stack.md`, `conductor/workflow.md`, and `conductor/tracks/m1.md`–`m5.md` match the GDD on V0.9 vs M5 scope, module load order, 6 passes / 12 products, 16 telemetry events, and restricted-market compliance (`ArePaidRandomItemsRestricted` failing closed).
+- **GrassChopper-edge guardrails (00-master.md):** All 8 guardrails hold—delves risk 100% of the unbanked bag (except FTUE before `FirstBankDone`), depth scales both coins and Spore drain, Recall is never free, cutting is central with visible Blade upgrades, hazards/regrowth fight back, bosses gate zones with no paid skips, offline Dojo (0.24× median, ≤ 0.5× `LastSessionBanked`) and Auto-Delve (50% coins, 0 Gems, post-gate) stay secondary, and loops stay 25 s–3 min.
+- **Builder readiness:** No undefined remotes, ambiguous state transitions, or missing thresholds remain that would force a builder to guess.

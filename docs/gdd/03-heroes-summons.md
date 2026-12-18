@@ -25,7 +25,7 @@ Basis: AV odds are Rare 75.5 / Epic 20 / Legendary 4 / Mythic 0.5 / Vanguard 0.0
 
 ```
 FinalLuck = (1 + 0.05×Rebirths + Potion + ServerBoost + EventAdd) × LuckyPass(2) × VIP(1.2, not for restricted players)     capped at 10
-            Potion: +0.5 or +1.0; ServerBoost: +1.0 from the product (sold as "+100% Server Luck", not "×2") plus +0.25 from a Mega-Pod, adding up to +1.25 together; owned by `LiveOps` (`paidLuckUntil`, `megaPodLuckUntil`, sent in `State`); another product grant extends the end time by 15 min, at most 60 min remaining, never stacking above +1.0
+            Potion: +0.5 or +1.0; ServerBoost: +1.0 from the product (sold as "+100% Server Luck", not "×2") plus +0.25 from a Mega-Pod, adding up to +1.25 together; owned by `LiveOps` (`paidLuckUntil`, `megaPodLuckUntil`, sent in `State`); another product grant extends only the end time by 15 min, at most 60 min remaining; the paid boost is always +1.0, so with an active Mega-Pod reward the server bucket tops out at +1.25
 weights   = base chance × FinalLuck for Legendary, Mythic and Secret; Rare and Epic keep their base chance
 odds      = weights / sum(weights)      (sums to exactly 100% at every luck value; self-tested)
 ```
@@ -36,7 +36,7 @@ Structure from Sol's RNG's published formula: `(((1 + Basic) × Bonus) + Special
 
 - **Gems**: earned (playtime 4/min, aerial pods, bosses, daily login, Mega-Pods, codes, duplicate overflow), plus the Starter Pack and VIP daily Gems. Roblox counts currency bought "directly or indirectly" with Robux, so for players with `ArePaidRandomItemsRestricted` no Robux product adds Gems or luck (05); for them Gems are earned only. Source: create.roblox.com/docs/production/monetization/paid-random-items.
 - **Crystals**: bought with Robux. 50 Crystals = 1 summon, with the same odds and **the same pity counters** as Gems (players keep their progress whichever currency they use).
-- If `PolicyService:GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted` is true, **or the call fails** (fail closed: treated as restricted for that session; `Summon` also rejects Crystals server-side): Crystal packs and paid Trait Scrolls are hidden for that player. The 49 R$ Starter Pack gives only its hero (no Crystals, no Gems), VIP gives +25% coins (`vip.restricted_coin_mult`) instead of luck and Gems, and Lucky Summoner, Luck potions and Server Luck are hidden too (05). Restricted markets named by Roblox: AU, BE, NL, UK, BR.
+- If `PolicyService:GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted` is true, **or the call fails** (fail closed: treated as restricted for that session; `Summon` also rejects Crystals server-side): Crystal packs and paid Trait Scrolls are hidden for that player. The 49 R$ Starter Pack gives only its hero (no Crystals, no Gems), VIP gives +25% coins (`vip.restricted_coin_mult`) instead of luck and Gems, and Lucky Summoner, Luck potions and Server Luck are hidden too (05). Eligibility comes only from this API; Roblox names no country list on the page.
 
 ## Variants and traits
 
@@ -89,3 +89,7 @@ Names are working names until the search check above. The roster is [3, 2, 3, 2,
 ## Look (round 2: 6 of 7 reviewers chose Part rigs; final choice waits for the art research)
 
 One shared chibi rig built from Parts (head, torso, 4 limbs, a hair accessory, 7 rig parts plus a shared hair model, at most 20 parts, as in 12). Hair is one of 8 shared Part models in `ReplicatedStorage.Assets.Hair` (spiky, ponytail, hood, horns, bob, crown, braid, cap), named by key in the hero row and tinted with the palette, so a Saturday hero needs no new model. Heroes differ by palette, a hair model, and Trail/ParticleEmitter colours; Shiny swaps the particles. This keeps the art pipeline inside Studio (no Blender). The art research report may change this; see [12-art-style.md](12-art-style.md).
+
+## Odds display (Roblox paid random items rules)
+
+Before any roll that spends Gems, Crystals, Scrolls or a trait re-roll, the panel shows: every outcome with its percentage (each rarity, each hero as rarity share ÷ heroes in that rarity, the Shiny chance 1% or 3% in Blood Bloom, every trait tier 40/30/20/9/0.9/0.1%), and the pity counters (Legendary 50, Mythic 400, Rootborn trait 1,500). Percentages are rounded to 4 digits after the first non-zero digit (Secret 0.06660%), and when the shown values do not sum to 100% a line reads "Odds are rounded." `SummonOdds.selfTest` checks the rounding and that the trait screen and summon panel read the same tables as the server rolls.

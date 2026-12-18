@@ -9,7 +9,7 @@ Part of the [GDD master](00-master.md). Sources: `docs/research/ui-2026-12.md`, 
 | Move (left/right only) | Roblox thumbstick, bottom-left | A/D or ←/→ | left stick |
 | Jump (Slam = Jump again in the air) | Roblox Jump button, bottom-right | Space | A |
 | **Skill**: fires the lead hero's Ultimate at 100% charge | 72 px **[TUNE]** circle left of Jump, with a charge ring | E | X |
-| **Recall**: hold 2.5 s; one tap costs 25% of the bag while Spore is red | 60 px **[TUNE]** above Skill; reads "Recall −25%" while Spore is red | R (hold) | B (hold) |
+| **Recall**: one tap while Spore is red (under 30%) returns home for 25% of the bag; greyed out above 30% | 60 px **[TUNE]** above Skill; reads "Recall −25%" | R | B |
 
 All touch targets are at least 44 × 44 px with at least 8 px between them (research: 44 px minimum; the Roblox top bar also moved to 44 px). Bindings go through the Input Action System, so one action serves touch, keys and gamepad ([09](09-tech-architecture.md)). There is no attack button: swinging is automatic while walking into vines.
 
@@ -91,7 +91,7 @@ Roblox's guidance prefers a shop players open themselves over interruptions, and
 3. Offers that are saved (Starter Pack, Deep Lungs) are decided by the server as above. On a hub return the order is: Keep Loot screen (or, on a return without one, the Starter Pack card), then the auto-opening Upgrades panel, each waiting for the one before to close. The rest ("3 banks in a row", "Upgrades panel collapsed twice") is kept for the session only, in the client's `Hud` module, and passed to the pure `OfferRules.canShow(trigger, ctx)` with `ctx = {inLane, cardOpen, banksNoAfford, coins2xShown, ownedPasses}`; it decides only the 2× Coins card and the client-side gates (never in the lane, never over another card). The Starter Pack and Deep Lungs limits are kept by the server in `Economy`, which keeps a list of pending offers and sends it as `offers` in `State`; the client shows them one at a time when no card is open (Keep Loot first) and reports each with `offer_view` (Keep Loot is never in the list: it comes from `PendingKeepLootBag`, and its `offer_view` only starts the `offer_buy` window), which removes it from the list; entering the lane clears the list. the Starter Pack and the once-a-day Deep Lungs card are saved (`StarterPack`, `LastLungsOfferUtc`).
 4. **Never during a delve, never covering the combat buttons, never more than one product card on screen at a time.** Every card closes with one tap on a 44 px ×; closing the Keep Loot screen with × is the same as declining (`KeepLoot {choice = "decline"}`); × and Decline are disabled while the Robux prompt is open.
 5. **Shop** is a destination: passes, Crystals, potions, Server Luck, Trait Scrolls; the Starter Pack as a banner with its countdown while `StarterPack.shownUtc` > 0, not bought and under 24 h old; season pass from update 3. The daily shop (08) is a "Daily" tab inside Shop, shown while `daily_shop` is enabled (no red dot: it costs Gems).
-6. **Timers are real** (no reset countdowns), as Roblox policy requires. Purchases cannot complete in the first 60 s in-experience (Roblox), which the rules above already respect.
+6. **Timers are real** (no reset countdowns), as Roblox policy requires. Purchases cannot complete in the first 60 s in-experience (Roblox), so every Robux button (Keep Loot, offer cards, Crystal strip, Shop) is shown greyed with "Available in Ns" until `offers.min_join_s` (60 s) of session time, counted from `InitState`; no prompt is sent before then.
 
 ## FTUE (first 3 minutes), screen by screen
 
@@ -100,12 +100,12 @@ Roblox's guidance prefers a shop players open themselves over interruptions, and
 | 1 | 0 s | spawn facing the lane | one arrow "→ Hold to cut" on the stick side |
 | 2 | < 3 s | first vine cut, coin pop and blip | coin counter appears |
 | 3 | ~0:12 (yellow at 50% Spore comes about 12 s into the first delve) | first Spore warning (yellow, 50%) | Spore bar pulses; one-line hint "Walk back to bank!" |
-| 4 | 24 s (sim median) | first upgrade affordable | a small arrow at the screen edge points back to the hub (menus are hidden in the lane) |
-| 5 | 45 s | Ryo Thunderstep joins the squad as lead (scripted) | a small top-bar toast only; the full reveal plays at the first bank |
-| 6 | first bank | +50 Gems; Upgrades panel opens by itself; Summon, Squad and Shop buttons appear (hidden until `FirstBankDone`) | the arrow points at the affordable card |
-| 7 | first upgrade bought (server-set) | the Summon button gets its red dot | red dot (free to claim = allowed) |
+| 4 | ~20 s, in the lane | first upgrade affordable | a small arrow at the screen edge points back to the hub (menus are hidden in the lane) |
+| 5 | first bank | +50 Gems; Upgrades panel opens by itself; Summon, Squad and Shop buttons appear (hidden until `FirstBankDone`) | the arrow points at the affordable card |
+| 6 | first upgrade bought (sim median 24 s; server-set) | the arrow fades | none |
+| 7 | 45 s | Ryo Thunderstep joins the squad as lead (scripted); the Summon button gets its red dot now, so the first real summon follows the Epic | a top-bar toast; the full reveal plays at once in the hub, or at the next hub return |
 | 8 | < 3:00 | first real summon done (the second hero; the Epic at 45 s is a grant). Server-set steps also only move forward. FTUE out-of-Spore runs do not count toward the Deep Lungs streak. (any summon or free summon after the first bank while `FtueStep` < 8; server-set) | the new hero joins an empty squad slot by itself (any new hero does while a slot is free) |
 
 Each step is an `ftue_step` event ([10](10-launch-analytics.md)).
 
-Three one-time hints follow the FTUE (saved as `Hints {jump, skill, boss}` booleans): the first thorn warning shows a pooled red ground marker, an arrow and "JUMP"; the first full Skill charge makes the Skill button glow with "Tap!"; the first boss flashes its weak point with "Jump, then Jump again to Slam". Keep Loot and the Starter Pack never show on the same return to the hub: Keep Loot wins and the Starter card waits for the next return. The Recall button does not start a hold while a warned thorn wave is less than 2.5 s away (client-only: `ClientState` keeps the warned waves and `Input` asks it, `recall.wave_block_s`; the server still cancels a hold on a hit). Lane-only UI hides as soon as the local x is above 0, except during a teleport grace; hub panels open only on the server's `State`.
+Three one-time hints follow the FTUE (saved as `Hints {jump, skill, boss}` booleans): the first thorn warning shows a pooled red ground marker, an arrow and "JUMP"; the first full Skill charge makes the Skill button glow with "Tap!"; the first boss flashes its weak point with "Jump, then Jump again to Slam". Keep Loot and the Starter Pack never show on the same return to the hub: Keep Loot wins and the Starter card waits for the next return. Lane-only UI hides as soon as the local x is above 0, except during a teleport grace; hub panels open only on the server's `State`.
