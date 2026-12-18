@@ -104,3 +104,11 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Move boss HP and the weak-point clock from `Lane` into `Combat` (structural) | kept in `Lane`: one writer for lane state (round 8); the offer triggers moved to `Economy` instead, through `Lane` signals |
 | Slam take-off delay in `Input` (design) | not needed: Slam is a new Jump press while in Freefall, and the first press happens on the ground |
 | Separate `regrown` skip for the client only (comprehension) | the server also skips regrown columns while Auto is on, so a modified client gains nothing |
+
+## Rejected or narrowed in round 11
+
+| Proposal | Decision |
+|---|---|
+| Delete `OfferRules.luau` (zoomout, again) | kept (round 9 reason); its rules now name `ctx` and which cards are exempt from the 5-min gap |
+| A separate `ClientNotice` remote for one-shot messages (structural) | `State` marks `recall` and `offer` as one-shot keys instead; no new remote |
+| Per-hero palette hexes and hair shapes in the GDD (readiness) | left to the M3 art pass inside the 12 budget (≤ 20 parts, rarity colour as accent); they change no rule or number |

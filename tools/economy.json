@@ -158,7 +158,8 @@
   },
   "deep_lungs": {
    "spore_mult": 1.5
-  }
+  },
+  "skip_anim": {}
  },
  "potions": {
   "luck50": {
@@ -288,7 +289,8 @@
   "interval_clamp_s": [
    60,
    3600
-  ]
+  ],
+  "portal_debounce_s": 0.5
  },
  "friends": {
   "coin_bonus_each": 0.1,
@@ -418,5 +420,8 @@
  "potions_grey_above_s": 2700,
  "playtime_gems_tick_s": 60,
  "autopilot_jump_lead_s": 0.35,
- "skip_below_free_max": 3
+ "skip_below_free_max": 3,
+ "liveops_poll_jitter_s": 30,
+ "liveops_fail_alert": 3,
+ "playtime_active_move_m": 1
 }
