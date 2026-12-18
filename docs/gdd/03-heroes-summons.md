@@ -25,7 +25,7 @@ Basis: AV odds are Rare 75.5 / Epic 20 / Legendary 4 / Mythic 0.5 / Vanguard 0.0
 
 ```
 FinalLuck = (1 + 0.05×Rebirths + Potion + ServerBoost + EventAdd) × LuckyPass(2) × VIP(1.2)     capped at 10
-            Potion: +0.5 or +1.0; ServerBoost: +1.0 (product or Mega-Pod; sold as "+100% Server Luck", not "×2"); owned by `LiveOps` (`serverLuckUntil`, sent in `State`); another grant extends the end time by 15 min, at most 60 min remaining, never stacking above +1.0
+            Potion: +0.5 or +1.0; ServerBoost: +1.0 from the product (sold as "+100% Server Luck", not "×2") plus +0.25 from a Mega-Pod, capped at +1.0 together; owned by `LiveOps` (`paidLuckUntil`, `megaPodLuckUntil`, sent in `State`); another product grant extends the end time by 15 min, at most 60 min remaining, never stacking above +1.0
 weights   = base chance × FinalLuck for Legendary, Mythic and Secret; Rare and Epic keep their base chance
 odds      = weights / sum(weights)      (sums to exactly 100% at every luck value; self-tested)
 ```
@@ -88,4 +88,4 @@ Names are working names until the search check above. The roster is [3, 2, 3, 2,
 
 ## Look (round 2: 6 of 7 reviewers chose Part rigs; final choice waits for the art research)
 
-One shared chibi rig built from Parts (head, torso, 4 limbs, a hair accessory, ~12 parts). Hair is one of 8 shared Part models in `ReplicatedStorage.Assets.Hair` (spiky, ponytail, hood, horns, bob, crown, braid, cap), named by key in the hero row and tinted with the palette, so a Saturday hero needs no new model. Heroes differ by palette, a hair model, and Trail/ParticleEmitter colours; Shiny swaps the particles. This keeps the art pipeline inside Studio (no Blender). The art research report may change this; see [12-art-style.md](12-art-style.md).
+One shared chibi rig built from Parts (head, torso, 4 limbs, a hair accessory, 7 parts, as in 12). Hair is one of 8 shared Part models in `ReplicatedStorage.Assets.Hair` (spiky, ponytail, hood, horns, bob, crown, braid, cap), named by key in the hero row and tinted with the palette, so a Saturday hero needs no new model. Heroes differ by palette, a hair model, and Trail/ParticleEmitter colours; Shiny swaps the particles. This keeps the art pipeline inside Studio (no Blender). The art research report may change this; see [12-art-style.md](12-art-style.md).

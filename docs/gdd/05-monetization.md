@@ -34,7 +34,7 @@ All six: 1,744 R$ (APL's seven: 1,243; PS99's ten: 9,050).
 | Keep Loot | 29 | only on the out-of-Spore screen when the bag is not empty; a free rewarded-video option is a later update (needs 2,000 monthly visitors) |
 | Trait Scrolls 10 / 50 | 99 / 399 | the AV reroll model |
 
-Restricted markets (`ArePaidRandomItemsRestricted`): Crystal packs, Trait Scroll packs, Lucky Summoner, Luck potions and Server Luck are hidden. The Starter Pack grants only its hero and coins, and VIP gives +25% coins instead of its luck and Gem perks (the card says so before purchase). For everyone else each luck product's card shows the top odds with and without the boost.
+Restricted markets (`ArePaidRandomItemsRestricted`): Crystal packs, Trait Scroll packs, Lucky Summoner, Luck potions and Server Luck are hidden. The Starter Pack grants only its hero, and VIP gives +25% coins instead of its luck and Gem perks (the card says so before purchase). For everyone else each luck product's card shows the top odds with and without the boost.
 
 ## Season pass (Saturday update 3, not V1)
 

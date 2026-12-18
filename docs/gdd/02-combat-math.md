@@ -30,7 +30,7 @@ ColumnCoins(d) = 15 × 1.0745^d × (1 + d / 25)
 BossHP(zone)   = 80 × ColumnHP(100 × zone)   (d = 100 × zone, as in the simulator; in `Formulas` that is 80 × `columnHp(100 × zone + 1)`)
 SporeDrain(d)  = (1 + d / 40) × zones[i].drain_mult per second, only while x > 0 (Spore refills instantly in the hub)
 SporeCap       = (25 + 4 × Lungs) × DeepLungs(1.5 with the pass)  seconds
-CoinsPaid      = (added to the bag at each kill, with the multipliers of that moment) ColumnCoins(d) × (1 + 0.5 × Rebirths) × Coins2x(2 with the pass) × (1 + 0.10 × friends in server, max +0.30) × yieldMult (events) × AutoDelve (0.5 while on)
+CoinsPaid      = (added to the bag at each kill, with the multipliers of that moment) ColumnCoins(d) × (1 + 0.5 × Rebirths) × Coins2x(2 with the pass) × (1 + 0.10 × friends in server, max +0.30) × yieldMult (events) × AutoDelve (0.5 while on) × RestrictedVip (1.25 for a VIP owner in a restricted market, `vip.restricted_coin_mult`; bag coins only, not Dojo)
 Regrown column = regrow_hp (0.25) × ColumnHP(d) and regrow_hp × regrow_coin (0.25 × 2 = 0.50) × ColumnCoins(d)
 ```
 
@@ -46,7 +46,7 @@ The lead hero's Ultimate charges 1% per column cut (100 cuts; regrown columns co
 |---|---|---|
 | slash | 4× on all columns within 12 m ahead | Kenta, Hayate |
 | projectile | 4× on all columns within 20 m ahead | Yuki |
-| dash | moves the player up to 10 m forward, dealing 3 × rarity multiplier × SwingDamage (Ryo 4.5×, Rootking Eon 15×) to each column in order and stopping at the front edge (x = j − 1) of the first column j that survives, but never behind where it started, or at a boss wall (a living boss there takes that damage × cut width once); the server moves `serverX` and the character's CFrame there, and hazards cannot hit the player during the 0.5 s dash grace | Ryo; Rootking Eon dashes 15 m (about the visible lane) |
+| dash | moves the player up to 10 m forward, dealing 3 × rarity multiplier × SwingDamage (Ryo 4.5×, Rootking Eon 15×) to each column in order and stopping at the front edge (x = j − 1) of the first column j that survives, but never behind where it started, or at a boss wall (a living boss there takes that damage × cut width once through `Lane.damageBoss`, so a kill pays like any boss kill (all Ultimates hit bosses this way)); the server moves `serverX` and the character's CFrame there, and hazards cannot hit the player during the 0.5 s dash grace | Ryo; Rootking Eon dashes 15 m (about the visible lane) |
 | field | for 5 s, SwingDamage includes the Field factor (1 + rarity multiplier) once: Rare 2×, Epic 2.5×, Legendary 3×, Mythic 4×, Secret 6×; Spore keeps draining | Mira, Shin, Sora |
 
 Rarity multiplier: Rare 1, Epic 1.5, Legendary 2, Mythic 3, Secret 5. Firing a field while one is active restarts its 5 s (no stacking). Hits on a boss charge 1% per swing or Slam. Casting an Ultimate sets the charge to 0. Mega-Pod cuts give no charge. `fieldUntil` is cleared on every hub return. `Lane.setField(player, fieldMult, seconds)` stores the caster's multiplier, so a squad change during the 5 s does not change it. Clones, ground pounds and stopped time are visual. Ultimates are not in the simulator yet; they only speed players up. **[TUNE]** all values.
@@ -65,7 +65,7 @@ The server owns the hazard clock; pods and hanging thorns sit at fixed positions
 
 | Thing | Rule | Hit check on the server |
 |---|---|---|
-| Thorn wave (from 40 m) | every 6–9 s; waves are cleared on every hub return; the server sends a `Hazard` warning 0.8 s before the wave spawns 15 m ahead of `serverX`; the server moves the wave by 12 m/s × dt each heartbeat and removes it at x ≤ 0; it rolls toward the player at 12 m/s, 2.5 studs high; a hit costs 4 s of Spore | at the moment the wave reaches the player, the Humanoid must have been Jumping or Freefall at some point in the 0.3 s before it (`lastAirborne` ≥ now − 0.45 s **[TUNE]** (set from `Humanoid.StateChanged` on Jumping or Freefall; a hit checks `isAirborne or now − lastAirborne ≤ 0.45`; wide enough for 200 ms mobile ping)), else it is a hit (no client report needed) |
+| Thorn wave (from 40 m) | every 6–9 s; waves are cleared on every hub return; the server sends a `Hazard` warning 0.8 s before the wave spawns 15 m ahead of `serverX`; the server moves the wave by 12 m/s × dt each heartbeat and removes it at x ≤ 0; it rolls toward the player at 12 m/s, 2.5 studs high; a hit costs 4 s of Spore | at the moment the wave reaches the player, the Humanoid must have been Jumping or Freefall at some point in the 0.45 s before it (`lastAirborne` ≥ now − 0.45 s **[TUNE]** (set from `Humanoid.StateChanged` on Jumping or Freefall; a hit checks `isAirborne or now − lastAirborne ≤ 0.45`; wide enough for 200 ms mobile ping)), else it is a hit (no client report needed) |
 | Hanging thorns (zone 2) | one every 18 m from 109 m, 7 studs high; touching it costs 4 s of Spore | the `HumanoidRootPart` is more than 5 studs above the ground (y = 0; standing ≈ 3, jump height 7.2) while `serverX` is within 1 m of the thorn's x |
 | Aerial Gem pod | one per 15 m from 10 m (pod `index` k ≥ 1 sits at x = 10 + 15 × (k − 1)); 4 studs high; Gems = 5 + 1 per 20 m of depth, max 15 | `CollectPod {index}`: not while `inMegaPod`; once per pod per delve, within 1.5 m of `serverX`, while airborne (Humanoid state Jumping or Freefall, as for Slam) |
 

@@ -183,7 +183,7 @@
   "hold_s": 2.5,
   "red_spore_frac": 0.3,
   "tap_fee": 0.25,
-  "wave_block_s": 3
+  "wave_block_s": 2.5
  },
  "auto_delve": {
   "coin_mult": 0.5,

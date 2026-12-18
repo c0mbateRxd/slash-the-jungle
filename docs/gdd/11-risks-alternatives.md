@@ -175,3 +175,11 @@ The author's rule: change nothing that breaks the economy maths, Roblox's terms,
 | Days 2–7 | one cosmetic unlock per Rebirth (no number changes) |
 | First minute | no cost change (it would move every milestone); instead each Blade level visibly grows the blade glow and the damage numbers (12) |
 | Auto-Delve Gems | none |
+
+## Rejected or narrowed in round 18
+
+| Proposal | Decision |
+|---|---|
+| `trait_roll` and `daily_shop_buy` analytics events (details) | not now: the 16-event set is kept for the soft launch; Creator Analytics economy events can be added with M5 |
+| Start jitter 300 s (design, again) | not done: the per-key limit is checked in M5 first (round 15 numbers) |
+| Trim `Lane` internals from design_draft #13 (zoomout, round 17) | kept: the builder reads #13 as the checklist |
