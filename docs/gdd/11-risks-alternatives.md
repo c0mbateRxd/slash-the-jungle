@@ -183,3 +183,11 @@ The author's rule: change nothing that breaks the economy maths, Roblox's terms,
 | `trait_roll` and `daily_shop_buy` analytics events (details) | not now: the 16-event set is kept for the soft launch; Creator Analytics economy events can be added with M5 |
 | Start jitter 300 s (design, again) | not done: the per-key limit is checked in M5 first (round 15 numbers) |
 | Trim `Lane` internals from design_draft #13 (zoomout, round 17) | kept: the builder reads #13 as the checklist |
+
+## Rejected or narrowed in round 19
+
+| Proposal | Decision |
+|---|---|
+| `DojoCapBank` pooled cap (design, inventive) | tried and reverted: carry-over let 10-min-a-day players reach 1.19× offline at p90 (guardrail 7); instead a session that banks nothing leaves `LastSessionBanked` unchanged |
+| Sim drain off-by-one at d = 100 (zoomout) | not a bug: the sim's d is 0-based, so `d // 100` equals `zoneAt(d + 1) − 1` |
+| Player attributes for other players' hero proxies (design) | narrowed: the Rebirth banner is local-only; proxies and chat tags read public attributes `LeadHeroId`, `Rebirths`, `IsVip` set by `Economy` |

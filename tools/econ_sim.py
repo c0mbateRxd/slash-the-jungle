@@ -38,7 +38,7 @@ class Player:
         s.pity_l = s.pity_m = 0; s.scrolls = 0; s.pity_t = 0; s.offline_share = []; s.day_active = 0.0; s.coins = s.gems = 0.0; s.zone_cleared = 0; s.best = 0
     def hero_bonus(s, h):  # h = [rarity, shiny, stars, trait_mult]; mods apply to that hero's bonus only
         return E["odds"][h[0]][2] * (E["shiny_mult"] if h[1] else 1) * (1 + E["awaken_per_star"] * h[2]) * h[3]
-    def squad(s): return sorted(s.heroes, key=s.hero_bonus, reverse=True)[:E["squad_size"]]
+    def squad(s): return sorted(s.heroes, key=s.hero_bonus, reverse=True)[:E["squad_size"] + int(pv("extra_slot", "squad_add", 0))]
     def dps(s):
         dmg = E["blade_dmg0"] * E["blade_dmg_growth"] ** s.lv["blade"]
         dmg *= (1 + sum(s.hero_bonus(h) for h in s.squad())) * (1 + E["rebirth_add"] * s.rebirths)
@@ -50,7 +50,7 @@ class Player:
     def coin_mult(s): return (1 + E["rebirth_add"] * s.rebirths) * pv("coins2x", "coin_mult")
     def luck(s): return (1 + E["rebirth_luck"] * s.rebirths) * pv("lucky", "luck_mult") * pv("vip", "luck_mult")
     def dojo_per_s(s):
-        idle = sorted(s.heroes, key=s.hero_bonus, reverse=True)[E["squad_size"]:E["squad_size"] + E["dojo_slots"]]
+        idle = sorted(s.heroes, key=s.hero_bonus, reverse=True)[E["squad_size"] + int(pv("extra_slot", "squad_add", 0)):E["squad_size"] + int(pv("extra_slot", "squad_add", 0)) + E["dojo_slots"]]
         return sum(E["odds"][h[0]][3] for h in idle) * E["dojo_rate"] * coin(s.best)  # base rarity factor only
 
 def delve(p):
@@ -116,7 +116,7 @@ def sim(seed=1, hours=10.0):
     while T < hours * 3600:
         if T >= next_day:  # new play day: daily gems + offline Dojo income (8 h cap)
             if next_day > 0:
-                off = min(p.dojo_per_s() * E["offline_cap_h"] * 3600, E["dojo_cap_last_session"] * p.day_active); p.coins += off  # Dojo never pays more than half of what the last session banked
+                off = min(p.dojo_per_s() * E["offline_cap_h"] * 3600, E["dojo_cap_last_session"] * p.day_active); p.coins += off  # Dojo pays at most half of the last session that banked anything (every sim day banks)
                 p.offline_share.append(off / max(1.0, p.day_active))
             p.day_active = 0.0
             day1 = next_day == 0  # session 1: no login card until the first bank (GDD 06), so the streak starts on play day 2

@@ -25,7 +25,7 @@ Basis: AV odds are Rare 75.5 / Epic 20 / Legendary 4 / Mythic 0.5 / Vanguard 0.0
 
 ```
 FinalLuck = (1 + 0.05×Rebirths + Potion + ServerBoost + EventAdd) × LuckyPass(2) × VIP(1.2)     capped at 10
-            Potion: +0.5 or +1.0; ServerBoost: +1.0 from the product (sold as "+100% Server Luck", not "×2") plus +0.25 from a Mega-Pod, capped at +1.0 together; owned by `LiveOps` (`paidLuckUntil`, `megaPodLuckUntil`, sent in `State`); another product grant extends the end time by 15 min, at most 60 min remaining, never stacking above +1.0
+            Potion: +0.5 or +1.0; ServerBoost: +1.0 from the product (sold as "+100% Server Luck", not "×2") plus +0.25 from a Mega-Pod, adding up to +1.25 together; owned by `LiveOps` (`paidLuckUntil`, `megaPodLuckUntil`, sent in `State`); another product grant extends the end time by 15 min, at most 60 min remaining, never stacking above +1.0
 weights   = base chance × FinalLuck for Legendary, Mythic and Secret; Rare and Epic keep their base chance
 odds      = weights / sum(weights)      (sums to exactly 100% at every luck value; self-tested)
 ```
@@ -63,7 +63,7 @@ Rolling: `RollTrait {uid}` spends a scroll and stores the result in `PendingTrai
 - Each owned hero is one entry `{uid, heroId, shiny, stars, trait}`; `uid` comes from a per-player counter `NextHeroUid`. Squad and Dojo store uids, never list positions.
 - Every hero grant (summon, FTUE Epic, Starter Pack, login day 7) goes through one `addHero(heroId, shiny)` path. A duplicate (same `heroId` **and** same shiny flag) adds an **Awakening star** (+25% bonus per star, max 5). A shiny and a normal copy are separate entries. After 5 stars, a copy converts to Gems: Rare 10, Epic 25, Legendary 50, Mythic 150, Secret 500 (`dupe_overflow_gems`).
 - A `heroId` this server does not know (added by a newer update) is kept in the save but ignored with 0 bonus: every reader of `Heroes.luau` (`Formulas.heroBonus`, `Combat.ultimate`, the Dojo, `LaneView`) checks `Heroes[heroId]` first and skips it (no Ultimate, no Dojo slot, a plain stand-in look).
-- A new entry (not a star merge or overflow) joins the squad by itself while it has a free slot (3, or 4 with +1 Squad Slot). Storage holds 100 entries (no unbounded arrays in saves); at 100, a new entry converts to its overflow Gems instead (duplicates of owned entries still add stars). With merging, 11 launch heroes fill at most 22 entries; the cap matters only after many Saturday heroes.
+- A new entry (not a star merge or overflow) joins the squad by itself while it has a free slot (3, or 4 with +1 Squad Slot); a Starter Pack or day-7 hero that is stronger than the weakest squad member replaces it when the squad is full. Storage holds 100 entries (no unbounded arrays in saves); at 100, a new entry converts to its overflow Gems instead (duplicates of owned entries still add stars). With merging, 11 launch heroes fill at most 22 entries; the cap matters only after many Saturday heroes.
 - The **Dojo auto-fills** with the 6 strongest heroes not in the squad (highest HeroBonus first, then lowest uid, the same order the simulator uses); there is no Dojo menu. The simulator models all of this (sim v4).
 
 ## Launch roster: 11 heroes (round 2 cut from 12; zoom-out asked for 6, design review for 16–20)
@@ -88,4 +88,4 @@ Names are working names until the search check above. The roster is [3, 2, 3, 2,
 
 ## Look (round 2: 6 of 7 reviewers chose Part rigs; final choice waits for the art research)
 
-One shared chibi rig built from Parts (head, torso, 4 limbs, a hair accessory, 7 parts, as in 12). Hair is one of 8 shared Part models in `ReplicatedStorage.Assets.Hair` (spiky, ponytail, hood, horns, bob, crown, braid, cap), named by key in the hero row and tinted with the palette, so a Saturday hero needs no new model. Heroes differ by palette, a hair model, and Trail/ParticleEmitter colours; Shiny swaps the particles. This keeps the art pipeline inside Studio (no Blender). The art research report may change this; see [12-art-style.md](12-art-style.md).
+One shared chibi rig built from Parts (head, torso, 4 limbs, a hair accessory, 7 rig parts plus a shared hair model, at most 20 parts, as in 12). Hair is one of 8 shared Part models in `ReplicatedStorage.Assets.Hair` (spiky, ponytail, hood, horns, bob, crown, braid, cap), named by key in the hero row and tinted with the palette, so a Saturday hero needs no new model. Heroes differ by palette, a hair model, and Trail/ParticleEmitter colours; Shiny swaps the particles. This keeps the art pipeline inside Studio (no Blender). The art research report may change this; see [12-art-style.md](12-art-style.md).

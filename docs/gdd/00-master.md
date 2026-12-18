@@ -36,6 +36,24 @@ Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/ec
 6. No fake near-miss sounds or fake timers ([07](07-audio.md), [06](06-ux-hud-offers.md)).
 7. Every number lives in `economy.json` and is simulated before it ships.
 8. Weekly Saturday updates; code for weeks 1–2 is built before launch, later code is specified first and built 2 weeks ahead ([08](08-liveops-events.md)).
+9. **The GrassChopper edge stays** (below): every change is checked against the 8 guardrails before it ships.
+
+## The edge: what we keep from GrassChopper (decided 2026-12-18)
+
+Roblox already has grass games: +1 Cut Grass Adventure (82.4M visits), Cut Grass! (32.7M) and Grass Cutting Incremental (30.4M), all 3D fields where you mow, unlock areas and grow stats with no risk ([market research](../research/market-2026-12.md)). None of them is a side-view delve with a breath meter. GrassChopper (Steam, 2-person indie) hooked players with a tense push-and-retreat loop, and that loop is our edge. The 8 guardrails below protect it; a reviewer or builder who finds a change that breaks one must flag it as a Blocker.
+
+| # | Guardrail (GrassChopper feel) | Where it lives | Test |
+|---|---|---|---|
+| 1 | **Every delve risks the bag.** Running out of Spore loses 100% of the unbanked bag. Keep Loot (29 R$) is the only way back, and no pass, Gem item or upgrade removes the loss (before the first bank it is free, in the FTUE only). | 01, 05 | a passes-owning bot still loses its bag at Spore 0 |
+| 2 | **Deeper pays more and drains faster.** `ColumnCoins` and Spore drain both grow with depth, so the deepest metre is the best and the riskiest; the HUD shows depth and the bag at all times. | 02, 06 | coins per column and drain per second rise every metre in `Formulas` self-tests |
+| 3 | **"One more metre" is a real choice.** The walk back is never free: Recall above 30% Spore needs a 2.5 s still hold, below 30% costs 25% of the bag. No instant teleport home is sold. | 01, 05 | no product grants a free Recall |
+| 4 | **Cutting is the main verb and must feel good.** Dense columns, hit-stop, chunk particles, combo pitch, a coin pop on each kill, and every upgrade visibly changes the cut (width, blade glow, damage numbers). | 02, 07, 12 | the first upgrade at 24 s is visible on screen |
+| 5 | **The jungle fights back.** Columns regrow, thorn waves force jumps, hanging thorns punish careless jumps, pods reward good ones. | 02 | hazards are on from 40 m |
+| 6 | **A root boss guards every zone.** A zone opens only by killing its boss with the weak-point Slam; no coins, Gems or Robux skip a boss. | 02, 04 | no product or upgrade sets `ZoneCleared` |
+| 7 | **Risk-free income stays a side dish.** Offline Dojo is about 0.24× active income and never more than half of what was banked; Auto-Delve pays 50% coins, no Gems, turns off after 2 hazard hits, and ships after the soft launch. | 01, 04 | sim: offline ÷ active median ≤ 0.25 at 60 min a day, ≤ 0.5 at 10 and 20 min |
+| 8 | **Short, tense loops.** A delve lasts 25 s at the start and about 1–3 min later; the first vine starts at the hub edge (x = 0). | 01, 04 | first bank inside the first minute |
+
+What we add that GrassChopper lacks: phones and consoles on day one, jumping with a purpose, no skill-tree panning, Robux-free fairness on every gate, heroes and Rebirth for weeks of play, and weekly updates. What we never add: an open mowing field, coin-bought area gates, egg-hatching pets as the main progression (heroes boost the cut; they never cut for the player), AFK zones, or tap-to-collect clickers.
 
 ## Key numbers (sim v10, median bot, 60 min a day, no purchases)
 

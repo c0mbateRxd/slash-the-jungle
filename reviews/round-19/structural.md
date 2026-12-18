@@ -1,0 +1,29 @@
+# Round 19 Review — Structural (Mode: BRAINSTORM)
+
+## 1. Major — `design_draft.md` (#20 `Bootstrap`) vs `09-tech-architecture.md` (`InitState`) & `04-economy-progression.md`: FTUE Epic reveal state gate mismatch
+- **Issue:** `09-tech-architecture.md` gates the join-time pending FTUE Epic reveal on `FtueEpicGranted and not FtueEpicRevealed and FirstBankDone`. `design_draft.md` #20 omits `and FirstBankDone`, checking only `FtueEpicGranted and not FtueEpicRevealed`. If a player receives the 45 s Epic and disconnects before their first bank, following `design_draft.md` #20 plays the reveal on rejoin before `FirstBankDone`, breaking the FTUE sequence in `04-economy-progression.md` and `06-ux-hud-offers.md`.
+- **Fix:** Update `design_draft.md` #20 (`Bootstrap`) to require `FtueEpicGranted and not FtueEpicRevealed and FirstBankDone`.
+
+## 2. Major — `design_draft.md` (#15 `Economy`) vs `04-economy-progression.md` (`Rebirth`) & `01-core-loop.md`: In-memory `Spore` / `SporeCap` desync on `Rebirth` and `Lungs` changes
+- **Issue:** `Rebirth` resets `Upgrades.lungs` to 0 (dropping `SporeCap` from `25 + 4 × L` back to `25` s, or `37.5` s with Deep Lungs), and `01-core-loop.md` specifies Spore refills instantly in the hub. `design_draft.md` #15 lists `Lane.clearKeepLoot` and turning Auto-Delve off on `rebirth`, but specifies no `Lane` call to reset in-memory `spore` to the new `SporeCap(0)` (nor to refill `spore` when `buyUpgrade("lungs")` or a `deep_lungs` pass purchase raises `SporeCap` in the hub). Without this, `Lane` retains pre-Rebirth `spore` until the next hub return.
+- **Fix:** Add `Lane.syncSporeCap(player)` (sets `spore = SporeCap(lungs, deepLungs)` while `serverX <= 0`) and call it from `Economy.rebirth`, `Economy.buyUpgrade("lungs")`, and `Receipts` on `deep_lungs` grant.
+
+## 3. Major — `09-tech-architecture.md` (`Folder layout`) & `design_draft.md` (#5 `Zones.luau`) vs `12-art-style.md` (`Palette by zone`): Undefined `Zones.luau` schema and mixed keys
+- **Issue:** `09-tech-architecture.md` states `Zones.luau` holds `names, colours and asset ids per zone only`, `design_draft.md` #5 defines `{[id] = {name, colors (hex from GDD 12), assetIds}}`, and `design_draft.md` #20 requires `Zones.hub` plus integer keys `1..#zones`. Neither file defines the keys inside `colors` (Hub has wood, moss, and a sunset gradient; Zones 1–2 have ground/vine, accent, and two background layers) or `assetIds` (bosses are loaded from `ReplicatedStorage.Assets.Boss<zone>`). A builder cannot implement `Zones.luau` or `LaneView.luau` without inventing this schema.
+- **Fix:** Specify the exact `Zones.luau` schema in `design_draft.md` #5 (`colors = {ground, vine, accent, skyTop, skyBottom, bgFar, bgNear}`, `assetIds = {boss?}`) and separate `Zones.hub` from `Zones.zones[1..#zones]` (avoiding mixed string/integer keys in one table).
+
+## 4. Major — `12-art-style.md` (`Direction`) vs `03-heroes-summons.md` (`Look`): Hero rig part count and `Weld` vs `CFrame` posing contradiction
+- **Issue:** `03-heroes-summons.md` describes the shared chibi rig as `(head, torso, 4 limbs, a hair accessory, 7 parts, as in 12)`. `12-art-style.md` specifies `HumanoidRootPart, Torso, Head, 4 limbs; no Motor6D, no Humanoid` with `welds`, which is already 7 parts before any multi-part hair tuft (`≤ 20 Parts`). Additionally, `12-art-style.md` says `Fx poses them by CFrame`, which conflicts with welded limbs (`WeldConstraint` moves the whole assembly; `Weld` overrides `Part.CFrame` unless `Weld.C0` is animated).
+- **Fix:** Standardize in `12-art-style.md` and `03-heroes-summons.md`: `7 base parts + hair model (≤ 20 parts total)`, welded to `HumanoidRootPart` via `Weld`s whose `C0` `Fx` updates for poses while moving `HumanoidRootPart.CFrame` to follow.
+
+## 5. Minor — `design_draft.md` (#12 `PlayerData`) vs `09-tech-architecture.md` (`State`): Omitted one-shot key `outOfSpore`
+- **Issue:** `09-tech-architecture.md` and `01-core-loop.md` specify both `recall` and `outOfSpore` as one-shot `State` keys (flushed immediately, never cached). `design_draft.md` #12 mentions only `one-shot recall at once`, omitting `outOfSpore`.
+- **Fix:** Update `design_draft.md` #12 to list both `recall` and `outOfSpore` as one-shot keys flushed immediately.
+
+## 6. Minor — `design_draft.md` (#23 `Hud` / `Panels`) & `06-ux-hud-offers.md`: Unspecified panel module list and hub-return queue owner
+- **Issue:** `design_draft.md` #23 groups UI under `Panels/*.luau` (naming only `DailyShop` and `Index`) without listing the remaining panel modules, `ScreenGui` layering (`CoreUISafeInsets`), or which module owns the sequential hub-return queue (`JoinCard` → `FTUE Epic reveal` → `KeepLoot` → `StarterCard` → `Upgrades` auto-open). `OfferRules.luau` is stateless and does not sequence queued cards.
+- **Fix:** Enumerate the `src/client/Panels/` modules in `design_draft.md` #23 and assign the hub-return modal queue and `cardOpen` lock to `Hud.luau`.
+
+## 7. Minor — `09-tech-architecture.md` (`Events.luau`, `UpdateSetting`) & `01-core-loop.md`: Config and wording drift
+- **Issue:** `09-tech-architecture.md` omits `codes = {}` and `notes = {version = 0, text = ""}` from `Events.luau`'s summary (present in `design_draft.md` #5 and `08-liveops-events.md`); `01-core-loop.md` / `09-tech-architecture.md` keep squad visual constants (`2` studs apart, `0.8` s attack) only in prose rather than `Economy.json` (Locked Decision 7); and `UpdateSetting` in `09-tech-architecture.md` redundantly states both `skipBelow integer 1–3` and `clamped to 3 without the skip pass`.
+- **Fix:** Sync `Events.luau` keys in `09-tech-architecture.md`, add `squad_spacing_studs: 2` and `squad_visual_attack_s: 0.8` to `Economy.json`, and simplify `UpdateSetting` to `skipBelow integer 1–3 (clamped to 3; control hidden when Skip Summon Animation is owned)`.

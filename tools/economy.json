@@ -204,10 +204,10 @@
   "thorn_height_studs": 2.5,
   "thorn_spore_loss_s": 4,
   "thorn_warn_s": 0.8,
-  "hanging_spacing_m": 18,
+  "hanging_spacing_m": 20,
   "hanging_height_studs": 7,
   "hanging_spore_loss_s": 4,
-  "hanging_start_m": 109,
+  "hanging_start_m": 112,
   "hanging_trigger_root_studs": 5,
   "ground_y_studs": 0,
   "thorn_jump_window_s": 0.45,
@@ -468,5 +468,7 @@
   "cut_trail",
   "title_tag",
   "vine_skin"
- ]
+ ],
+ "squad_spacing_studs": 2,
+ "squad_visual_attack_s": 0.8
 }

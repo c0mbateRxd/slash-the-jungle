@@ -37,3 +37,6 @@ offline Dojo income / previous day's active income: median 0.50, p90 0.50
 boss2_r0   p10    44.1  median    58.9  p90    63.8 min   (reached by 30/30)
 rebirth5   p10   212.3  median   232.6  p90   256.6 min   (reached by 30/30)
 offline Dojo income / previous day's active income: median 0.50, p90 0.50
+== owned=extra_slot (added round 19; the sim now gives the bot a 4th squad slot with this pass)
+boss1_r0   p10    13.3  median    17.0  p90    18.8 min   (reached by 30/30)
+rebirth5   p10   309.2  median   348.9  p90   375.5 min   (reached by 30/30)

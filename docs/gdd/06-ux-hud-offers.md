@@ -104,7 +104,7 @@ Roblox's guidance prefers a shop players open themselves over interruptions, and
 | 5 | 45 s | Ryo Thunderstep joins the squad as lead (scripted) | a small top-bar toast only; the full reveal plays at the first bank |
 | 6 | first bank | +50 Gems; Upgrades panel opens by itself; Summon, Squad and Shop buttons appear (hidden until `FirstBankDone`) | the arrow points at the affordable card |
 | 7 | first upgrade bought (server-set) | the Summon button gets its red dot | red dot (free to claim = allowed) |
-| 8 | < 3:00 | second summon done (any summon or free summon after the first bank while `FtueStep` < 8; server-set) | the new hero joins an empty squad slot by itself (any new hero does while a slot is free) |
+| 8 | < 3:00 | first real summon done (the second hero; the Epic at 45 s is a grant). Server-set steps also only move forward. FTUE out-of-Spore runs do not count toward the Deep Lungs streak. (any summon or free summon after the first bank while `FtueStep` < 8; server-set) | the new hero joins an empty squad slot by itself (any new hero does while a slot is free) |
 
 Each step is an `ftue_step` event ([10](10-launch-analytics.md)).
 
