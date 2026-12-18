@@ -75,6 +75,8 @@ First upgrade 24 s · zone 1 boss 17.0 min · 1B coins 32.7 min · zone 2 boss 1
 | Open Cloud | Roblox's web API, used here to edit the `LiveOps/Schedule` DataStore key without publishing |
 | Reconcile | ProfileStore's method that fills keys missing from a saved profile with the template's defaults |
 | Goldfish | a reviewer agent started with no memory of the design discussion (EGM method) |
+| Blade Tier | the damage step multiplier gained for each zone boss cleared in this life (02) |
+| Rootgod | working name of a possible rarity above Secret in a later update (03); not in V1 |
 | AFS X | Anime Fighting Simulator X, a Roblox game removed after a copyright claim (cited in 11) |
 | Sol's RNG, Blox Fruits, Bee Swarm | top Roblox games whose systems are cited as evidence |
 | ALS | Anime Last Stand (Roblox tower defense) |

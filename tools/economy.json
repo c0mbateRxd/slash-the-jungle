@@ -354,7 +354,8 @@
   "state_hz": 10,
   "lane_delta_hz": 5,
   "megapod_state_hz": 5,
-  "cut_reject_log_s": 10
+  "cut_reject_log_s": 10,
+  "default_remote_per_s": 5
  },
  "receipt_wait_s": 15,
  "owned": [],
@@ -435,5 +436,6 @@
  "camera": {
   "depth_studs": 24,
   "lead_studs": 6
- }
+ },
+ "best_depth_push_s": 1
 }

@@ -43,7 +43,7 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Cut Awakening stars from V1 (zoom-out) | duplicate merging is the standard in the hero games we copy (AV, APL) and it removes duplicate menus; the simulator now models it |
 | Defer traits and Trait Scrolls (zoom-out) | traits are a proven repeat purchase (AV's reroll model); V1 traits were simplified to one number each instead |
 | Cut the `LiveOps/Schedule` poller (zoom-out) | Admin Abuse events without republishing are part of the weekly cadence; it is one `pcall`ed read every 5 min |
-| Starter Pack at the first bank instead of the zone 1 boss (inventive) | a reward moment converts better than an interruption at minute 2, and the boss at ~13.5 min still lands inside the first session |
+| Starter Pack at the first bank instead of the zone 1 boss (inventive) | a reward moment converts better than an interruption at minute 2, and the boss at ~17 min (sim v8) still lands inside the first session |
 | Auto-Delve fuelled by active play (inventive) | adds a timer and HUD state; the flat 50% rate is simpler and measured by `is_auto` |
 
 ## Rejected in round 4
@@ -109,7 +109,7 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 
 | Proposal | Decision |
 |---|---|
-| Delete `OfferRules.luau` (zoomout, again) | kept (round 9 reason); its rules now name `ctx` and which cards are exempt from the 5-min gap |
+| Delete `OfferRules.luau` (zoomout, again) | kept (round 9 reason); its rules now name `ctx` (round 12 removed the 5-min gap) |
 | A separate `ClientNotice` remote for one-shot messages (structural) | `State` marks `recall` and `offer` as one-shot keys instead; no new remote |
 | Per-hero palette hexes and hair shapes in the GDD (readiness) | left to the M3 art pass inside the 12 budget (≤ 20 parts, rarity colour as accent); they change no rule or number |
 
@@ -123,3 +123,11 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Reject hazard immunity after 1.2 s airborne (inventive) | not added: the stakes (4 s Spore, ≤ 15 Gems a pod) are an accepted risk (02) |
 | Set `StarterPack.shownUtc` when the server sends the offer (design) | kept on `offer_view`: a player who disconnects before seeing it should still get the full 24 h |
 | Hold the player in the hub while a Keep Loot bag is pending (round 11) | replaced: `LastKeepLootBag` lets a late receipt pay after a decline, so nothing blocks movement or Rebirth |
+
+## Rejected or narrowed in round 13
+
+| Proposal | Decision |
+|---|---|
+| A `ClientEvent` kind for "join card closed" (comprehension) | not needed: the server sends the pending reveal right after `InitState` and the client holds it until the card closes |
+| `MegaPodAction {action = "carry"}` with a button (from round 10) | replaced: the server assigns the carrier by distance, so the HUD keeps 3 buttons |
+| Fixed `StarterCharacter` rig (comprehension) | players keep their avatars; R15 with default scales plus a computed `HipHeight` gives the fixed root height |

@@ -62,8 +62,8 @@ Rolling: `RollTrait {uid}` spends a scroll and stores the result in `PendingTrai
 
 - Each owned hero is one entry `{uid, heroId, shiny, stars, trait}`; `uid` comes from a per-player counter `NextHeroUid`. Squad and Dojo store uids, never list positions.
 - Every hero grant (summon, FTUE Epic, Starter Pack, login day 7) goes through one `addHero(heroId, shiny)` path. A duplicate (same `heroId` **and** same shiny flag) adds an **Awakening star** (+25% bonus per star, max 5). A shiny and a normal copy are separate entries. After 5 stars, a copy converts to Gems: Rare 10, Epic 25, Legendary 50, Mythic 150, Secret 500 (`dupe_overflow_gems`).
-- A `heroId` this server does not know (added by a newer update) is kept in the save but ignored with 0 bonus.
-- Storage holds 100 entries (no unbounded arrays in saves); at 100, a new hero converts to its overflow Gems instead. With merging, 8 launch heroes fill at most 16 entries; the cap matters only after many Saturday heroes.
+- A `heroId` this server does not know (added by a newer update) is kept in the save but ignored with 0 bonus: every reader of `Heroes.luau` (`Formulas.heroBonus`, `Combat.ultimate`, the Dojo, `LaneView`) checks `Heroes[heroId]` first and skips it (no Ultimate, no Dojo slot, a plain stand-in look).
+- Storage holds 100 entries (no unbounded arrays in saves); at 100, a new entry converts to its overflow Gems instead (duplicates of owned entries still add stars). With merging, 8 launch heroes fill at most 16 entries; the cap matters only after many Saturday heroes.
 - The **Dojo auto-fills** with the 6 strongest heroes not in the squad (highest HeroBonus first, then lowest uid, the same order the simulator uses); there is no Dojo menu. The simulator models all of this (sim v4).
 
 ## Launch roster: 8 heroes (round 2 cut from 12; zoom-out asked for 6, design review for 16–20)
