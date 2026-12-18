@@ -4,4 +4,5 @@
 - Every pure module (Formulas, SummonOdds, Format, DataSchema migrations) ships with an assert self-test run in Studio.
 - Numbers change only in tools/economy.json until M1, which moves it to src/shared/Config/Economy.json (econ_sim.py then reads that path; never keep two copies); rerun `python tools/econ_sim.py 30 10` plus `play_min_per_day=20` and `=10` after any change and paste the result into the commit message.
 - Check every change against the 8 edge guardrails in docs/gdd/00-master.md; breaking one is a Blocker.
+- Debugging: find the root cause before any fix (reproduce, read the error, one change at a time; after 3 failed fixes, stop and question the design). Never report done without fresh check output.
 - Log every mistake and its rule in docs/LESSONS.md.
