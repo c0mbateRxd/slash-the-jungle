@@ -220,3 +220,15 @@ Adopted: Recall becomes a red-Spore rescue only (Opus B1: a full-bag 2.5 s hold 
 | RTT-adaptive slack, MegaPod opt-in carry, MemoryStore shards (Ultra 2, 4, 5) | rejected: the M1 lag test decides slack; Mega-Pod is M5; 50K CCU is about 4,200 servers × 2 KB per 10 min ≈ 0.9 MB a minute, far under 25 MB |
 | Price and pass changes: Lucky split, VIP ×1.5, Daily Shop Epic 300 Gems, storage 200 (Ultra 7–9, 12) | rejected: author rule, no economy changes in the final review; revisit with soft-launch data |
 | `delve_end.zone` off by one (DeepSeek 5) | not a bug: `ceil(runMaxX)` is the column index, and column 100 spans 99–100 m in zone 1 |
+
+## Economy proposals re-tested on merit after the final review (sim v11)
+
+| Proposal | Sim or maths | Decision |
+|---|---|---|
+| VIP luck ×1.2 → ×1.5 at 299 R$ (Nemotron Ultra, narrowed) | VIP Rebirth 5 335.6 → 316.0 min (−14%); all three passes 200.3 → 191.3 | ADOPTED: fixes the weakest pass at no price change |
+| VIP + 10% coins at 399 R$ | 301.6 min; all three 182.6 (about day 3 for payers) | rejected: price rise and faster content burn for payers |
+| Lucky ×1.5 at 199 R$ | 330.8 vs 323.6 for ×2 at 449 | rejected: Lucky sells rarer heroes (Mythic 0.55% → 1.04%), and a cheaper price is a guess until soft-launch sales data |
+| Dojo cap 0.5 → 0.35 | 10 min a day: Rebirth 5 226 → 246 min | rejected: slows the casual players retention depends on |
+| Free summons 2 → 1 a day | Rebirth 5 366 → 363, zone 2 boss 105.5 → 109 | no change: within noise |
+| Daily Shop Epic 800 → 300 Gems | a chosen Epic costs about 500 Gems by summoning (20% Epic, 2 Epics, 50 a pull) | rejected: 300 would undercut summons |
+| Shiny Secret announcements never fire | the threshold is 1 in 1M; every Secret (1 in 10,000) is announced | not a bug |
