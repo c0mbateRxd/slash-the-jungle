@@ -96,3 +96,11 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Global announcements with a MemoryStore lock (from round 3) | moved out of V1: no V1 summon reaches 1 in 100M, so the code would never run |
 | Rewarded-video Keep Loot (from round 2) | moved out of V1: Roblox ads need 2,000 monthly visitors, which a new game does not have at launch |
 | Delve seed for pods and hanging thorns (round 7) | removed: both sit at fixed positions, so nothing used the seed |
+
+## Rejected or narrowed in round 10
+
+| Proposal | Decision |
+|---|---|
+| Move boss HP and the weak-point clock from `Lane` into `Combat` (structural) | kept in `Lane`: one writer for lane state (round 8); the offer triggers moved to `Economy` instead, through `Lane` signals |
+| Slam take-off delay in `Input` (design) | not needed: Slam is a new Jump press while in Freefall, and the first press happens on the ground |
+| Separate `regrown` skip for the client only (comprehension) | the server also skips regrown columns while Auto is on, so a modified client gains nothing |

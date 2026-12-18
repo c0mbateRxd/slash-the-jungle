@@ -31,6 +31,7 @@ All touch targets are at least 44 × 44 px with at least 8 px between them (rese
 - **In the lane** only the top bar and the three combat buttons show. Menu buttons hide, so nothing can be tapped by mistake mid-run.
 - **In the hub** the 4 menu buttons appear on the right edge, and the **Upgrades panel opens by itself** as a side panel after each bank (not a pop-up; it collapses with one tap and stays collapsed if the player collapses it twice). Bank → buy an upgrade = 1 tap.
 - **More [≡]** drawer: Settings, Codes, Index (hero collection), Update notes (text from `LiveOps/Schedule` `notes {version, text}`; red dot when `version` is newer than `Settings.notesSeen`). (Quests are cut from V1; round 4.) APL puts its secondary items in a "More" menu; DevForum creators report cluttered mobile HUDs using 40–50% of the screen.
+- Active boosts (potions, Server Luck, Blood Bloom, live events) show as small timer chips under the top-bar currencies. The Index is a grid of hero cards: unowned heroes as silhouettes, owned ones with shiny and star badges.
 - `ScreenGui.ScreenInsets = CoreUISafeInsets` on every interactive ScreenGui, so nothing sits under a notch or the Roblox menu.
 
 ### Tap counts **[TARGET]**
@@ -38,7 +39,7 @@ All touch targets are at least 44 × 44 px with at least 8 px between them (rese
 | Task | Taps |
 |---|---|
 | Bank, then buy an upgrade | 1 |
-| Summon ×1 or ×10 | 2 (Summon → ×1/×10) |
+| Summon ×1 or ×10 | 2 (Summon → ×1/×10; the panel has Gem ×1 and ×10 and Crystal ×1 and ×10 buttons, the Crystal ones hidden for restricted players) |
 | Equip a hero into the squad | 2 (Squad → tap hero; the best hero is auto-suggested) |
 | Buy a pass | 2 + Roblox's own confirm |
 
@@ -67,7 +68,7 @@ Chosen from what the top games offer and what players ask for most (separate vol
 | Hide other players' heroes (`hideOtherHeroes`) | off | PS99 "Show Other Pets" |
 | Damage numbers (`dmgNumbers`) | on | Blox Fruits "Damage Counter" |
 | Screen shake and hit-stop (`shake`) | `"auto"` = follows `GuiService.ReducedMotionEnabled`; or on/off | Roblox reduced-motion guidance |
-| Skip summon animation below (`skipBelow`) | 4 (Legendary) | Sol's RNG "cutscene skip rarity"; Mythic and Secret always play |
+| Skip summon animation below (`skipBelow`) | 3 (rarity ids: 1 Rare, 2 Epic, 3 Legendary, 4 Mythic, 5 Secret; reveals below 3, Rare and Epic, are skipped) | Sol's RNG "cutscene skip rarity"; free players can set at most 3 (`skip_below_free_max`), so Legendary, Mythic and Secret always play; the Skip Summon Animation pass skips every reveal |
 | Show other players' rare pulls (`showAnnounce`) | on | turns off server announcements for that player only |
 
 The Squad panel shows a one-line Dojo summary ("Dojo: 6 heroes · 1.2M an hour") so players can see what the auto-filled Dojo earns. The game also reads `GuiService.PreferredTextSize` (scales text through the StyleSheet) and `GuiService.PreferredTransparency` (multiplies panel background transparency). Language: Roblox automatic translation (AutoLocalize) only in V1.
@@ -76,20 +77,20 @@ The Squad panel shows a one-line Dojo summary ("Dojo: 6 heroes · 1.2M an hour")
 
 Roblox's guidance prefers a shop players open themselves over interruptions, and allows timed offers only with true timers. Value-triggered offers convert about 3.2× time-triggered ones (a mobile figure, secondhand, not Roblox data). Our rules:
 
-1. **One screen at join**, and it is never an offer: Dojo earnings (already credited) + the daily login reward (+ VIP Gems) on one card with one "Collect" button. The card is skipped when there is no Dojo income and no login reward ready, and always in the player's first session, so it never covers the FTUE; the login streak starts with the next session's card. After the card, a saved `PendingKeepLootBag` > 0 opens the Keep Loot screen, and a saved `PendingTrait` opens the trait confirm. Update notes appear as a red dot on More, not a pop-up.
+1. **One screen at join**, and it is never an offer: Dojo earnings (already credited) + the daily login reward (+ VIP Gems) on one card with one "Collect" button. The card is skipped when there is no Dojo income and no login reward ready, and while `FirstBankDone` is false, so it never covers the FTUE (even after a rejoin); until then `loginReady` is false and `Claim {what = "login"}` is rejected, and the login streak starts with the first card after that. After the card, a saved `PendingKeepLootBag` > 0 opens the Keep Loot screen, and a saved `PendingTrait` opens the trait confirm. Update notes appear as a red dot on More, not a pop-up.
 2. **Offers only at decision points**, shown as one card inside a screen that appears anyway:
 
 | Trigger (the screen already open) | Card | Limit |
 |---|---|---|
 | Out-of-Spore screen, bag > 0 | Keep Loot 29 R$ | every time; it is the screen's choice, so the 5-min gap does not apply |
-| Out of Spore 3 times in a row, the deepest and shallowest of the 3 within 10 m (a bank or Recall in between resets the count) | Deep Lungs pass card on the same screen (replaces nothing; Keep Loot stays); the streak is counted by the server in `Lane.outOfSpore`, which sets `LastLungsOfferUtc` and sends `offer = "lungs"` | once a day **[TUNE]** |
-| First return to the hub (or join) after the first zone 1 boss kill, at least 60 s after join, while `StarterPack.shownUtc` = 0 and not bought (the boss itself shows only a toast in the lane); not held back by the 5-min gap | Starter Pack 49 R$ with a real 24 h timer; the server sets `StarterPack.shownUtc` at that moment and sends `offer = "starter"` in `State` | once per account |
+| Out of Spore 3 times in a row, the deepest and shallowest of the 3 within 10 m (a bank or Recall in between resets the count) | Deep Lungs pass card on the same screen (replaces nothing; Keep Loot stays); the streak is counted by the server in `Economy` (from `Lane.onOutOfSpore`), which sends `offer = "lungs"`; `LastLungsOfferUtc` is set only when the client reports `ClientEvent {kind = "offer_view", value = "lungs"}`; it is the screen's own card, so the 5-min gap does not apply | once a day **[TUNE]** |
+| First return to the hub (or join) after the first zone 1 boss kill, at least 60 s after join, while `StarterPack.shownUtc` = 0 and not bought (the boss itself shows only a toast in the lane); not held back by the 5-min gap | Starter Pack 49 R$ with a real 24 h timer; `Economy` sends `offer = "starter"` in `State` (on hub return, or from a timer 60 s after join if the boss was already killed) and the client opens the card by itself; `StarterPack.shownUtc` is set when the client reports `offer_view` = starter | once per account |
 | Upgrades panel when no card is affordable after 3 banks in a row | 2× Coins pass card at the bottom of the panel | once per session **[TUNE]** |
 | Summon screen (its header shows the Crystal balance) | Crystal packs in a strip under the summon buttons (hidden for restricted players) | always there; it is the shop |
 
-3. Offers that are saved (Starter Pack, Deep Lungs) are decided by the server as above. The rest ("3 banks in a row", "Upgrades panel collapsed twice") is kept for the session only, in the client's `Hud` module, and passed to the pure `OfferRules.canShow(trigger, ctx)`; the Starter Pack and the once-a-day Deep Lungs card are saved (`StarterPack`, `LastLungsOfferUtc`).
-4. **Never during a delve, never covering the combat buttons, never more than one product card per 5 minutes outside the shop [TUNE].** Every card closes with one tap on a 44 px ×.
-5. **Shop** is a destination: passes, Crystals, potions, Server Luck, Trait Scrolls; season pass from update 3.
+3. Offers that are saved (Starter Pack, Deep Lungs) are decided by the server as above. On a hub return the order is: Keep Loot screen, then the Starter Pack card, then the auto-opening Upgrades panel, each waiting for the one before to close. The rest ("3 banks in a row", "Upgrades panel collapsed twice") is kept for the session only, in the client's `Hud` module, and passed to the pure `OfferRules.canShow(trigger, ctx)`; the Starter Pack and the once-a-day Deep Lungs card are saved (`StarterPack`, `LastLungsOfferUtc`).
+4. **Never during a delve, never covering the combat buttons, never more than one product card per 5 minutes outside the shop [TUNE].** Every card closes with one tap on a 44 px ×; closing the Keep Loot screen with × is the same as declining (`KeepLoot {choice = "decline"}`).
+5. **Shop** is a destination: passes, Crystals, potions, Server Luck, Trait Scrolls; season pass from update 3. The daily shop (08) is a "Daily" tab inside Shop, shown while `daily_shop` is enabled (no red dot: it costs Gems).
 6. **Timers are real** (no reset countdowns), as Roblox policy requires. Purchases cannot complete in the first 60 s in-experience (Roblox), which the rules above already respect.
 
 ## FTUE (first 3 minutes), screen by screen

@@ -27,7 +27,7 @@ Basis: the additive squad bonus copies Pet Simulator 99's `X × (1 + Y + Z)`. Ex
 ```
 ColumnHP(d)    = 60 × 1.091^d
 ColumnCoins(d) = 15 × 1.0745^d × (1 + d / 25)
-BossHP(zone)   = 80 × ColumnHP(100 × zone)
+BossHP(zone)   = 80 × ColumnHP(100 × zone)   (d = 100 × zone, as in the simulator; in `Formulas` that is 80 × `columnHp(100 × zone + 1)`)
 SporeDrain(d)  = (1 + d / 40) × zones[i].drain_mult per second, only while x > 0 (Spore refills instantly in the hub)
 SporeCap       = (25 + 4 × Lungs) × DeepLungs(1.5 with the pass)  seconds
 CoinsPaid      = ColumnCoins(d) × (1 + 0.5 × Rebirths) × Coins2x(2 with the pass) × (1 + 0.10 × friends in server, max +0.30) × yieldMult (events) × AutoDelve (0.5 while on)
@@ -40,13 +40,13 @@ Coins grow more slowly than HP (1.0745 against 1.091 per metre). Going deeper th
 
 ## Ultimates (`economy.json` → `ultimate`)
 
-The lead hero's Ultimate charges 1% per column cut (100 cuts; regrown columns count). Charge is kept through Recall, banking and squad changes, and reset by Rebirth; it grows only while the squad has a lead hero, Ultimate hits give no charge, and an Ultimate is rejected in the hub (`serverX` ≤ 0). Damage = template multiplier × rarity multiplier × SwingDamage, applied once to every column in range (a boss in range takes it × cut width, like a swing).
+The lead hero's Ultimate charges 1% per column cut (100 cuts; regrown columns count). Charge is kept through Recall, banking and squad changes, and reset by Rebirth; it grows only while the squad has a lead hero, Ultimate hits give no charge, Slam column cuts charge 1% each like swings, only swings roll Crit (Slams and Ultimates never crit), and an Ultimate is rejected in the hub (`serverX` ≤ 0). Damage = template multiplier × rarity multiplier × SwingDamage, applied once to every column in range (a boss in range takes it × cut width, like a swing).
 
 | Template | Effect | Heroes |
 |---|---|---|
 | slash | 4× on all columns within 12 m ahead | Kenta, Hayate |
 | projectile | 4× on all columns within 20 m ahead | Yuki |
-| dash | moves the player up to 10 m forward, dealing 3× to each column in order and stopping at the first column that survives or at a boss wall; the server moves `serverX` and the character's CFrame there, and hazards cannot hit the player during the 0.5 s dash grace | Ryo; Rootking Eon dashes 15 m (about the visible lane) |
+| dash | moves the player up to 10 m forward, dealing 3× to each column in order and stopping at the first column that survives or at a boss wall (a living boss there takes the dash's 3× × cut width once); the server moves `serverX` and the character's CFrame there, and hazards cannot hit the player during the 0.5 s dash grace | Ryo; Rootking Eon dashes 15 m (about the visible lane) |
 | field | 5 s of SwingDamage × (1 + rarity multiplier): Rare 2×, Epic 2.5×, Legendary 3×, Mythic 4×, Secret 6×; Spore keeps draining | Mira, Shin, Sora |
 
 Rarity multiplier: Rare 1, Epic 1.5, Legendary 2, Mythic 3, Secret 5. Firing a field while one is active restarts its 5 s (no stacking). Hits on a boss charge 1% per swing. Clones, ground pounds and stopped time are visual. Ultimates are not in the simulator yet; they only speed players up. **[TUNE]** all values.
@@ -54,9 +54,9 @@ Rarity multiplier: Rare 1, Epic 1.5, Legendary 2, Mythic 3, Secret 5. Firing a f
 ## Bosses (`economy.json` → `boss`)
 
 - The boss stands at the end of its zone (100 m, 200 m) as a wall the player cannot pass. Its HP is `BossHP(zone)`; swings, Slams and Ultimates hit it with cut width, as in the simulator. The client sends the boss as column index `-zone` in `CutBatch`.
-- **Weak point:** opens for 2.5 s every 8 s (server clock in `Combat`, starting when the player first hits the boss), 4 studs up (visual only: the server checks the window, not height). A Slam while it is closed deals the normal 3× to the boss. Boss HP and the weak-point clock reset together. Thorn waves pause while `serverX` is within 3 m of a living boss. One Slam per window that passes the boss rule of the server checks while it is open deals `Slam × 3` = 9× SwingDamage, once (cut width does not apply to Slams). The server checks the window, Freefall state and position.
-- Boss HP resets when the player leaves: bank, Recall, out of Spore, or `serverX` more than 10 m before the boss. A killed boss stays dead until Rebirth (`ZoneCleared`). Thorn waves pause while the player stands at a boss wall. Running out of Spore during the fight is a normal out-of-Spore loss.
-- On a kill: the Blade Tier multiplier applies at once, and the lane continues into the next zone (zone 2's first column is index 101). After the zone 2 boss, V1's lane continues without end under zone 2's rules (as in the simulator) until zone 3 ships. In code: the zone at depth d is `clamp(ceil(max(d, 1) / 100), 1, #zones)` (1–100 m is zone 1); when `ZoneCleared ≥ #zones` there is no boss wall. The player can keep going if Spore remains (the simulator walks home after the boss; a real player choosing to stay is faster).
+- **Weak point:** opens for 2.5 s every 8 s (server clock in `Lane`, next to boss HP, starting when the player first hits the boss), 4 studs up (visual only: the server checks the window, not height). A Slam while it is closed deals the normal 3× to the boss. Boss HP and the weak-point clock reset together. Thorn waves pause while `serverX` is within 3 m of a living boss, and waves already rolling are removed. One Slam per window that passes the boss rule of the server checks while it is open deals `Slam × 3` = 9× SwingDamage, once (cut width does not apply to Slams). The server checks the window, Freefall state and position.
+- Boss HP resets when the player leaves: bank, Recall, out of Spore, or `serverX` more than 10 m before the boss. A killed boss stays dead until Rebirth (`ZoneCleared`). Running out of Spore during the fight is a normal out-of-Spore loss.
+- On a kill (a boss pays no Coins, as in the simulator; its reward is the Blade Tier, first-kill Gems and Trait Scrolls): the Blade Tier multiplier applies at once, and the lane continues into the next zone (zone 2's first column is index 101). After the zone 2 boss, V1's lane continues without end under zone 2's rules (as in the simulator) until zone 3 ships. In code: the zone at depth d is `clamp(ceil(max(d, 1) / 100), 1, #zones)` (1–100 m is zone 1); when `ZoneCleared ≥ #zones` there is no boss wall. The player can keep going if Spore remains (the simulator walks home after the boss; a real player choosing to stay is faster).
 
 ## Hazards and pods (server-timed; `economy.json` → `hazards`, `pods`)
 
@@ -86,18 +86,19 @@ The server keeps each player's vine HP in a Luau table (no Instances). Character
 - **vines block the way forward:** when moving right, never more than 2 m past the first living column at or ahead of `serverX` (the client gives those columns collision). Regrown columns behind the player never pull `serverX` back and do not block a retreat;
 - not past the next living boss (`(ZoneCleared + 1) × 100 m`; no wall once every V1 zone is cleared), and not below the hub start (−15 m);
 - an Ultimate dash moves `serverX` by `min(dash distance, distance to the boss wall)` at once, and for 0.5 s (`dash_grace_s`) the heartbeat does not pull it back;
-- **teleports:** on bank, Recall, out of Spore and Mega-Pod exit the server sets the character's CFrame to the hub spawn and sets `serverX` and `recentMaxX` to −5 m; for 0.5 s (`teleport_grace_s`) reported positions above 0 are ignored, so the old position cannot pull the player back into the lane;
-- while `inMegaPod`, the same rule uses the Mega-Pod lane's columns instead: x stays in 0–60 m and at most 2 m past its first living column.
+- **teleports:** on bank, Recall, out of Spore and Mega-Pod exit the server sets the character's CFrame to the hub spawn and sets `serverX` and `recentMaxX` to −5 m; for 0.5 s (`teleport_grace_s`) reported positions above 0 are ignored, so the old position cannot pull the player back into the lane. A character reset or death (`CharacterAdded` while `inLane`) counts as running out of Spore; in the Mega-Pod lane it counts as leaving the event;
+- while `inMegaPod`, the same rule uses the Mega-Pod lane's columns instead: x stays in 0–60 m and at most 2 m past its first living column (`MegaPod` passes that column's x through `Lane.setMegaPod(player, on, frontX)` whenever it changes, so `Lane` never requires `MegaPod`).
 
-The vine tables `hp` and `cutAt` are cleared on every return to the hub, so each delve starts with full vines (as in the simulator). Regrowth is checked lazily: a column with `now − cutAt ≥ 20 s` counts as regrown when a cut or the forward clamp looks at it, so nothing scans the table each heartbeat. On the client only columns ahead of the player collide, so regrown vines never block a retreat.
+The vine tables `hp`, `regrowAt` and `regrown` are cleared on every return to the hub, so each delve starts with full vines (as in the simulator). Every killed column j gets `regrowAt[j]` = server time + 20 s, and `LaneDelta` sends that time with the kill, so `LaneView` shows the regrowth at the same moment (`Workspace:GetServerTimeNow()`). Regrowth is checked lazily: the first time a cut or the forward clamp looks at a column whose `regrowAt` has passed, the server makes it regrown once (`hp` = 0.25 × ColumnHP, `regrown` = true, `regrowAt` cleared), so later hits damage it normally and nothing scans the table each heartbeat. On the client only columns ahead of the player collide, so regrown vines never block a retreat.
 
 It also keeps **`recentMaxX`** and **`recentMinX`**, the largest and smallest `serverX` of the last 0.5 s, so cuts sent just before a turn-around are not lost to lag. Hazards, pods, Recall and the hub check use `serverX`.
 
 `CutBatch` carries one entry per swing: the index of the front column that swing hit. The client sends a batch at most 5 times a second. For each entry the server:
 - spends 1 token from a **token bucket** (`Lane.consumeSwingToken`) refilled at `swings/s` and holding at most 2 s of swings; with no token, the entry is dropped;
-- **drops** (silently) an index outside `[recentMinX − 3 m, recentMaxX + 3 m]` (reach 2 m + `reach_slack_m`), and every entry while Spore is 0;
-- a column index hits `cut width` columns `[index, index + width − 1]`, stopping before a boss; a column with no HP is skipped; a cut sets `cutAt[index]`, and the column regrows 20 s later;
-- a **boss** is index `−zone`, accepted only if `zone = ZoneCleared + 1` and `recentMaxX ≥ zone × 100 − 3 m`; it takes SwingDamage × cut width.
+- drops every entry while Spore is 0;
+- checks a **boss** entry (index < 0) first, and only by the boss rule: index `−zone` is accepted only if `zone = ZoneCleared + 1` and `recentMaxX ≥ zone × 100 − 3 m`; it takes SwingDamage × cut width;
+- **drops** (silently) a column entry (index ≥ 1) outside `[recentMinX − 3 m, recentMaxX + 3 m]` (reach 2 m + `reach_slack_m`); while Auto-Delve is on, regrown columns are skipped;
+- a column index hits `cut width` columns `[index, index + width − 1]`, stopping before a boss; a column with no HP is skipped; every column it kills regrows 20 s later (`regrowAt`).
 
 `LaneDelta` returns each hit column's damage and crit flag, so the client's damage numbers match the server. A cheater gains no damage at any packet rate, and a lagging phone that sends a burst is never punished. The server **kicks** only for input that lag cannot explain: more than 10 batches in 10 s with indices beyond `recentMaxX + kick_slack_m (5 m)` **[TUNE]**.
 

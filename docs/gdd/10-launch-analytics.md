@@ -23,7 +23,7 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61�
 |---|---|---|
 | `ftue_step` | step 1–8 | onboarding funnel event (`LogOnboardingFunnelStepEvent`) |
 | `session_start` | 1 | `days_since_last`: 0 / 1 / 2–7 / 8+; `friends_in_server`: 0 / 1 / 2 / 3+ |
-| `delve_end` | depth (m) | `reason` bank/death/recall, `is_auto`, `zone` |
+| `delve_end` | depth (m) | `reason` bank/out_of_spore/recall, `is_auto`, `zone` |
 | `boss_kill` | minutes since first join | `zone`, `rebirths` 0 / 1–2 / 3–5 / 6+ |
 | `rebirth` | rebirth count | none |
 | `upgrade_buy` | new level | `card` |
@@ -35,8 +35,8 @@ Main signals: play-through rate, **first-play bounce rate** (under 60 s, and 61�
 | `megapod_join` | 1 | `completed` yes/no |
 | `schema_mismatch_kick`, `profile_lock_fail` | 1 | none |
 
-That is 15 event names, inside the limit of 100; frame time comes from Creator Analytics' own performance dashboard, so there is no custom perf event. Allowed field values (asserted by `Telemetry`): `cut_reject.reason` beyond_reach / no_token / spore_zero / boss_rule / kick; `offer_view.trigger` and `offer_buy.trigger` keep_loot / lungs / starter / coins2x / crystals; `receipt.result` granted / cached / timeout / error; `summon_roll.currency` gems / crystals / free / shop. `LogCustomEvent` needs a player, so server-wide failures (`liveops_fetch_fail`) are not analytics events: they are `warn()` lines with `game.JobId`, place version and UTC time. For 3 AM debugging, every failure also writes one `warn()` line with session id, `game.JobId`, place version and reason; these lines are meant to appear in the Creator Dashboard error report (**UNVERIFIED** that `warn` lines are included: check in M1, and use error-level output if not).
-Alert thresholds **[TUNE]**: `NotProcessedYet` above 1% of receipts; ProfileStore lock failures above 0.5% of joins; `cut_reject` above 2% of batches; `liveops_fetch_fail` 3 polls in a row.
+That is 15 event names, inside the limit of 100; frame time comes from Creator Analytics' own performance dashboard, so there is no custom perf event. Allowed field values (asserted by `Telemetry`): `cut_reject.reason` beyond_reach / no_token / spore_zero / boss_rule / kick; `offer_view.trigger` and `offer_buy.trigger` keep_loot / lungs / starter / coins2x / crystals (`crystals` is viewed once per Summon panel open; `offer_buy` is logged when the matching product or pass is bought within 120 s of an `offer_view` of that trigger, which the server keeps per session); `receipt.product` the `Products.luau` product keys; `upgrade_buy.card` blade / lungs / speed; `summon_roll.rarity` 1–5 and `shiny` true / false; `delve_end.zone` and `boss_kill.zone` 1 to the number of zones; `receipt.result` granted / cached / timeout / error; `summon_roll.currency` gems / crystals / free / shop. `LogCustomEvent` needs a player, so server-wide failures (`liveops_fetch_fail`) are not analytics events: they are `warn()` lines with `game.JobId`, place version and UTC time. For 3 AM debugging, every failure also writes one `warn()` line with session id, `game.JobId`, place version and reason; these lines are meant to appear in the Creator Dashboard error report (**UNVERIFIED** that `warn` lines are included: check in M1, and use error-level output if not).
+Alert thresholds **[TUNE]**: `NotProcessedYet` above 1% of receipts; ProfileStore lock failures above 0.5% of joins; `cut_reject` above 0.5 events per active player-minute (the event is throttled, so a share of batches cannot be computed); `liveops_fetch_fail` 3 polls in a row.
 
 ## Soft launch plan
 
