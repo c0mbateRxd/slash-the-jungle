@@ -160,7 +160,7 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 
 ## Fresh Opus review (2026-12-18), compared with rounds 3–16
 
-Full report: `reviews/opus-fresh/findings.md`. Adopted: restricted-market Robux products no longer add Gems or luck (policy), the Dojo cap of half the last session's bank (sim v9: casual players were getting 0.72×–1.46× offline income), the FTUE Spore-warning time, three one-time hints (jump, Skill, boss), Keep Loot before Starter on one return, no Recall hold with a wave under 3 s away, the Secret announcement rule and the AV comparison, and track-file counts. Rejected: the missing `ui-2026-12.md` claim (the file exists). Left for the author: V1 scope cut, roster [3,2,3,2,1], VIP and Mega-Pod reward size, Rebirth unlocks, first-minute pacing, Auto-Delve Gems, payer-rate scenarios.
+Full report: `reviews/opus-fresh/findings.md`. Adopted: restricted-market Robux products no longer add Gems or luck (policy), the Dojo cap of half the last session's bank (sim v9: casual players were getting 0.72×–1.46× offline income), the FTUE Spore-warning time, three one-time hints (jump, Skill, boss), Keep Loot before Starter on one return, no Recall hold with a wave under 2.5 s away, the Secret announcement rule and the AV comparison, and track-file counts. Rejected: the missing `ui-2026-12.md` claim (the file exists). Left for the author: V1 scope cut, roster [3,2,3,2,1], VIP and Mega-Pod reward size, Rebirth unlocks, first-minute pacing, Auto-Delve Gems, payer-rate scenarios.
 
 ## Author decisions on the Opus items (2026-12-18)
 
@@ -191,3 +191,14 @@ The author's rule: change nothing that breaks the economy maths, Roblox's terms,
 | `DojoCapBank` pooled cap (design, inventive) | tried and reverted: carry-over let 10-min-a-day players reach 1.19× offline at p90 (guardrail 7); instead a session that banks nothing leaves `LastSessionBanked` unchanged |
 | Sim drain off-by-one at d = 100 (zoomout) | not a bug: the sim's d is 0-based, so `d // 100` equals `zoneAt(d + 1) − 1` |
 | Player attributes for other players' hero proxies (design) | narrowed: the Rebirth banner is local-only; proxies and chat tags read public attributes `LeadHeroId`, `Rebirths`, `IsVip` set by `Economy` |
+
+## Rejected or narrowed in round 20
+
+All 7 reviewers checked the 8 GrassChopper-edge guardrails in 00: all hold.
+
+| Proposal | Decision |
+|---|---|
+| Deep Lungs card on 2 losses instead of 3 near-equal runs (zoomout) | kept: the depth rule targets players who keep failing at one wall, the moment the pass helps |
+| Soft pull instead of the 6 m snap (inventive) | not now: the M1 lag test decides (Opus review) |
+| MemoryStore cache in front of `LiveOps/Schedule` (inventive) | deferred to M5, only if the per-key limit check fails |
+| `laneProfile` table instead of `inMegaPod` branches in `Lane` (inventive) | not done (round 12: one writer of `serverX`); M5 may adopt it |

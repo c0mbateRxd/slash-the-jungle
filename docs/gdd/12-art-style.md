@@ -39,4 +39,4 @@ Vines get brighter neon tips the deeper they are, so depth is visible without re
 
 Low graphics mode ([06](06-ux-hud-offers.md)) removes particles, other players' heroes and shadows.
 
-Every Blade level makes the blade's glow longer and brighter (8 steps across levels 1–40), and the damage numbers grow 4% per level up to +40%, so the first upgrade at 24 s is visible without changing its value.
+Every 5th Blade level makes the blade's glow longer and brighter (8 steps across levels 1–40, with cut width), and the damage numbers grow 4% per level up to +40%, so the first upgrade at 24 s is visible without changing its value.

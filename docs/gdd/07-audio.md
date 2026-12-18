@@ -20,7 +20,6 @@ Part of the [GDD master](00-master.md). Source: `docs/research/sfx-2026-12.md`.
 | Voices | 4 pooled Sound instances per sound, 30 ms minimum between replays | plinkfx |
 | Phone speakers | cut below ~200 Hz on SFX; important content between 300 Hz and 5 kHz; avoid harsh 4–5 kHz peaks | mobile mixing guides |
 | Loudness | about −16 to −18 LUFS on mobile | Aalto thesis |
-
 | Ducking | music −10 dB, 30 ms attack, 1 s release, during reveals and boss kills | ducking guides |
 
 The LUFS target and the 200 Hz cut apply to sounds we upload ourselves. Creator Store library sounds cannot be re-mastered in Studio, so they are balanced only with `Sound.Volume` and SoundGroup volumes.
