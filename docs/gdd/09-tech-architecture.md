@@ -47,7 +47,7 @@ src/
     Bootstrap.client.luau
     Input.luau                    InputAction / InputContext: Move, Jump, Skill, Recall
     Camera.luau                   Scriptable, BindToRenderStep(Camera+1)
-    LaneView.luau                 vine pool (one part per 1 m column over a 40 m window), regrowth visuals
+    LaneView.luau                 vine pool (40 columns of 3-Part clusters, 1 m apart; 120 parts) + front barrier part, regrowth visuals
     Pools.luau                    generic part, billboard and sound pools
     Hud.luau, Panels/*.luau       HUD and the upgrade, summon, squad, shop and settings panels
     Theme.luau                    builds the one StyleSheet (design tokens) from 06
@@ -119,7 +119,7 @@ Template, version 1 (every V1 key exists from the start; defaults in brackets; n
 ## Performance
 
 - `Workspace.StreamingEnabled = false`. Boss and pod models live in `ReplicatedStorage.Assets` (`Assets.Hair.<key>`, `Assets.HeroRig`, `Assets.Pod`, `Assets.MegaPod`, `Assets.Boss<zone>`; a missing model falls back to a plain sized Part so a `rojo build` place still runs); `LaneView` places the boss at x = 100 × zone while `ZoneCleared < zone`, shows its weak-point part from `weakStartUtc`, and pools 60 parts for the Mega-Pod lane at z = 40. Each player's lane is small, and the client owns its pools.
-- Vine pool: one part per column over a 40 m window (about 2.5× the ~15 m the camera shows); parked by CFrame (not reparented); `BulkMoveTo` is added only if the profiler shows more than 2 ms per frame.
+- Vine pool: one 3-Part cluster per 1 m column over a 40 m window (120 parts, no collision; one invisible barrier part at the front living column blocks the player) (about 2.5× the ~15 m the camera shows); parked by CFrame (not reparented); `BulkMoveTo` is added only if the profiler shows more than 2 ms per frame.
 - Damage text: 24 pooled BillboardGuis; when all are busy the oldest is reused; `MaxDistance` is set.
 - Other players always show only their lead hero (no particles; a Shiny or Secret lead gets a `Highlight` glow so rare pulls are seen), from a pool of 12 pre-made proxies; full squads are drawn only for the local player. 
 - Full rules and budgets: [15](15-optimization.md). Budget per frame on a phone: 300 draw calls **[TARGET]** (Roblox mobile guidance: under 1,000), 16.6 ms. Details in [12](12-art-style.md).

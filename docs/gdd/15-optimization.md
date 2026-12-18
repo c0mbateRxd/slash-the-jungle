@@ -6,7 +6,7 @@ Each number is tagged as a documented limit (the Roblox page says it), **[TARGET
 
 ## Budgets
 
-Measured on a real phone (the Studio Device Emulator does not simulate memory or GPU speed), in the busiest scene: a 12-player Mega-Pod lane.
+Measured on a real phone (the Studio Device Emulator does not simulate memory or GPU speed), in the busiest scene: 12 players in the hub and lanes until M5, then a 12-player Mega-Pod.
 
 | Metric | Our budget | Basis |
 |---|---|---|
@@ -26,14 +26,14 @@ Measured on a real phone (the Studio Device Emulator does not simulate memory or
 
 ### Rendering
 1. `CastShadow = false` on vines, hero parts, props, VFX and parallax layers; only the boss and the hub archway cast shadows.
-2. Lighting: `LightingStyle = Soft`, `PrioritizeLightingQuality = false`. Do not set `Lighting.Technology`, which is deprecated.
+2. Lighting: `LightingStyle = Soft`, `PrioritizeLightingQuality = false`, set by hand in Studio (M1 Studio checklist), never from a script. Do not set `Lighting.Technology`, which is deprecated.
 3. Textures sized to how big they appear: ≤ 256×256 for particles and beams, ≤ 512×512 for props. HUD icons go on one sprite sheet (`ImageRectOffset`, `ImageRectSize`).
 4. Reuse the same mesh, texture and material on every vine and every hero rig, so memory holds one copy.
 5. Avoid stacked transparent layers (fog, glow, particles on top of each other): overdraw heats phones and triggers thermal slowdown.
 6. Low graphics mode (06) turns off particles, shadows and other players' accessories.
 
 ### Parts and physics
-7. Every pooled or decorative part: `Anchored = true`, `CanCollide = false`, `CanTouch = false`, `CanQuery = false`. The only colliding parts are the floor, walls and boss hitbox.
+7. Every pooled or decorative part, vine clusters included: `Anchored = true`, `CanCollide = false`, `CanTouch = false`, `CanQuery = false`. Uncut vines block the player through one invisible anchored barrier part that the client moves to the front living column (02). The only colliding parts are the floor, walls, that barrier and the boss hitbox.
 8. Collision fidelity: `Box` for decorative meshes, `Hull` for chunky props; never `PreciseConvexDecomposition`.
 9. Hero squad rigs use `AnimationController` + `Animator`, never a `Humanoid` (12).
 
@@ -46,7 +46,7 @@ Measured on a real phone (the Studio Device Emulator does not simulate memory or
 13. Closed panels use `ScreenGui.Enabled = false`, not moving them off screen.
 14. Every `ScreenGui` uses `ZIndexBehavior = Sibling`.
 15. The HUD updates when the `State` diff arrives, never every frame.
-16. No `UIStroke` or nested `AutomaticSize` inside scrolling lists (hero list, shop); pair `TextScaled` with `UITextSizeConstraint` (minimum 16 px, CLAUDE.md).
+16. No `UIStroke` or nested `AutomaticSize` inside scrolling lists (hero list, shop). `TextScaled` with `UITextSizeConstraint` (minimum 16 px) only on variable-length labels such as localized text; never on damage numbers or animated text, which use a fixed `TextSize` (06).
 17. Tweens run on the client only; the server never tweens a replicated part.
 
 ### Network
@@ -56,7 +56,7 @@ Measured on a real phone (the Studio Device Emulator does not simulate memory or
 
 ### Luau
 21. `--!native` only on math-heavy modules (`Formulas.luau`, `Lane.luau`), and only after the profiler shows they matter. It speeds up servers and Android, and costs memory.
-22. Use the `task` library (`task.wait`, `task.spawn`, `task.delay`); never the old `wait()`, `spawn()` or `delay()`. Selene 0.33 with `std = "roblox"` does not flag them (tested 18 Dec 2026), so the worker check also runs `grep -rnE "(^|[^.:%w_])(wait|spawn|delay)\(" src` and expects no output.
+22. Use the `task` library (`task.wait`, `task.spawn`, `task.delay`); never the old `wait()`, `spawn()` or `delay()`. Selene 0.33 with `std = "roblox"` does not flag them (tested 18 Dec 2026), so the worker check also runs `grep -rnE "(^|[^.:[:alnum:]_])(wait|spawn|delay)\(" src` and expects no output.
 
 ### Loading
 23. `ReplicatedFirst` holds only the loading screen and its script. Preload only the HUD icons and the hub and zone 1 textures with `ContentProvider:PreloadAsync` and a 5 s timeout; never pass `game:GetDescendants()`.
@@ -72,7 +72,7 @@ Measured on a real phone (the Studio Device Emulator does not simulate memory or
 | Developer Console (F9) | Memory tab (PlaceMemory, Luau heap), Network tab, server and client logs |
 | `Stats` service in a debug script | `DataReceiveKbps`, `HeartbeatTimeMs`, `InstanceCount` |
 | Creator Hub performance dashboard | live FPS and crash rate by device after launch |
-| `Chrrxs/robloxstudio-mcp` (M2, [skills](../process/skills.md)) | scripted 12-player playtests and MicroProfiler captures |
+| `Chrrxs/robloxstudio-mcp`, only if the built-in Studio MCP cannot do it ([skills](../process/skills.md)) | scripted 12-player playtests and MicroProfiler captures |
 
 ## When each check runs
 
@@ -80,6 +80,6 @@ Measured on a real phone (the Studio Device Emulator does not simulate memory or
 |---|---|
 | M1 | Lane at 60 FPS on the test phone with 40 vine columns; frame time ≤ 16.7 ms in MicroProfiler |
 | M2 | Combat VFX and damage numbers within the particle, BillboardGui and draw-call budgets |
-| M3 | 12-player Mega-Pod test: every budget in the table above, on a real phone |
+| M3 | 12 players in the hub plus the local squad in its own lane: every budget in the table above, on a real phone |
 | M4 | Join time ≤ 10 s on 4G; client memory ≤ 800 MB after a 30-minute session (no growth means no leak) |
-| M5 | Weekly look at the performance dashboard: crash rate and FPS on phones under 2 GB |
+| M5 | 12-player Mega-Pod stress test on a real phone (Mega-Pod ships in M5); weekly look at the performance dashboard: crash rate and FPS on phones under 2 GB |

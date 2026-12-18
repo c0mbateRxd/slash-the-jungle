@@ -33,18 +33,19 @@ ponytail (minimal code), unslop (anti-AI-slop UI), humanizer (writing), Anthropi
 | headroom, HyperFrames, OpenMontage, PPT Master, Career Ops, "I Have ADHD", Agent Skills handbook | — | Not relevant to building this game |
 | Hallmark | — | No matching repo found on GitHub |
 
-## Roblox and game-dev tools, planned by milestone (research 2026-12-18)
+## Roblox and game-dev tools (research 2026-12-18, trimmed after review)
 
-Source: [docs/research/skills/roblox-skills-mcp.md](../research/skills/roblox-skills-mcp.md). Stars, licences and archived flags were checked with `gh api` on 18 Dec 2026. Read every skill file before installing it, and apply none that assumes Rokit, StyLua, luau-lsp, Lune, Knit, Fusion or React-Lua (13-toolchain).
+Source: [docs/research/skills/roblox-skills-mcp.md](../research/skills/roblox-skills-mcp.md). Stars, licences and archived flags were checked with `gh api` on 18 Dec 2026.
 
-| When | Tool | Stars, licence | Use |
-|---|---|---|---|
-| M1 | Built-in Roblox Studio MCP | official | Run `selfTest()` and inspect Rojo-built instances; never edit synced scripts through it (CLAUDE.md) |
-| M1 | nonlooped/roblox-suite, subset: core, rojo, networking, datastores, user-interfaces, testing, audit | 51, MIT | Skills based on the Roblox docs for vanilla Luau and Rojo. Young repo (created Jun 2026), so read every file before installing |
-| M2 | TabooHarmony/roblox-brain: core, gameplay | 284, MIT | Short notes on engine traps, mobile defaults and recent API changes |
-| M2 | gamedev-skills/awesome-gamedev-agent-skills: game-feel, audio-design only | 16.3k, Apache-2.0 | Hit-stop, particles and sound feel for combat polish |
-| M2–M3 | Chrrxs/robloxstudio-mcp | 440, MIT | Scripted playtests, 12-player tests, MicroProfiler capture and screenshots for the GDD 15 budgets. Runs an npx server and a Studio plugin |
-| M4 | frrazer/roblox-analytics-mcp | 2, MIT | Read D1 and the FTUE funnel from Open Cloud. Read its source first; use a read-only key kept outside the repo |
-| Skip | Roblox/studio-rust-mcp-server, boshyxd/robloxstudio-mcp | — | Archived |
-| Skip | weppy-roblox-mcp, rbsmithy | — | Paid tiers, a remote installer script, and two-way sync that fights Rojo |
-| Skip | Claude-Code-Game-Studios (43.6k), claude-code-game-development | — | Large agent trees for browser, Unity and Godot that compete with conductor |
+**Default for M1–M5:** the built-in Roblox Studio MCP, Selene, the two skills above, and our own `docs/research/build-refs/`. These are verified against this repo. Outside Roblox skills would repeat them and bring idioms that break 09 and 15 (for example `TextScaled` everywhere), and every skill loaded costs context.
+
+**Add only for a real snag,** at most 2–3 in total, reading every file first and applying nothing that assumes Rokit, StyLua, luau-lsp, Lune, Knit, Fusion or React-Lua:
+
+| Snag | Candidate | Stars, licence |
+|---|---|---|
+| The built-in MCP cannot run a 12-player test or capture the MicroProfiler (M3 or M5) | Chrrxs/robloxstudio-mcp, used **instead of** the built-in one, never beside it, since two servers duplicate 30+ tools and their Studio plugins can conflict | 440, MIT |
+| Combat feel needs a checklist (M2) | gamedev-skills/awesome-gamedev-agent-skills: game-feel only | 16.3k, Apache-2.0 |
+| Reading D1 and the funnel by hand is too slow (M4–M5) | frrazer/roblox-analytics-mcp, read-only key kept outside the repo, source read first | 2, MIT |
+| A Roblox API question that build-refs cannot answer | one file from nonlooped/roblox-suite or TabooHarmony/roblox-brain, read and copied, not the whole set | 51 / 284, MIT |
+
+**Skip:** the archived Roblox/studio-rust-mcp-server and boshyxd/robloxstudio-mcp; weppy-roblox-mcp and rbsmithy (paid tiers, a remote installer, two-way sync that fights Rojo); Claude-Code-Game-Studios and claude-code-game-development (large agent trees for other engines that compete with conductor).

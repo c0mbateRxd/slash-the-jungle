@@ -17,7 +17,7 @@ Currencies and system words stay plain or keep a single owned word. Top Roblox g
 
 1. HUD labels are 1–2 words and at most 12 characters, so they fit a phone pill badge.
 2. Names have no apostrophes, no hyphens inside names (Mega-Pod is the one grandfathered system word), and no three-consonant clusters a child cannot say.
-3. Two things on screen together never start with the same sound (a zone and its boss, or two heroes in one banner).
+3. Two things on screen together never start with the same sound (a zone and its boss, or two heroes of the same rarity).
 4. No franchise terms: no Domain Expansion, Monarch, Beli, Haki, Bankai, Stand or Nen, and no anime character or move name. Every new name is searched on Google and on the Anime Vanguards, APL and Blox Fruits wikis before it ships (03).
 5. Code keys never change (`coins`, `gems`, `crystals`, `spore`). Players see display strings from one table, `src/shared/Config/Strings.luau`, so a rename is one line.
 
@@ -51,7 +51,7 @@ Zones are one-word compounds of [plant word][terrain word]. Bosses are the Heart
 | 1 | Rootwild | Heartroot |
 | 2 | Thornmarsh | Heartroot Elder |
 | 3 (week 1) | **Sporehollow** (dark, darkness past 200 m) | **Heartroot Warden** |
-| 4–5 (reserved) | **Mosswreck**, **Emberbark** | Heartroot Tyrant, Heartroot Ancient |
+| 4–5 (reserved) | **Mosswreck**, **Emberbark** | Heartroot Tyrant, Heartroot Prime |
 | 150 m landmark | **Deep Marsh** | none |
 
 Hazards: **Thorn Wave**, **Hanging Thorn**, **Gem Pod** (the aerial pods), **Regrowth**.
@@ -93,7 +93,7 @@ Use the recipe for the thing being named. Every result must also pass the checkl
 | Upgrade | the one noun it improves | 1 word | Blade, Lungs, Swing | Edge Sharpness Lv (3 words) |
 | Trait | an adjective that grows in strength along the ladder; the top tier is owned | 1 word | Keen → Rootborn | Ultra Mega (no ladder) |
 | Rarity above Secret | Root + [rank noun], one word | ≤ 8 letters | Rootgod | Divine (used by PS99 and Sol's RNG) |
-| Game pass or product | [what it gives] in plain words; at most one owned word | ≤ 14 characters | Keep Loot, Deep Lungs, Lucky Summoner | Mega Ultra Boost (says nothing) |
+| Game pass or product | [what it gives] in plain words, using the display currency name; at most one owned word | ≤ 14 characters | Keep Loot, Deep Lungs, Lucky Summoner, 2× Amber (code key `coins2x`) | Mega Ultra Boost (says nothing) |
 | Cosmetic, title or badge | [jungle or hero word] + [rank or object] | ≤ 16 characters | Thorn Crown, Deep Delver | xX_Slayer_Xx (unreadable in a feed) |
 
 ## Word bank
@@ -104,7 +104,7 @@ Use these roots first. Add a word only after checking it against the five hard r
 |---|---|
 | Jungle: plant | root, thorn, spore, bloom, briar, moss, vine, sap, amber, bark, fern, petal, seed, husk, bramble, heart |
 | Jungle: terrain | wild, marsh, hollow, wreck, deep, canopy, tangle, mire, glade, sink |
-| Jungle: age or rank | Elder, Warden, Tyrant, Ancient |
+| Jungle: age or rank | Elder, Warden, Tyrant, Prime |
 | Hero: element | wind, gale, spark, volt, thunder, frost, tide, ember, star, mirror, time, cyclone |
 | Hero: body, weapon or motion | step, fist, bow, fang, blade, cutter, weaver, kin, hour |
 | Hero: Ultimate action | Arc, Quake, Lance, Dash, Swarm, Dragon, Volley, Rush, Halt, Fall, Cleave |
