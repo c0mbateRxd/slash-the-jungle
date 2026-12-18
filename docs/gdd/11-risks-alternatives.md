@@ -42,7 +42,7 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 |---|---|
 | Cut Awakening stars from V1 (zoom-out) | duplicate merging is the standard in the hero games we copy (AV, APL) and it removes duplicate menus; the simulator now models it |
 | Defer traits and Trait Scrolls (zoom-out) | traits are a proven repeat purchase (AV's reroll model); V1 traits were simplified to one number each instead |
-| Cut the `LiveOps/Schedule` poller (zoom-out) | Admin Abuse events without republishing are part of the weekly cadence; it is one `pcall`ed read every 5 min |
+| Cut the `LiveOps/Schedule` poller (zoom-out) | Admin Abuse events without republishing are part of the weekly cadence; it is one `pcall`ed read every 10 min |
 | Starter Pack at the first bank instead of the zone 1 boss (inventive) | a reward moment converts better than an interruption at minute 2, and the boss at ~17 min (sim v8) still lands inside the first session |
 | Auto-Delve fuelled by active play (inventive) | adds a timer and HUD state; the flat 50% rate is simpler and measured by `is_auto` |
 
@@ -118,7 +118,7 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Proposal | Decision |
 |---|---|
 | Split `Lane` into `MovementClamp`/`LaneMovement` and `LaneCombat` (inventive, structural) | kept as one module: one writer for `serverX` (rounds 8, 10); `Lane` now fires signals and other modules call its setters |
-| `MessagingService` push when the schedule changes (inventive) | not needed: events are written ≥ 10 min ahead, and the 5-min poll with jitter is enough |
+| `MessagingService` push when the schedule changes (inventive) | not needed: events are written ≥ 15 min ahead, and the 10-min poll with jitter is enough |
 | One active event only, no `minPlaceVersion` (zoomout) | kept: the overlap math is three lines, and `minPlaceVersion` stops old servers from running new event code |
 | Reject hazard immunity after 1.2 s airborne (inventive) | not added: the stakes (4 s Spore, ≤ 15 Gems a pod) are an accepted risk (02) |
 | Set `StarterPack.shownUtc` when the server sends the offer (design) | kept on `offer_view`: a player who disconnects before seeing it should still get the full 24 h |
@@ -140,3 +140,11 @@ Part of the [GDD master](00-master.md). Mistakes made while designing are logged
 | Drop the empty `MIGRATIONS` list (zoomout) | kept: one line now saves a schema change later from being written in a hurry |
 | Save the profile right after the Dojo payout (round 13) | removed: Coins and `LastOnline` roll back together, so the extra save only added DataStore writes |
 | `LastKeepLootBag` = 0 on an empty out-of-Spore (zoomout) | not done: a late receipt should still pay the bag the player bought, so an empty run leaves the older bag |
+
+## Rejected or narrowed in round 15
+
+| Proposal | Decision |
+|---|---|
+| Start jitter 300 s for the publish read wave (design) | not done: 8,000 servers × 2 KB in 2 min is about 8 MB a minute, under the per-key limit (UNVERIFIED, M5) |
+| Replace the receipt save coalescer with a save queue (design) | not done: the coalescer already queues one save; only FIFO eviction of `PurchaseIdCache` was added |
+| Remove Autopilot's stop-and-jump under hanging thorns (zoomout) | kept and moved into 01: without it, Auto-Delve turns itself off in Zone 2 |
