@@ -34,3 +34,7 @@ Studio and Rojo housekeeping that cost time once. Follow the steps as written.
 - `execute_luau` (Edit): `StudioDeviceSimulatorService:GetDeviceListAsync()`/`GetDeviceInfoAsync(id).Name` → `SetDeviceAsync(id)`, wait 0.2 s, `SetOrientationAsync(Enum.ScreenOrientation.LandscapeLeft)`; then play and `screen_capture` (Client). Low-end target: **Samsung Galaxy A06** (viewport 705×338). Turn off after: `StopSimulationAsync()`. Full guide: Roblox skill `rbx-device-simulator-lua`.
 - The simulator checks layout, touch controls and framing only; it does not reproduce phone CPU/GPU, so frame time still needs a real phone (or the MicroProfiler on one).
 - Publishing can't be done through MCP (no publish tool; Studio menus are unreadable from scripts): the user publishes (File → Publish to Roblox, Private) and turns on Game Settings → Security → Studio API access.
+
+## Published place
+- "Slash the Jungle (dev)": placeId 137457406243108, universeId 10790876453, private (public API returns [TITLE UNAVAILABLE]). Studio opens it as a cloud place: `studio_id` changes; reconnect Rojo per the steps above.
+- DataStores in Studio need Game Settings → Security → Enable Studio Access to API Services (user toggle; not an Open Cloud permission). Until then the console shows `StudioAccessToApisNotAllowed`.
