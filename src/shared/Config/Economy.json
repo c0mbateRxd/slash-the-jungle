@@ -473,7 +473,7 @@
   "buffer_size": 3600,
   "report_interval_s": 60,
   "server_rate_limit_s": 30,
-  "frame_budget_ms": 16.7,
+  "frame_budget_ms": 20,
   "lane_min_x_studs": 0,
   "max_frame_ms": 60000,
   "max_viewport": 16384,
