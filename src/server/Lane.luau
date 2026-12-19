@@ -1,0 +1,1192 @@
+-- Per-player delve lane state, movement bounds, CutBatch validation, regrowth, Spore, banking, and Recall (M1 subset of item 13).
+local PhysicsService = game:GetService("PhysicsService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Economy = require(Config:WaitForChild("Economy"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local Server = script.Parent
+local Telemetry = require(Server:WaitForChild("Telemetry"))
+local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
+local LiveOps = require(Server:WaitForChild("LiveOps"))
+
+local PLAYERS_GROUP = "Players"
+
+local WALK_MPS = Economy.walk_mps
+local MAXX_SPEED_SLACK = Economy.limits.maxx_speed_slack
+local STUDS_PER_M = Economy.units.studs_per_m
+local REACH_M = Economy.units.reach_m
+local REACH_SLACK_M = Economy.limits.reach_slack_m
+local TOTAL_REACH_M = REACH_M + REACH_SLACK_M
+local KICK_SLACK_M = Economy.limits.kick_slack_m
+local KICK_COUNT = Economy.limits.kick_count
+local KICK_WINDOW_S = Economy.limits.kick_window_s
+local HUB_MIN_X = Economy.units.hub_x_m[1]
+local SPAWN_X_M = Economy.units.spawn_x_m
+local STANDING_ROOT_Y = Economy.units.standing_root_y_studs
+local TELEPORT_ARRIVE_M = Economy.units.teleport_arrive_m
+local TELEPORT_GRACE_MAX_S = Economy.units.teleport_grace_max_s
+local LAG_WINDOW_S = Economy.units.lag_window_s
+local DRIFT_SNAP_M = Economy.limits.drift_snap_m
+local BUCKET_S = Economy.limits.bucket_s
+local CUT_BATCHES_PER_S = Economy.limits.cut_batches_per_s
+local CUT_ENTRIES_MAX = Economy.limits.cut_entries_max
+local DELTA_INTERVAL_S = 1 / Economy.limits.lane_delta_hz
+local CUT_REJECT_LOG_S = Economy.limits.cut_reject_log_s
+local BEST_DEPTH_PUSH_S = Economy.best_depth_push_s
+local ACTIVE_MOVE_M = Economy.playtime_active_move_m
+local REGROW_S = Economy.regrow_s
+local REGROW_HP = Economy.regrow_hp
+local CRIT_CHANCE = Economy.crit_chance
+local CRIT_MULT = Economy.crit_mult
+local RECALL_RED_FRAC = Economy.recall.red_spore_frac
+local RECALL_TAP_FEE = Economy.recall.tap_fee
+local DEFAULT_REMOTE_PER_S = Economy.limits.default_remote_per_s
+local WALK_SPEED = Economy.character.walk_speed
+local JUMP_HEIGHT = Economy.character.jump_height_studs
+
+-- In M1 bosses are not active yet; nothing passes the zone 1 boss position (100 m).
+local M1_MAX_X = Economy.zone_length_m
+local M1_MAX_COL = Economy.zone_length_m
+
+local RING_CAP = 128
+
+local onBankEvent = Instance.new("BindableEvent")
+local onLaneEnterEvent = Instance.new("BindableEvent")
+local onOutOfSporeEvent = Instance.new("BindableEvent")
+local onHubReturnEvent = Instance.new("BindableEvent")
+local onMegaPodLeaveEvent = Instance.new("BindableEvent")
+
+local Lane = {}
+Lane.onBank = onBankEvent.Event
+Lane.onLaneEnter = onLaneEnterEvent.Event
+Lane.onOutOfSpore = onOutOfSporeEvent.Event
+Lane.onHubReturn = onHubReturnEvent.Event
+Lane.onMegaPodLeave = onMegaPodLeaveEvent.Event
+
+local playerStates = {}
+local planeParts = {}
+local playerConns = {}
+local charConns = {}
+local friendSets = {}
+local friendCounts = {}
+local squadScratch = {}
+local heartbeatPatch = {}
+local rng = Random.new()
+
+local cutBatchRemote = Remotes.get("CutBatch")
+local recallRemote = Remotes.get("Recall")
+local laneDeltaRemote = Remotes.get("LaneDelta")
+
+local function getNow()
+	return workspace:GetServerTimeNow()
+end
+
+local function isFiniteNumber(x)
+	return type(x) == "number" and x == x and math.abs(x) < math.huge
+end
+
+local function isFiniteVector(v)
+	return isFiniteNumber(v.X) and isFiniteNumber(v.Y) and isFiniteNumber(v.Z)
+end
+
+local function createRing(now, x)
+	local ring = {
+		t = table.create(RING_CAP),
+		x = table.create(RING_CAP),
+		head = 1,
+		tail = 1,
+		count = 1,
+		cap = RING_CAP,
+	}
+	ring.t[1] = now
+	ring.x[1] = x
+	return ring
+end
+
+local function resetRing(ring, now, x)
+	ring.head = 1
+	ring.tail = 1
+	ring.count = 1
+	ring.t[1] = now
+	ring.x[1] = x
+end
+
+local function recordPosition(ring, now, x, windowS)
+	if ring.count == 0 then
+		resetRing(ring, now, x)
+	else
+		if ring.count == ring.cap then
+			ring.tail = (ring.tail % ring.cap) + 1
+			ring.count -= 1
+		end
+		ring.head = (ring.head % ring.cap) + 1
+		ring.t[ring.head] = now
+		ring.x[ring.head] = x
+		ring.count += 1
+	end
+
+	local cutoff = now - windowS
+	while ring.count > 1 and ring.t[ring.tail] < cutoff do
+		ring.tail = (ring.tail % ring.cap) + 1
+		ring.count -= 1
+	end
+
+	local minX = ring.x[ring.tail]
+	local maxX = minX
+	local idx = ring.tail
+	for _ = 2, ring.count do
+		idx = (idx % ring.cap) + 1
+		local v = ring.x[idx]
+		if v < minX then
+			minX = v
+		end
+		if v > maxX then
+			maxX = v
+		end
+	end
+	return minX, maxX
+end
+
+local function consumeTokenFromBucket(bucket, swingsPerSec, bucketSeconds, now)
+	local cap = swingsPerSec * bucketSeconds
+	local elapsed = math.max(0, now - bucket.lastRefill)
+	bucket.lastRefill = now
+	bucket.tokens = math.min(cap, bucket.tokens + elapsed * swingsPerSec)
+	if bucket.tokens < 1 then
+		return false
+	end
+	bucket.tokens -= 1
+	return true
+end
+
+local function isIndexInCutWindow(index, recentMinX, recentMaxX, totalReachM, maxCol)
+	if not isFiniteNumber(index) or index ~= math.floor(index) then
+		return false
+	end
+	if index < 1 or index > maxCol then
+		return false
+	end
+	return index >= recentMinX - totalReachM and index <= recentMaxX + totalReachM
+end
+
+-- Clears regrowAt on first firing so regrown HP never resets on later hits (LESSONS Round 10).
+local function syncColumnRegrowth(state, col, now)
+	local regrowTime = state.regrowAt[col]
+	if regrowTime ~= nil and now >= regrowTime then
+		state.hp[col] = REGROW_HP * Formulas.columnHp(col)
+		state.regrown[col] = true
+		state.regrowAt[col] = nil
+		return true
+	end
+	return false
+end
+
+local function isColumnAlive(state, col, now)
+	syncColumnRegrowth(state, col, now)
+	local hp = state.hp[col]
+	return hp == nil or hp > 0
+end
+
+local function findFirstLivingColumn(state, startCol, maxCol, now)
+	for col = math.max(1, startCol), maxCol do
+		if isColumnAlive(state, col, now) then
+			return col
+		end
+	end
+	return nil
+end
+
+local function computeRecallBank(bag, spore, sporeCap, inLane, redFrac, tapFee)
+	if not inLane or spore <= 0 or sporeCap <= 0 or spore >= sporeCap * redFrac then
+		return false, 0
+	end
+	local kept = bag * (1 - tapFee)
+	local amount = if kept > 0 then Formulas.round3(kept) else 0
+	return true, amount
+end
+
+local function stepServerX(state, reportedX, dt, now, maxCol)
+	local maxStep = math.max(0, WALK_MPS * MAXX_SPEED_SLACK * dt)
+	local delta = reportedX - state.serverX
+	local step = math.clamp(delta, -maxStep, maxStep)
+	local nextX = state.serverX + step
+
+	if step > 0 then
+		local searchStart = math.min(state.frontierCol, math.max(1, math.floor(state.serverX) + 1))
+		local firstLiving = findFirstLivingColumn(state, searchStart, maxCol, now)
+		if firstLiving then
+			-- Column i front edge sits at i - 1 m; moving right stays <= reach_m past it without pulling back.
+			local forwardCap = math.max(state.serverX, (firstLiving - 1) + REACH_M)
+			nextX = math.min(nextX, forwardCap)
+		end
+	end
+
+	return math.clamp(nextX, HUB_MIN_X, M1_MAX_X)
+end
+
+local function getSporeCap(profile)
+	local lungs = profile.Data.Upgrades.lungs or 0
+	local sporeMult = if profile.Data.Passes.deep_lungs then Economy.passes.deep_lungs.spore_mult else 1
+	return Formulas.sporeCap(lungs, sporeMult)
+end
+
+local function getSquadHeroes(profile)
+	table.clear(squadScratch)
+	local squad = profile.Data.Squad
+	local heroes = profile.Data.Heroes
+	if type(squad) ~= "table" or type(heroes) ~= "table" or #squad == 0 then
+		return squadScratch
+	end
+
+	local heroesMod = Config:FindFirstChild("Heroes")
+	local heroCatalog = nil
+	if heroesMod then
+		local ok, mod = pcall(require, heroesMod)
+		if ok and type(mod) == "table" then
+			heroCatalog = mod
+		end
+	end
+
+	local byUid = {}
+	for _, entry in heroes do
+		if type(entry) == "table" and entry.uid ~= nil then
+			byUid[entry.uid] = entry
+		end
+	end
+
+	for _, uid in squad do
+		local owned = byUid[uid]
+		if owned then
+			local rarity = owned.rarity
+			if rarity == nil and heroCatalog and owned.heroId and heroCatalog[owned.heroId] then
+				rarity = heroCatalog[owned.heroId].rarity
+			end
+			if rarity then
+				table.insert(squadScratch, {
+					rarity = rarity,
+					shiny = owned.shiny,
+					stars = owned.stars,
+					trait = owned.trait,
+				})
+			end
+		end
+	end
+	return squadScratch
+end
+
+local function ensureCollisionGroup()
+	if not PhysicsService:IsCollisionGroupRegistered(PLAYERS_GROUP) then
+		PhysicsService:RegisterCollisionGroup(PLAYERS_GROUP)
+	end
+	PhysicsService:CollisionGroupSetCollidable(PLAYERS_GROUP, PLAYERS_GROUP, false)
+end
+
+local function setCharacterCollisionGroup(player, character)
+	if charConns[player] then
+		charConns[player]:Disconnect()
+		charConns[player] = nil
+	end
+	for _, desc in character:GetDescendants() do
+		if desc:IsA("BasePart") then
+			desc.CollisionGroup = PLAYERS_GROUP
+		end
+	end
+	charConns[player] = character.DescendantAdded:Connect(function(desc)
+		if desc:IsA("BasePart") then
+			desc.CollisionGroup = PLAYERS_GROUP
+		end
+	end)
+end
+
+local function getOrCreatePlaneAttachment(player)
+	local existing = planeParts[player]
+	if existing and existing.Parent then
+		local attachment = existing:FindFirstChild("PlaneNormal")
+		if attachment then
+			return attachment
+		end
+		existing:Destroy()
+	end
+
+	local part = Instance.new("Part")
+	part.Name = "PlanePart_" .. tostring(player.UserId)
+	part.Size = Vector3.new(1, 1, 1)
+	part.Position = Vector3.zero
+	part.Anchored = true
+	part.Transparency = 1
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.Parent = workspace
+
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "PlaneNormal"
+	attachment.Orientation = Vector3.new(0, -90, 0)
+	attachment.Parent = part
+
+	planeParts[player] = part
+	return attachment
+end
+
+local function moveRootToHubSpawn(rootPart)
+	rootPart.AssemblyLinearVelocity = Vector3.zero
+	rootPart.AssemblyAngularVelocity = Vector3.zero
+	local pos = Vector3.new(SPAWN_X_M * STUDS_PER_M, STANDING_ROOT_Y, 0)
+	rootPart.CFrame = CFrame.lookAt(pos, pos + Vector3.new(1, 0, 0))
+end
+
+local function flushLaneDelta(player, state, now, force)
+	if #state.deltaQueue == 0 then
+		return
+	end
+	if not force and (now - state.lastDeltaFlush) < DELTA_INTERVAL_S then
+		return
+	end
+	state.lastDeltaFlush = now
+	if player.Parent == Players then
+		laneDeltaRemote:FireClient(player, state.deltaQueue)
+	end
+	table.clear(state.deltaQueue)
+end
+
+local function updateBestDepth(player, state, profile, now, force)
+	local depthInt = math.floor(math.max(state.runMaxX, state.serverX))
+	if depthInt <= profile.Data.BestDepth then
+		return
+	end
+	if not force and (now - state.lastBestDepthWrite) < BEST_DEPTH_PUSH_S then
+		return
+	end
+	profile.Data.BestDepth = depthInt
+	state.lastBestDepthWrite = now
+	PlayerData.pushState(player, { BestDepth = depthInt })
+end
+
+local function logDelveEnd(player, state, reason)
+	local maxX = math.max(0, state.runMaxX)
+	local zone = Formulas.zoneAt(math.max(1, math.ceil(maxX)))
+	Telemetry.log(player, "delve_end", maxX, {
+		reason = reason,
+		is_auto = false,
+		zone = zone,
+	})
+end
+
+local function resetLaneRun(state, profile, now)
+	state.bag = 0
+	state.inLane = false
+	state.runMaxX = 0
+	state.frontierCol = 1
+	table.clear(state.hp)
+	table.clear(state.regrowAt)
+	table.clear(state.regrown)
+	state.spore = getSporeCap(profile)
+	state.lastDeltaFlush = now
+end
+
+local function teleportToHub(state, now)
+	state.serverX = SPAWN_X_M
+	resetRing(state.ring, now, SPAWN_X_M)
+	state.recentMinX = SPAWN_X_M
+	state.recentMaxX = SPAWN_X_M
+	state.teleportTargetX = SPAWN_X_M
+	state.teleportStartedAt = now
+	state.teleportGraceUntil = now + TELEPORT_GRACE_MAX_S
+	if state.rootPart and state.rootPart.Parent then
+		moveRootToHubSpawn(state.rootPart)
+	end
+end
+
+local function completeBank(player, state, profile, reason, amountOverride)
+	local now = getNow()
+	flushLaneDelta(player, state, now, true)
+	updateBestDepth(player, state, profile, now, true)
+
+	local amount
+	if amountOverride ~= nil then
+		amount = amountOverride
+	else
+		amount = if state.bag > 0 then Formulas.round3(state.bag) else 0
+	end
+	local wasFirstBank = false
+	local patch = {
+		bag = 0,
+	}
+
+	if amount > 0 then
+		wasFirstBank = not profile.Data.FirstBankDone
+		profile.Data.Coins += amount
+		profile.Data.FirstBankDone = true
+		patch.Coins = profile.Data.Coins
+		patch.FirstBankDone = true
+	end
+
+	logDelveEnd(player, state, reason)
+	resetLaneRun(state, profile, now)
+	patch.spore = state.spore
+
+	if reason == "recall" then
+		patch.recall = amount
+	elseif reason == "out_of_spore" and amount == 0 then
+		patch.outOfSpore = true
+	end
+
+	PlayerData.pushState(player, patch)
+
+	if amount > 0 or reason == "recall" or reason == "out_of_spore" then
+		teleportToHub(state, now)
+	end
+
+	if amount > 0 then
+		onBankEvent:Fire(player, amount, wasFirstBank)
+	end
+	onHubReturnEvent:Fire(player, false)
+end
+
+local function outOfSpore(player)
+	local state = playerStates[player]
+	local profile = PlayerData.get(player)
+	if not state or not profile or not state.inLane then
+		return
+	end
+
+	local now = getNow()
+	if not profile.Data.FirstBankDone then
+		completeBank(player, state, profile, "out_of_spore")
+		return
+	end
+
+	flushLaneDelta(player, state, now, true)
+	updateBestDepth(player, state, profile, now, true)
+
+	local depth = math.floor(math.max(state.runMaxX, state.serverX))
+	local bagAmount = if state.bag > 0 then Formulas.round3(state.bag) else 0
+
+	logDelveEnd(player, state, "out_of_spore")
+	resetLaneRun(state, profile, now)
+
+	local patch = {
+		bag = 0,
+		spore = state.spore,
+	}
+	local hasKeepLoot = bagAmount > 0
+	if hasKeepLoot then
+		profile.Data.PendingKeepLootBag = bagAmount
+		profile.Data.LastKeepLootBag = bagAmount
+		patch.PendingKeepLootBag = bagAmount
+		patch.LastKeepLootBag = bagAmount
+	else
+		patch.outOfSpore = true
+	end
+
+	PlayerData.pushState(player, patch)
+	teleportToHub(state, now)
+	onOutOfSporeEvent:Fire(player, depth, bagAmount)
+	onHubReturnEvent:Fire(player, hasKeepLoot)
+end
+
+local function waitForCharacterParent(player, character)
+	if character.Parent then
+		return true
+	end
+	local thread = coroutine.running()
+	local done = false
+	local connChar, connPlayer, connProp
+	local function finish()
+		if not done then
+			done = true
+			connChar:Disconnect()
+			connPlayer:Disconnect()
+			connProp:Disconnect()
+			task.spawn(thread)
+		end
+	end
+	local function check()
+		if character.Parent ~= nil or player.Parent ~= Players or player.Character ~= character then
+			finish()
+		end
+	end
+	connChar = character.AncestryChanged:Connect(check)
+	connPlayer = player.AncestryChanged:Connect(check)
+	connProp = player:GetPropertyChangedSignal("Character"):Connect(check)
+	task.delay(5, finish)
+	coroutine.yield()
+	return character.Parent ~= nil and player.Parent == Players and player.Character == character
+end
+
+local function onCharacterAdded(player, character)
+	if not waitForCharacterParent(player, character) then
+		return
+	end
+	local rootPart = character:FindFirstChild("HumanoidRootPart") or character:WaitForChild("HumanoidRootPart", 5)
+	local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
+	if player.Parent ~= Players or player.Character ~= character or not rootPart or not humanoid or not character.Parent then
+		return
+	end
+
+	setCharacterCollisionGroup(player, character)
+	humanoid.UseJumpPower = false
+	humanoid.JumpHeight = JUMP_HEIGHT
+	humanoid.WalkSpeed = WALK_SPEED
+	humanoid.HipHeight = math.max(0, STANDING_ROOT_Y - rootPart.Size.Y / 2)
+
+	local planeAttachment = getOrCreatePlaneAttachment(player)
+	local rootAttachment = rootPart:FindFirstChild("LaneRootAttachment")
+	if not rootAttachment then
+		rootAttachment = Instance.new("Attachment")
+		rootAttachment.Name = "LaneRootAttachment"
+		rootAttachment.Parent = rootPart
+	end
+	local plane = rootPart:FindFirstChildOfClass("PlaneConstraint")
+	if not plane then
+		plane = Instance.new("PlaneConstraint")
+		plane.Attachment0 = planeAttachment
+		plane.Attachment1 = rootAttachment
+		plane.Parent = rootPart
+	end
+
+	local state = playerStates[player]
+	if state then
+		state.rootPart = rootPart
+		state.humanoid = humanoid
+		if state.inLane then
+			outOfSpore(player)
+		else
+			teleportToHub(state, getNow())
+		end
+	else
+		moveRootToHubSpawn(rootPart)
+	end
+end
+
+local function logCutReject(player, state, reason, now)
+	if now - state.lastCutRejectLog >= CUT_REJECT_LOG_S then
+		state.lastCutRejectLog = now
+		Telemetry.log(player, "cut_reject", 1, { reason = reason })
+	end
+end
+
+local function advanceFrontier(state, now)
+	local nextCol = state.frontierCol
+	while nextCol <= M1_MAX_COL and not isColumnAlive(state, nextCol, now) do
+		nextCol += 1
+	end
+	state.frontierCol = nextCol
+end
+
+local function recountFriends(player)
+	local set = friendSets[player]
+	if not set then
+		friendCounts[player] = nil
+		return
+	end
+	local count = 0
+	for _ in set do
+		count += 1
+	end
+	friendCounts[player] = count
+end
+
+-- Checks only the joining player against current players and updates both sides symmetrically.
+local function trackPlayerFriends(player)
+	friendSets[player] = {}
+	friendCounts[player] = 0
+	for _, other in Players:GetPlayers() do
+		if other ~= player and other.Parent == Players and friendSets[other] then
+			task.spawn(function()
+				local ok, isFriend = pcall(player.IsFriendsWithAsync, player, other.UserId)
+				if
+					not ok
+					or not isFriend
+					or player.Parent ~= Players
+					or other.Parent ~= Players
+					or not friendSets[player]
+					or not friendSets[other]
+				then
+					return
+				end
+				friendSets[player][other] = true
+				friendSets[other][player] = true
+				recountFriends(player)
+				recountFriends(other)
+			end)
+		end
+	end
+end
+
+local function setupPlayerConnections(player)
+	if playerConns[player] then
+		return
+	end
+	getOrCreatePlaneAttachment(player)
+	playerConns[player] = player.CharacterAdded:Connect(function(character)
+		onCharacterAdded(player, character)
+	end)
+	if player.Character then
+		task.spawn(onCharacterAdded, player, player.Character)
+	end
+	trackPlayerFriends(player)
+end
+
+function Lane.initPlayer(player)
+	if playerStates[player] then
+		return
+	end
+	local profile = PlayerData.get(player)
+	if not profile then
+		return
+	end
+
+	setupPlayerConnections(player)
+
+	local now = getNow()
+	local cap = getSporeCap(profile)
+	local swingsPerSec = Formulas.swingsPerSec(profile.Data.Upgrades.speed or 0)
+	local rootPart = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+
+	local state = {
+		serverX = SPAWN_X_M,
+		ring = createRing(now, SPAWN_X_M),
+		recentMinX = SPAWN_X_M,
+		recentMaxX = SPAWN_X_M,
+		teleportStartedAt = now,
+		teleportGraceUntil = now + TELEPORT_GRACE_MAX_S,
+		teleportTargetX = SPAWN_X_M,
+		hp = {},
+		regrowAt = {},
+		regrown = {},
+		frontierCol = 1,
+		bag = 0,
+		spore = cap,
+		inLane = false,
+		runMaxX = 0,
+		activeAnchorX = SPAWN_X_M,
+		lastActiveUtc = now,
+		lastBestDepthWrite = now,
+		lastCutRejectLog = 0,
+		lastRecallAttempt = 0,
+		batchWindowStart = now,
+		batchCount = 0,
+		kickWindowStart = now,
+		kickBadCount = 0,
+		deltaQueue = table.create(16),
+		lastDeltaFlush = now,
+		bucket = {
+			tokens = swingsPerSec * BUCKET_S,
+			lastRefill = now,
+		},
+		rootPart = rootPart,
+		humanoid = humanoid,
+	}
+	playerStates[player] = state
+
+	if rootPart and rootPart.Parent then
+		moveRootToHubSpawn(rootPart)
+	end
+end
+
+function Lane.removePlayer(player)
+	local state = playerStates[player]
+	if state then
+		if state.inLane then
+			local profile = PlayerData.get(player)
+			if profile then
+				updateBestDepth(player, state, profile, getNow(), true)
+			end
+			logDelveEnd(player, state, "disconnect")
+		end
+		playerStates[player] = nil
+	end
+
+	if playerConns[player] then
+		playerConns[player]:Disconnect()
+		playerConns[player] = nil
+	end
+	if charConns[player] then
+		charConns[player]:Disconnect()
+		charConns[player] = nil
+	end
+	if planeParts[player] then
+		planeParts[player]:Destroy()
+		planeParts[player] = nil
+	end
+	local oldSet = friendSets[player]
+	friendSets[player] = nil
+	friendCounts[player] = nil
+	if oldSet then
+		for other in oldSet do
+			local otherSet = friendSets[other]
+			if otherSet and otherSet[player] then
+				otherSet[player] = nil
+				recountFriends(other)
+			end
+		end
+	end
+end
+
+-- onLoaded is a deferred BindableEvent, so Bootstrap can ask before initPlayer ran: init on demand.
+local function getState(player)
+	if not playerStates[player] then
+		Lane.initPlayer(player)
+	end
+	return playerStates[player]
+end
+
+function Lane.getInitState(player)
+	local state = getState(player)
+	return {
+		spore = if state then state.spore else Economy.spore_base_s,
+		bag = if state then state.bag else 0,
+		autoDelve = "off",
+		inMegaPod = false,
+	}
+end
+
+function Lane.getSpore(player)
+	local state = getState(player)
+	return if state then state.spore else 0
+end
+
+function Lane.getBag(player)
+	local state = getState(player)
+	return if state then state.bag else 0
+end
+
+function Lane.getServerX(player)
+	local state = playerStates[player]
+	return if state then state.serverX else SPAWN_X_M
+end
+
+function Lane.getLastActiveUtc(player)
+	local state = playerStates[player]
+	return if state then state.lastActiveUtc else 0
+end
+
+function Lane.syncSpore(player)
+	local state = playerStates[player]
+	local profile = PlayerData.get(player)
+	if not state or not profile then
+		return
+	end
+	local cap = getSporeCap(profile)
+	if not state.inLane then
+		state.spore = cap
+	else
+		state.spore = math.min(state.spore, cap)
+	end
+	PlayerData.pushState(player, { spore = state.spore })
+end
+
+function Lane.consumeSwingToken(player)
+	local state = playerStates[player]
+	local profile = PlayerData.get(player)
+	if not state or not profile then
+		return false
+	end
+	local swingsPerSec = Formulas.swingsPerSec(profile.Data.Upgrades.speed or 0)
+	return consumeTokenFromBucket(state.bucket, swingsPerSec, BUCKET_S, getNow())
+end
+
+function Lane.onCutBatch(player, frontIndices)
+	local state = playerStates[player]
+	local profile = PlayerData.get(player)
+	if not state or not profile or type(frontIndices) ~= "table" then
+		return
+	end
+
+	local now = getNow()
+	if now - state.batchWindowStart >= 1 then
+		state.batchWindowStart = now
+		state.batchCount = 0
+	end
+	state.batchCount += 1
+	if state.batchCount > CUT_BATCHES_PER_S then
+		return
+	end
+
+	if state.spore <= 0 then
+		logCutReject(player, state, "spore_zero", now)
+		return
+	end
+
+	local bladeL = profile.Data.Upgrades.blade or 0
+	local width = Formulas.cutWidth(bladeL)
+	local baseDmg = Formulas.swingDamage({
+		bladeL = bladeL,
+		zonesCleared = profile.Data.ZoneCleared or 0,
+		squad = getSquadHeroes(profile),
+		rebirths = profile.Data.Rebirths or 0,
+		fieldMult = 1,
+	})
+	local yieldMult = LiveOps.current().yieldMult
+	local restrictedVip = profile.Data.Passes.vip == true and PlayerData.isRestricted(player)
+	local coins2x = profile.Data.Passes.coins2x == true
+	local rebirths = profile.Data.Rebirths or 0
+	local friends = friendCounts[player] or 0
+
+	local maxEntries = math.min(#frontIndices, CUT_ENTRIES_MAX)
+	local bagChanged = false
+	local hasKickViolation = false
+
+	for entryIdx = 1, maxEntries do
+		if not Lane.consumeSwingToken(player) then
+			logCutReject(player, state, "no_token", now)
+			continue
+		end
+
+		local rawIndex = frontIndices[entryIdx]
+		if not isFiniteNumber(rawIndex) or rawIndex ~= math.floor(rawIndex) then
+			continue
+		end
+		if rawIndex <= 0 then
+			-- Index 0 and negative boss indices (M2+) are dropped in M1.
+			continue
+		end
+		if rawIndex > state.recentMaxX + KICK_SLACK_M then
+			hasKickViolation = true
+		end
+		if not isIndexInCutWindow(rawIndex, state.recentMinX, state.recentMaxX, TOTAL_REACH_M, M1_MAX_COL) then
+			logCutReject(player, state, "beyond_reach", now)
+			continue
+		end
+
+		local targetIndex = rawIndex
+		if not isColumnAlive(state, targetIndex, now) then
+			local maxAdvance = math.min(M1_MAX_COL, math.floor(state.serverX + REACH_M))
+			targetIndex = findFirstLivingColumn(state, targetIndex + 1, maxAdvance, now)
+			if not targetIndex then
+				continue
+			end
+		end
+
+		local isCrit = rng:NextNumber() < CRIT_CHANCE
+		local dmg = if isCrit then baseDmg * CRIT_MULT else baseDmg
+
+		for offset = 0, width - 1 do
+			local col = targetIndex + offset
+			if col > M1_MAX_COL then
+				break
+			end
+			if isColumnAlive(state, col, now) then
+				local wasRegrown = state.regrown[col] == true
+				local fullHp = Formulas.columnHp(col)
+				local maxHp = if wasRegrown then REGROW_HP * fullHp else fullHp
+				if state.hp[col] == nil then
+					state.hp[col] = fullHp
+				end
+
+				state.hp[col] -= dmg
+				state.lastActiveUtc = now
+
+				if state.hp[col] <= 0 then
+					state.hp[col] = 0
+					state.regrown[col] = nil
+					local regrowAt = now + REGROW_S
+					state.regrowAt[col] = regrowAt
+					advanceFrontier(state, now)
+
+					local paid = Formulas.coinsPaid(col, {
+						regrown = wasRegrown,
+						rebirths = rebirths,
+						coins2x = coins2x,
+						friends = friends,
+						yieldMult = yieldMult,
+						autoDelve = false,
+						restrictedVip = restrictedVip,
+					})
+					state.bag += paid
+					bagChanged = true
+
+					table.insert(state.deltaQueue, {
+						index = col,
+						hpFraction = 0,
+						dmg = dmg,
+						crit = isCrit,
+						regrowAt = regrowAt,
+					})
+				else
+					table.insert(state.deltaQueue, {
+						index = col,
+						hpFraction = state.hp[col] / maxHp,
+						dmg = dmg,
+						crit = isCrit,
+					})
+				end
+			end
+		end
+	end
+
+	if bagChanged then
+		PlayerData.pushState(player, { bag = state.bag })
+	end
+
+	if hasKickViolation then
+		if now - state.kickWindowStart >= KICK_WINDOW_S then
+			state.kickWindowStart = now
+			state.kickBadCount = 0
+		end
+		state.kickBadCount += 1
+		if state.kickBadCount > KICK_COUNT then
+			Telemetry.log(player, "cut_reject", 1, { reason = "kick" })
+			warn(("[lane] kicking user=%d for repeated out-of-reach CutBatch"):format(player.UserId))
+			player:Kick("Invalid cut position")
+		end
+	end
+end
+
+function Lane.recall(player)
+	local state = playerStates[player]
+	local profile = PlayerData.get(player)
+	if not state or not profile then
+		return
+	end
+
+	local now = getNow()
+	if now - state.lastRecallAttempt < 1 / DEFAULT_REMOTE_PER_S then
+		return
+	end
+	state.lastRecallAttempt = now
+
+	local cap = getSporeCap(profile)
+	local allowed, amount = computeRecallBank(state.bag, state.spore, cap, state.inLane, RECALL_RED_FRAC, RECALL_TAP_FEE)
+	if not allowed then
+		return
+	end
+
+	completeBank(player, state, profile, "recall", amount)
+end
+
+-- Ignores stale in-lane positions during teleport grace; waits at least LAG_WINDOW_S before
+-- clearing early so the server's own hub CFrame write cannot cancel grace on frame 1.
+local function stepReportedX(state, rawX, dt, now, maxCol)
+	if now < state.teleportGraceUntil then
+		if now - state.teleportStartedAt >= LAG_WINDOW_S then
+			if math.abs(rawX - state.teleportTargetX) <= TELEPORT_ARRIVE_M or rawX <= 0 then
+				state.teleportGraceUntil = 0
+				state.serverX = stepServerX(state, rawX, dt, now, maxCol)
+			end
+		elseif rawX <= 0 then
+			state.serverX = stepServerX(state, rawX, dt, now, maxCol)
+		end
+		return false
+	end
+
+	state.serverX = stepServerX(state, rawX, dt, now, maxCol)
+	return math.abs(rawX - state.serverX) > DRIFT_SNAP_M
+end
+
+local function stepPlayer(player, state, dt, now)
+	local profile = PlayerData.get(player)
+	if not profile or player.Parent ~= Players then
+		return
+	end
+
+	local rootPart = state.rootPart
+	if rootPart and rootPart.Parent then
+		local pos = rootPart.Position
+		if not isFiniteVector(pos) then
+			rootPart.AssemblyLinearVelocity = Vector3.zero
+			rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, STANDING_ROOT_Y, 0)
+		else
+			local rawX = pos.X / STUDS_PER_M
+			if stepReportedX(state, rawX, dt, now, M1_MAX_COL) then
+				local cf = rootPart.CFrame
+				local rot = cf.Rotation
+				rootPart.AssemblyLinearVelocity = Vector3.zero
+				if isFiniteVector(rot.LookVector) and isFiniteVector(rot.UpVector) then
+					rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, pos.Y, 0) * rot
+				else
+					rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, pos.Y, 0)
+				end
+			end
+		end
+	end
+
+	state.recentMinX, state.recentMaxX = recordPosition(state.ring, now, state.serverX, LAG_WINDOW_S)
+
+	if not state.inLane and state.serverX > 0 then
+		state.inLane = true
+		state.runMaxX = state.serverX
+		state.activeAnchorX = state.serverX
+		state.lastActiveUtc = now
+		if profile.Data.PendingKeepLootBag > 0 then
+			profile.Data.PendingKeepLootBag = 0
+			PlayerData.pushState(player, { PendingKeepLootBag = 0 })
+		end
+		onLaneEnterEvent:Fire(player)
+	end
+
+	if state.inLane then
+		if state.serverX <= 0 then
+			completeBank(player, state, profile, "bank")
+			return
+		end
+
+		if state.serverX > state.runMaxX then
+			state.runMaxX = state.serverX
+		end
+		if math.abs(state.serverX - state.activeAnchorX) >= ACTIVE_MOVE_M then
+			state.activeAnchorX = state.serverX
+			state.lastActiveUtc = now
+		end
+
+		updateBestDepth(player, state, profile, now, false)
+
+		local colIdx = math.max(1, math.ceil(state.serverX))
+		local drainMult = Economy.zones[Formulas.zoneAt(colIdx)].drain_mult
+		local drain = Formulas.sporeDrain(state.serverX, drainMult)
+		state.spore = math.max(0, state.spore - drain * dt)
+		table.clear(heartbeatPatch)
+		heartbeatPatch.spore = state.spore
+		PlayerData.pushState(player, heartbeatPatch)
+
+		if state.spore <= 0 then
+			outOfSpore(player)
+			return
+		end
+	else
+		local cap = getSporeCap(profile)
+		if state.spore ~= cap then
+			state.spore = cap
+			table.clear(heartbeatPatch)
+			heartbeatPatch.spore = cap
+			PlayerData.pushState(player, heartbeatPatch)
+		end
+	end
+
+	flushLaneDelta(player, state, now, false)
+end
+
+local function onHeartbeat(dt)
+	if next(playerStates) == nil then
+		return
+	end
+	debug.profilebegin("Lane")
+	local now = getNow()
+	for player, state in playerStates do
+		stepPlayer(player, state, dt, now)
+	end
+	debug.profileend()
+end
+
+function Lane.selfTest()
+	-- Token bucket refill and 2 s capacity cap.
+	local bucket = { tokens = 0, lastRefill = 100 }
+	assert(not consumeTokenFromBucket(bucket, 2, BUCKET_S, 100), "empty bucket must reject")
+	assert(not consumeTokenFromBucket(bucket, 2, BUCKET_S, 100.4), "0.8 tokens must reject")
+	assert(consumeTokenFromBucket(bucket, 2, BUCKET_S, 100.5), "1.0 token must accept")
+	assert(not consumeTokenFromBucket(bucket, 2, BUCKET_S, 100.5), "spent token must reject")
+	assert(consumeTokenFromBucket(bucket, 2, BUCKET_S, 110.5), "capped refill 1")
+	assert(consumeTokenFromBucket(bucket, 2, BUCKET_S, 110.5), "capped refill 2")
+	assert(consumeTokenFromBucket(bucket, 2, BUCKET_S, 110.5), "capped refill 3")
+	assert(consumeTokenFromBucket(bucket, 2, BUCKET_S, 110.5), "capped refill 4")
+	assert(not consumeTokenFromBucket(bucket, 2, BUCKET_S, 110.5), "cap must block 5th burst")
+
+	-- 0.5 s ring and cut-batch reach window filter.
+	local ring = createRing(0, 10)
+	local minX, maxX = recordPosition(ring, 0.2, 14, LAG_WINDOW_S)
+	assert(minX == 10 and maxX == 14, "ring should include both samples within 0.5 s")
+	minX, maxX = recordPosition(ring, 0.6, 12, LAG_WINDOW_S)
+	assert(minX == 12 and maxX == 14, "ring should evict t=0 sample after 0.5 s")
+	assert(isIndexInCutWindow(9, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "minX - 3 m allowed")
+	assert(not isIndexInCutWindow(8, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "below minX - 3 m rejected")
+	assert(isIndexInCutWindow(17, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "maxX + 3 m allowed")
+	assert(not isIndexInCutWindow(24, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "10 m beyond maxX rejected")
+	assert(not isIndexInCutWindow(0, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "index 0 rejected")
+	assert(not isIndexInCutWindow(-1, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "negative index rejected")
+	assert(not isIndexInCutWindow(101, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "past zone 1 boss rejected")
+	assert(not isIndexInCutWindow(0 / 0, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "NaN rejected")
+
+	-- Lazy regrowth timing (once after 20 s, at 0.25 HP, never resets again on later hits).
+	local colState = {
+		hp = { [5] = 0 },
+		regrowAt = { [5] = 100 + REGROW_S },
+		regrown = {},
+		frontierCol = 6,
+		serverX = 0,
+	}
+	assert(not isColumnAlive(colState, 5, 100 + REGROW_S - 0.1), "column dead before 20 s")
+	assert(isColumnAlive(colState, 5, 100 + REGROW_S), "column regrows at 20 s")
+	assert(colState.regrown[5] == true and colState.regrowAt[5] == nil, "regrow trigger must clear")
+	local expectedRegrowHp = REGROW_HP * Formulas.columnHp(5)
+	assert(math.abs(colState.hp[5] - expectedRegrowHp) < 1e-9, "regrown HP must be 0.25x")
+	colState.hp[5] -= 10
+	assert(not syncColumnRegrowth(colState, 5, 150), "regrown column must not reset HP again")
+	assert(math.abs(colState.hp[5] - (expectedRegrowHp - 10)) < 1e-9, "damage on regrown column must persist")
+
+	-- Forward movement clamp (uncut vine blocks past +2 m, M1 boss wall at 100 m).
+	local moveState = {
+		hp = {},
+		regrowAt = {},
+		regrown = {},
+		frontierCol = 1,
+		serverX = 0,
+	}
+	local moved = stepServerX(moveState, 50, 1, 0, M1_MAX_COL)
+	assert(moved <= REACH_M + 1e-9, "uncut column 1 must block forward walk past 2 m")
+	moveState.serverX = 99
+	moveState.frontierCol = 101
+	for c = 1, 100 do
+		moveState.hp[c] = 0
+		moveState.regrowAt[c] = 999
+	end
+	assert(stepServerX(moveState, 120, 1, 0, M1_MAX_COL) == M1_MAX_X, "M1 must stop at x = 100 m")
+
+	-- Teleport grace keeps stale > 0 position from pulling serverX back into the lane.
+	local tpState = {
+		hp = {},
+		regrowAt = {},
+		regrown = {},
+		frontierCol = 1,
+		serverX = SPAWN_X_M,
+		teleportTargetX = SPAWN_X_M,
+		teleportStartedAt = 10,
+		teleportGraceUntil = 10 + TELEPORT_GRACE_MAX_S,
+	}
+	assert(not stepReportedX(tpState, SPAWN_X_M, 0.016, 10.016, M1_MAX_COL), "frame 1 should not snap")
+	assert(tpState.teleportGraceUntil > 0, "server spawn CFrame must not cancel teleport grace on frame 1")
+	assert(not stepReportedX(tpState, 50, 0.1, 10.1, M1_MAX_COL), "stale lane position ignored in grace")
+	assert(tpState.serverX == SPAWN_X_M, "stale lane position must not move serverX")
+	assert(not stepReportedX(tpState, SPAWN_X_M, 0.1, 10.6, M1_MAX_COL), "arrival after lag window")
+	assert(tpState.teleportGraceUntil == 0, "grace should clear after arrival past lag window")
+
+	-- Recall eligibility (< 30% Spore) and 25% fee.
+	local okRecall, feePaid = computeRecallBank(1000, 30, 100, true, RECALL_RED_FRAC, RECALL_TAP_FEE)
+	assert(not okRecall and feePaid == 0, "recall at exact 30% Spore must fail")
+	okRecall, feePaid = computeRecallBank(1000, 0, 100, true, RECALL_RED_FRAC, RECALL_TAP_FEE)
+	assert(not okRecall and feePaid == 0, "recall at 0 Spore must fail")
+	okRecall, feePaid = computeRecallBank(1000, 29.9, 100, false, RECALL_RED_FRAC, RECALL_TAP_FEE)
+	assert(not okRecall, "recall outside lane must fail")
+	okRecall, feePaid = computeRecallBank(1000, 29.9, 100, true, RECALL_RED_FRAC, RECALL_TAP_FEE)
+	assert(okRecall and feePaid == 750, "recall under 30% must keep 75% of bag")
+	okRecall, feePaid = computeRecallBank(0, 10, 100, true, RECALL_RED_FRAC, RECALL_TAP_FEE)
+	assert(okRecall and feePaid == 0, "recall with empty bag allowed with 0 payout")
+	okRecall, feePaid = computeRecallBank(1333, 10, 100, true, RECALL_RED_FRAC, RECALL_TAP_FEE)
+	assert(okRecall and feePaid == 1000, "recall fee must round3 kept bag")
+	okRecall, feePaid = computeRecallBank(1646, 10, 100, true, RECALL_RED_FRAC, RECALL_TAP_FEE)
+	assert(okRecall and feePaid == 1240, "recall fee must round3 kept bag above 1000")
+end
+
+ensureCollisionGroup()
+PlayerData.onLoaded:Connect(Lane.initPlayer)
+Players.PlayerAdded:Connect(setupPlayerConnections)
+Players.PlayerRemoving:Connect(Lane.removePlayer)
+for _, player in Players:GetPlayers() do
+	setupPlayerConnections(player)
+	if PlayerData.get(player) then
+		Lane.initPlayer(player)
+	end
+end
+cutBatchRemote.OnServerEvent:Connect(Lane.onCutBatch)
+recallRemote.OnServerEvent:Connect(Lane.recall)
+RunService.Heartbeat:Connect(onHeartbeat)
+
+return Lane
