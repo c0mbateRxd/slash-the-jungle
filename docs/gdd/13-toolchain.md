@@ -8,7 +8,7 @@ Part of the [GDD master](00-master.md). Source: `docs/research/tools-2026-12.md`
 | Tool | Status | What it is for | Install / cost |
 |---|---|---|---|
 | Roblox Studio | **required** (installed) | editor, playtest, publish | free; Windows 10+, 3 GB RAM |
-| Rojo 7.8.0 | **required** | syncs `src/` into Studio | `cargo install rojo --version 7.8.0` or the release zip; `rojo plugin install`; free. 7.8 changed `rojo upload` endpoints (old API key scopes broke) |
+| Rojo 7.8.1 | **required** | syncs `src/` into Studio | `cargo install rojo --version 7.8.0` or the release zip; `rojo plugin install`; free. 7.8 changed `rojo upload` endpoints (old API key scopes broke) |
 | Claude Code | **required** (installed) | the orchestrating agent (it plans and reviews; the conductor's free worker models in the last table build) | Pro $20/month |
 | Studio MCP server + Roblox Studio agent plugin | **required** | lets the agent read the game tree, run playtests, read the console, take screenshots (never edit synced scripts, per CLAUDE.md) | free; Studio → Assistant → Settings → MCP Servers; `/plugin` → "Roblox Studio" |
 | Python 3 | **required** (installed) | `tools/econ_sim.py` | free |

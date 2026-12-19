@@ -231,9 +231,9 @@ function Telemetry.selfTest()
 	assert(count == 16, "Telemetry.selfTest: expected 16 events")
 
 	-- Field order and string conversion; en dash is normalised.
-	local fields = buildPayload("session_start", 1, { days_since_last = "2–7", friends_in_server = 3 })
+	local fields = buildPayload("session_start", 1, { days_since_last = "2–7", friends_in_server = 2 })
 	assert(
-		fields.CustomField01 == "2-7" and fields.CustomField02 == "3" and fields.CustomField03 == nil,
+		fields.CustomField01 == "2-7" and fields.CustomField02 == "2" and fields.CustomField03 == nil,
 		"Telemetry.selfTest: session_start fields"
 	)
 	fields = buildPayload("delve_end", 12.5, { zone = 2, is_auto = false, reason = "bank" })
