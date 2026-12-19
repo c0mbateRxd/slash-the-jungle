@@ -1,0 +1,528 @@
+-- M2 HUD: top bar (Amber, Bag, Spore), Recall touch button, and hub Upgrades side panel (GDD 06).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
+local Strings = require(Shared:WaitForChild("Config"):WaitForChild("Strings"))
+local Format = require(Shared:WaitForChild("Format"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local Client = script.Parent
+local ClientState = require(Client:WaitForChild("ClientState"))
+local Input = require(Client:WaitForChild("Input"))
+local Theme = require(Client:WaitForChild("Theme"))
+
+local CARD_KEYS = { "blade", "lungs", "speed" }
+local CARD_TIE_ORDER = { blade = 1, lungs = 2, speed = 3 }
+local CARD_LABELS = {
+	blade = Strings.blade,
+	lungs = Strings.lungs,
+	speed = Strings.swing,
+}
+local MAX_AUTO_COLLAPSES = 2
+
+local Hud = {}
+
+local started = false
+local gui = nil
+local uiScale = nil
+local amberLabel = nil
+local bagLabel = nil
+local sporeFill = nil
+local sporeLabel = nil
+local recallButton = nil
+local upgradesToggle = nil
+local upgradesPanel = nil
+local cardViews = {}
+
+local upgradesOpen = false
+local pendingAutoOpen = false
+local collapseCount = 0
+local lastCoins = 0
+local lastBag = 0
+local lastInLane = false
+
+local function addCorner(parent, scale, offset)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(scale or 0, offset or 0)
+	corner.Parent = parent
+	return corner
+end
+
+local function addStroke(parent)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Theme.colors.stroke
+	stroke.Thickness = Theme.sizes.strokePx
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = parent
+	return stroke
+end
+
+local function makeLabel(parent, name, text, font, textSize, color)
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.AutomaticSize = Enum.AutomaticSize.XY
+	label.Size = UDim2.fromOffset(0, 0)
+	label.Font = font
+	label.TextSize = math.max(Theme.sizes.minTextPx, textSize)
+	label.TextColor3 = color
+	label.Text = text
+	label.Parent = parent
+	return label
+end
+
+local function makeButton(parent, name, text, bgColor, width, height)
+	local btn = Instance.new("TextButton")
+	btn.Name = name
+	btn.AutoButtonColor = true
+	btn.Size = UDim2.fromOffset(math.max(Theme.sizes.minTouchPx, width), math.max(Theme.sizes.minTouchPx, height))
+	btn.BackgroundColor3 = bgColor
+	btn.Font = Theme.fonts.title
+	btn.TextSize = Theme.sizes.bodyTextPx
+	btn.TextColor3 = Theme.colors.text
+	btn.Text = text
+	btn.Parent = parent
+	addCorner(btn, Theme.sizes.cornerScale, 0)
+	addStroke(btn)
+	return btn
+end
+
+local function isPlayerInLane()
+	local player = Players.LocalPlayer
+	local character = player and player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false
+	end
+	return root.Position.X > 0
+end
+
+local function getSporeCap(state)
+	local upgrades = state.Upgrades
+	local lungs = if upgrades and type(upgrades.lungs) == "number" then upgrades.lungs else 0
+	local passes = state.Passes
+	local sporeMult = if passes and passes.deep_lungs then Economy.passes.deep_lungs.spore_mult else 1
+	return Formulas.sporeCap(lungs, sporeMult)
+end
+
+-- Returns sorted upgrade card descriptors: cheapest affordable on top (ties: Blade, Lungs, Speed), maxed Speed at bottom.
+function Hud.sortCards(state)
+	local coins = if type(state.Coins) == "number" then state.Coins else 0
+	local upgrades = if type(state.Upgrades) == "table" then state.Upgrades else {}
+	local entries = table.create(#CARD_KEYS)
+
+	for i, card in CARD_KEYS do
+		local level = if type(upgrades[card]) == "number" then upgrades[card] else 0
+		local isMaxed = card == "speed" and level >= Economy.speed_max
+		local price = if isMaxed then math.huge else Formulas.cost(card, level)
+		local affordable = (not isMaxed) and (coins >= price)
+		entries[i] = {
+			card = card,
+			level = level,
+			price = price,
+			affordable = affordable,
+			isMaxed = isMaxed,
+		}
+	end
+
+	table.sort(entries, function(a, b)
+		if a.isMaxed ~= b.isMaxed then
+			return not a.isMaxed
+		end
+		if a.affordable ~= b.affordable then
+			return a.affordable
+		end
+		if a.price ~= b.price then
+			return a.price < b.price
+		end
+		return CARD_TIE_ORDER[a.card] < CARD_TIE_ORDER[b.card]
+	end)
+
+	return entries
+end
+
+local function updateViewportScale()
+	if not uiScale then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	local vp = if camera then camera.ViewportSize else Vector2.zero
+	if vp.X <= 0 or vp.Y <= 0 then
+		uiScale.Scale = 1
+		return
+	end
+	local scale = math.min(1, vp.X / Theme.sizes.refWidthPx, vp.Y / Theme.sizes.refHeightPx)
+	uiScale.Scale = math.max(0.6, scale)
+end
+
+local function refreshUi(inLane)
+	if not gui then
+		return
+	end
+	local state = ClientState.get()
+	local coins = if type(state.Coins) == "number" then state.Coins else 0
+	local bag = if type(state.bag) == "number" then state.bag else 0
+	local cap = getSporeCap(state)
+	local spore = if type(state.spore) == "number" then state.spore else cap
+	local frac = if cap > 0 then math.clamp(spore / cap, 0, 1) else 0
+
+	amberLabel.Text = ("%s: %s"):format(Strings.coins, Format.short(coins))
+	bagLabel.Text = ("Bag: %s"):format(Format.short(bag))
+
+	sporeFill.Size = UDim2.fromScale(frac, 1)
+	local statusTag = "OK"
+	local fillColor = Theme.colors.sporeSafe
+	if frac < Economy.recall.red_spore_frac then
+		statusTag = "RED"
+		fillColor = Theme.colors.sporeDanger
+	elseif frac < 0.5 then
+		statusTag = "LOW"
+		fillColor = Theme.colors.sporeWarn
+	end
+	sporeFill.BackgroundColor3 = fillColor
+	sporeLabel.Text = ("%s %s %s/%s"):format(
+		statusTag,
+		Strings.spore,
+		Format.short(math.ceil(spore)),
+		Format.short(math.ceil(cap))
+	)
+
+	recallButton.Visible = inLane and cap > 0 and spore < cap * Economy.recall.red_spore_frac
+
+	if inLane then
+		upgradesOpen = false
+	elseif pendingAutoOpen then
+		pendingAutoOpen = false
+		if collapseCount < MAX_AUTO_COLLAPSES and state.autoDelve ~= "on" then
+			upgradesOpen = true
+		end
+	end
+
+	upgradesToggle.Visible = not inLane
+	upgradesPanel.Visible = (not inLane) and upgradesOpen
+
+	if upgradesPanel.Visible then
+		local sorted = Hud.sortCards(state)
+		for order, entry in sorted do
+			local view = cardViews[entry.card]
+			view.frame.LayoutOrder = order
+			view.title.Text = ("%s  Lv.%d"):format(CARD_LABELS[entry.card], entry.level)
+			if entry.isMaxed then
+				view.price.Text = "MAX"
+				view.buyOne.Text = "MAX"
+				view.buyMax.Text = "MAX"
+				view.buyOne.BackgroundColor3 = Theme.colors.disabled
+				view.buyMax.BackgroundColor3 = Theme.colors.disabled
+				view.buyOne.Active = false
+				view.buyMax.Active = false
+			else
+				view.price.Text = Format.short(entry.price)
+				view.buyOne.Text = "Buy"
+				local maxCount = Formulas.buyMax(entry.card, entry.level, coins)
+				view.buyMax.Text = if maxCount > 1 then ("Max ×%d"):format(maxCount) else "Buy Max"
+				view.buyOne.BackgroundColor3 = if entry.affordable then Theme.colors.buy else Theme.colors.disabled
+				view.buyMax.BackgroundColor3 = if maxCount > 0 then Theme.colors.buy else Theme.colors.disabled
+				view.buyOne.Active = entry.affordable
+				view.buyMax.Active = maxCount > 0
+			end
+		end
+	end
+end
+
+local function buildUi()
+	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui")
+
+	gui = Instance.new("ScreenGui")
+	gui.Name = "Hud"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.Parent = playerGui
+
+	uiScale = Instance.new("UIScale")
+	uiScale.Parent = gui
+
+	-- Top bar (kept compact in the top 40% of the viewport)
+	local topBar = Instance.new("Frame")
+	topBar.Name = "TopBar"
+	topBar.AnchorPoint = Vector2.new(0.5, 0)
+	topBar.Position = UDim2.new(0.5, 0, 0, Theme.sizes.paddingPx)
+	topBar.AutomaticSize = Enum.AutomaticSize.XY
+	topBar.Size = UDim2.fromOffset(0, Theme.sizes.topBarHeightPx)
+	topBar.BackgroundColor3 = Theme.colors.panel
+	topBar.BackgroundTransparency = Theme.sizes.panelTransparency
+	topBar.Parent = gui
+	addCorner(topBar, 0, Theme.sizes.panelCornerPx)
+	addStroke(topBar)
+
+	local topPad = Instance.new("UIPadding")
+	topPad.PaddingLeft = UDim.new(0, Theme.sizes.paddingPx)
+	topPad.PaddingRight = UDim.new(0, Theme.sizes.paddingPx)
+	topPad.PaddingTop = UDim.new(0, Theme.sizes.paddingPx)
+	topPad.PaddingBottom = UDim.new(0, Theme.sizes.paddingPx)
+	topPad.Parent = topBar
+
+	local topLayout = Instance.new("UIListLayout")
+	topLayout.FillDirection = Enum.FillDirection.Horizontal
+	topLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	topLayout.Padding = UDim.new(0, Theme.sizes.gapPx * 2)
+	topLayout.Parent = topBar
+
+	amberLabel = makeLabel(topBar, "AmberLabel", Strings.coins .. ": 0", Theme.fonts.title, Theme.sizes.titleTextPx, Theme.colors.coins)
+	bagLabel = makeLabel(topBar, "BagLabel", "Bag: 0", Theme.fonts.body, Theme.sizes.bodyTextPx, Theme.colors.text)
+
+	local sporeTrack = Instance.new("Frame")
+	sporeTrack.Name = "SporeTrack"
+	sporeTrack.Size = UDim2.fromOffset(Theme.sizes.sporeBarWidthPx, Theme.sizes.sporeBarHeightPx)
+	sporeTrack.BackgroundColor3 = Theme.colors.track
+	sporeTrack.ClipsDescendants = true
+	sporeTrack.Parent = topBar
+	addCorner(sporeTrack, 0, Theme.sizes.panelCornerPx)
+	addStroke(sporeTrack)
+
+	sporeFill = Instance.new("Frame")
+	sporeFill.Name = "SporeFill"
+	sporeFill.Size = UDim2.fromScale(1, 1)
+	sporeFill.BackgroundColor3 = Theme.colors.sporeSafe
+	sporeFill.BorderSizePixel = 0
+	sporeFill.Parent = sporeTrack
+
+	sporeLabel = Instance.new("TextLabel")
+	sporeLabel.Name = "SporeLabel"
+	sporeLabel.BackgroundTransparency = 1
+	sporeLabel.Size = UDim2.fromScale(1, 1)
+	sporeLabel.Font = Theme.fonts.body
+	sporeLabel.TextSize = Theme.sizes.bodyTextPx
+	sporeLabel.TextColor3 = Theme.colors.text
+	sporeLabel.Text = "OK Spore 25/25"
+	sporeLabel.ZIndex = 2
+	sporeLabel.Parent = sporeTrack
+
+	-- Recall touch button (only visible when Spore < 30% in the lane)
+	local feePct = math.floor(Economy.recall.tap_fee_frac * 100)
+	recallButton = makeButton(
+		gui,
+		"RecallButton",
+		("%s\n-%d%%"):format(Strings.recall, feePct),
+		Theme.colors.sporeDanger,
+		Theme.sizes.recallSizePx,
+		Theme.sizes.recallSizePx
+	)
+	recallButton.AnchorPoint = Vector2.new(1, 1)
+	recallButton.Position = UDim2.new(1, Theme.sizes.recallOffsetX, 1, Theme.sizes.recallOffsetY)
+	recallButton.Visible = false
+	Input.bindTouchButton("Recall", recallButton)
+
+	-- Hub-only Upgrades toggle button
+	upgradesToggle = makeButton(
+		gui,
+		"UpgradesToggle",
+		"Upgrades",
+		Theme.colors.panel,
+		Theme.sizes.upgradesToggleWidthPx,
+		Theme.sizes.minTouchPx
+	)
+	upgradesToggle.AnchorPoint = Vector2.new(1, 0)
+	upgradesToggle.Position = UDim2.new(1, Theme.sizes.upgradesOffsetX, 0, Theme.sizes.paddingPx)
+	upgradesToggle.Activated:Connect(function()
+		if isPlayerInLane() then
+			return
+		end
+		upgradesOpen = not upgradesOpen
+		if not upgradesOpen then
+			collapseCount += 1
+		end
+		refreshUi(false)
+	end)
+
+	-- Hub-only Upgrades side panel
+	upgradesPanel = Instance.new("Frame")
+	upgradesPanel.Name = "UpgradesPanel"
+	upgradesPanel.AnchorPoint = Vector2.new(1, 0.5)
+	upgradesPanel.Position = UDim2.new(1, Theme.sizes.upgradesOffsetX, 0.5, Theme.sizes.upgradesOffsetY)
+	upgradesPanel.AutomaticSize = Enum.AutomaticSize.Y
+	upgradesPanel.Size = UDim2.fromOffset(Theme.sizes.upgradesWidthPx, 0)
+	upgradesPanel.BackgroundColor3 = Theme.colors.panel
+	upgradesPanel.BackgroundTransparency = Theme.sizes.panelTransparency
+	upgradesPanel.Visible = false
+	upgradesPanel.Parent = gui
+	addCorner(upgradesPanel, 0, Theme.sizes.panelCornerPx)
+	addStroke(upgradesPanel)
+
+	local panelPad = Instance.new("UIPadding")
+	panelPad.PaddingLeft = UDim.new(0, Theme.sizes.paddingPx)
+	panelPad.PaddingRight = UDim.new(0, Theme.sizes.paddingPx)
+	panelPad.PaddingTop = UDim.new(0, Theme.sizes.paddingPx)
+	panelPad.PaddingBottom = UDim.new(0, Theme.sizes.paddingPx)
+	panelPad.Parent = upgradesPanel
+
+	local panelLayout = Instance.new("UIListLayout")
+	panelLayout.FillDirection = Enum.FillDirection.Vertical
+	panelLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	panelLayout.Padding = UDim.new(0, Theme.sizes.gapPx)
+	panelLayout.Parent = upgradesPanel
+
+	local header = Instance.new("Frame")
+	header.Name = "Header"
+	header.LayoutOrder = 0
+	header.BackgroundTransparency = 1
+	header.Size = UDim2.new(1, 0, 0, Theme.sizes.closeSizePx)
+	header.Parent = upgradesPanel
+
+	local headerTitle = makeLabel(header, "Title", "Upgrades", Theme.fonts.title, Theme.sizes.titleTextPx, Theme.colors.text)
+	headerTitle.AnchorPoint = Vector2.new(0, 0.5)
+	headerTitle.Position = UDim2.fromScale(0, 0.5)
+
+	local closeBtn = makeButton(header, "CloseButton", "X", Theme.colors.close, Theme.sizes.closeSizePx, Theme.sizes.closeSizePx)
+	closeBtn.AnchorPoint = Vector2.new(1, 0.5)
+	closeBtn.Position = UDim2.fromScale(1, 0.5)
+	closeBtn.Activated:Connect(function()
+		upgradesOpen = false
+		collapseCount += 1
+		refreshUi(isPlayerInLane())
+	end)
+
+	local buyRemote = Remotes.get("BuyUpgrade")
+	for _, card in CARD_KEYS do
+		local cardFrame = Instance.new("Frame")
+		cardFrame.Name = "Card_" .. card
+		cardFrame.AutomaticSize = Enum.AutomaticSize.Y
+		cardFrame.Size = UDim2.fromScale(1, 0)
+		cardFrame.BackgroundColor3 = Theme.colors.card
+		cardFrame.Parent = upgradesPanel
+		addCorner(cardFrame, 0, Theme.sizes.panelCornerPx)
+
+		local cardPad = Instance.new("UIPadding")
+		cardPad.PaddingLeft = UDim.new(0, Theme.sizes.paddingPx)
+		cardPad.PaddingRight = UDim.new(0, Theme.sizes.paddingPx)
+		cardPad.PaddingTop = UDim.new(0, Theme.sizes.paddingPx)
+		cardPad.PaddingBottom = UDim.new(0, Theme.sizes.paddingPx)
+		cardPad.Parent = cardFrame
+
+		local cardLayout = Instance.new("UIListLayout")
+		cardLayout.FillDirection = Enum.FillDirection.Vertical
+		cardLayout.Padding = UDim.new(0, Theme.sizes.gapPx)
+		cardLayout.Parent = cardFrame
+
+		local infoRow = Instance.new("Frame")
+		infoRow.Name = "InfoRow"
+		infoRow.BackgroundTransparency = 1
+		infoRow.AutomaticSize = Enum.AutomaticSize.Y
+		infoRow.Size = UDim2.fromScale(1, 0)
+		infoRow.Parent = cardFrame
+
+		local titleLbl = makeLabel(infoRow, "Title", CARD_LABELS[card], Theme.fonts.title, Theme.sizes.bodyTextPx, Theme.colors.text)
+		local priceLbl = makeLabel(infoRow, "Price", "0", Theme.fonts.body, Theme.sizes.bodyTextPx, Theme.colors.coins)
+		priceLbl.AnchorPoint = Vector2.new(1, 0)
+		priceLbl.Position = UDim2.fromScale(1, 0)
+
+		local btnRow = Instance.new("Frame")
+		btnRow.Name = "ButtonRow"
+		btnRow.BackgroundTransparency = 1
+		btnRow.AutomaticSize = Enum.AutomaticSize.Y
+		btnRow.Size = UDim2.new(1, 0, 0, Theme.sizes.buyBtnHeightPx)
+		btnRow.Parent = cardFrame
+
+		local btnLayout = Instance.new("UIListLayout")
+		btnLayout.FillDirection = Enum.FillDirection.Horizontal
+		btnLayout.Padding = UDim.new(0, Theme.sizes.gapPx)
+		btnLayout.Parent = btnRow
+
+		local buyOne = makeButton(btnRow, "BuyOne", "Buy", Theme.colors.buy, Theme.sizes.buyBtnWidthPx, Theme.sizes.buyBtnHeightPx)
+		local buyMax = makeButton(btnRow, "BuyMax", "Buy Max", Theme.colors.buy, Theme.sizes.buyBtnWidthPx, Theme.sizes.buyBtnHeightPx)
+
+		buyOne.Activated:Connect(function()
+			buyRemote:FireServer(card, "one")
+		end)
+		buyMax.Activated:Connect(function()
+			buyRemote:FireServer(card, "max")
+		end)
+
+		cardViews[card] = {
+			frame = cardFrame,
+			title = titleLbl,
+			price = priceLbl,
+			buyOne = buyOne,
+			buyMax = buyMax,
+		}
+	end
+end
+
+function Hud.start()
+	if started then
+		return
+	end
+	started = true
+
+	buildUi()
+	updateViewportScale()
+
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateViewportScale)
+	end
+
+	local initial = ClientState.get()
+	lastCoins = if type(initial.Coins) == "number" then initial.Coins else 0
+	lastBag = if type(initial.bag) == "number" then initial.bag else 0
+	lastInLane = isPlayerInLane()
+
+	ClientState.Changed:Connect(function(state, patch)
+		local newCoins = if type(state.Coins) == "number" then state.Coins else 0
+		local newBag = if type(state.bag) == "number" then state.bag else 0
+
+		-- Banked: bag cleared to 0 while Coins increased (or Recall succeeded).
+		if lastBag > 0 and newBag == 0 and (newCoins > lastCoins or (patch and patch.recall ~= nil)) then
+			pendingAutoOpen = true
+		end
+
+		lastCoins = newCoins
+		lastBag = newBag
+		refreshUi(isPlayerInLane())
+	end)
+
+	RunService.Heartbeat:Connect(function()
+		local inLane = isPlayerInLane()
+		if inLane ~= lastInLane then
+			lastInLane = inLane
+			refreshUi(inLane)
+		end
+	end)
+
+	refreshUi(lastInLane)
+end
+
+function Hud.selfTest()
+	-- Cheapest affordable on top; ties broken Blade, Lungs, Speed.
+	local sorted1 = Hud.sortCards({
+		Coins = 1000,
+		Upgrades = { blade = 0, lungs = 0, speed = 0 },
+	})
+	assert(
+		sorted1[1].card == "blade" and sorted1[2].card == "lungs" and sorted1[3].card == "speed",
+		"Hud.selfTest: tie-break order should be blade, lungs, speed"
+	)
+
+	-- Affordable cheaper card beats expensive; unaffordable goes below affordable.
+	local sorted2 = Hud.sortCards({
+		Coins = Formulas.cost("lungs", 0),
+		Upgrades = { blade = 5, lungs = 0, speed = 1 },
+	})
+	assert(sorted2[1].card == "lungs" and sorted2[1].affordable, "Hud.selfTest: affordable lungs should be first")
+	assert(sorted2[#sorted2].card == "blade" and not sorted2[#sorted2].affordable, "Hud.selfTest: unaffordable blade should be last")
+
+	-- Maxed Speed sorts at the bottom even when other cards are unaffordable.
+	local sorted3 = Hud.sortCards({
+		Coins = 0,
+		Upgrades = { blade = 2, lungs = 1, speed = Economy.speed_max },
+	})
+	assert(sorted3[3].card == "speed" and sorted3[3].isMaxed, "Hud.selfTest: maxed speed must sort at the bottom")
+end
+
+return Hud

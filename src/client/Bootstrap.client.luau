@@ -1,30 +1,18 @@
--- Client entry point (M1 subset of design item 24).
+-- Client entry point (M2 subset of design item 24).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local Client = script.Parent
+local ClientState = require(Client:WaitForChild("ClientState"))
 local Input = require(Client:WaitForChild("Input"))
 local Camera = require(Client:WaitForChild("Camera"))
 local LaneView = require(Client:WaitForChild("LaneView"))
+local Hud = require(Client:WaitForChild("Hud"))
 
-local state = {}
-
-Remotes.get("State").OnClientEvent:Connect(function(patch)
-	if type(patch) == "table" then
-		for key, value in patch do
-			state[key] = value
-		end
-	end
-end)
-
-local initSnapshot = Remotes.get("InitState").OnClientEvent:Wait()
-if type(initSnapshot) == "table" then
-	for key, value in initSnapshot do
-		state[key] = value
-	end
-end
+local state = ClientState.start()
 
 Input.start()
 Camera.start()
 LaneView.start(state)
+Hud.start()
 require(Client:WaitForChild("PerfProbe")).start()
