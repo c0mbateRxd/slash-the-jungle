@@ -1,0 +1,48 @@
+-- Server entry point (M1 subset of design item 20).
+local PhysicsService = game:GetService("PhysicsService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Server = script.Parent
+
+-- Require in dependency order (no cycles).
+require(Shared:WaitForChild("Remotes"))
+require(Server:WaitForChild("Telemetry"))
+local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
+local LiveOps = require(Server:WaitForChild("LiveOps"))
+local Lane = require(Server:WaitForChild("Lane"))
+local MegaPod = require(Server:WaitForChild("MegaPod"))
+
+local PLAYERS_GROUP = "Players"
+if not PhysicsService:IsCollisionGroupRegistered(PLAYERS_GROUP) then
+	PhysicsService:RegisterCollisionGroup(PLAYERS_GROUP)
+end
+PhysicsService:CollisionGroupSetCollidable(PLAYERS_GROUP, PLAYERS_GROUP, false)
+
+PlayerData.onLoaded:Connect(function(player)
+	Lane.initPlayer(player)
+	local snapshot = Lane.getInitState(player)
+	snapshot.paidLuckUntil = LiveOps.paidLuckUntil
+	snapshot.megaPodLuckUntil = LiveOps.megaPodLuckUntil
+	snapshot.megaPod = MegaPod.getState()
+	PlayerData.sendInitState(player, snapshot)
+end)
+
+Players.PlayerAdded:Connect(PlayerData.start)
+for _, player in Players:GetPlayers() do
+	task.spawn(PlayerData.start, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	Lane.removePlayer(player)
+	PlayerData.stop(player)
+end)
+
+-- ProfileStore handles saving active sessions on shutdown.
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		Lane.removePlayer(player)
+		PlayerData.stop(player)
+	end
+end)
