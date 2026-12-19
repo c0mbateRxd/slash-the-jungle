@@ -13,6 +13,7 @@ Studio and Rojo housekeeping that cost time once. Follow the steps as written.
    - `execute_luau` (Edit): `game:GetService("PluginGuiService")["Rojo <version>"].Enabled = true`.
    - `list_plugin_guis` gives the id `edit_user_Rojo.rbxm_Rojo <version>`.
    - Read the `Connect` ImageButton's AbsolutePosition and AbsoluteSize, then `user_mouse_input` click its centre with that `plugin_gui_id`. Last time the click was at (33, 182).
+   - On a place Rojo hasn't synced before, it shows a "Sync changes" preview: find the visible GuiButton whose TextLabel says "Accept" and click its centre (last time (51, 247)).
    - Confirm with `capture_plugin_gui`: it shows "Rootbound · localhost" and a Disconnect button.
 3. If you change `default.project.json`, `rojo serve` picks it up. If it doesn't, run `rojo build -o build.rbxlx` and reopen once.
 
