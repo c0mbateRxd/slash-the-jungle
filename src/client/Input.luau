@@ -191,8 +191,9 @@ function Input.start()
 
 	Input.actions.Jump.Pressed:Connect(function()
 		local humanoid = getHumanoid()
-		if humanoid and humanoid.Health > 0 then
-			humanoid.Jump = true
+		-- Not humanoid.Jump: PlayerModule's ControlModule rewrites it every frame from its own (sunk) JumpAction.
+		if humanoid and humanoid.Health > 0 and humanoid.FloorMaterial ~= Enum.Material.Air then
+			humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
 		end
 	end)
 

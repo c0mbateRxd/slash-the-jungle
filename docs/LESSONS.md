@@ -26,6 +26,7 @@ Read this before planning or building. Add a line whenever a mistake costs a rer
 
 | Date | What went wrong | Root cause | Rule now |
 |---|---|---|---|
+| 2026-12-20 | First Studio playtest: player fell into the void; Space did not jump | No M1 task owned the map; `Humanoid.Jump = true` is rewritten every frame by PlayerModule's ControlModule once our Sink context blocks its JumpAction | Every milestone lists its world geometry; jump with `Humanoid:ChangeState(Jumping)` when grounded. Test input in Studio with real key holds, not `Humanoid:Move` |
 | 2026-12-20 | M1 review: Lane.getInitState sent Spore 25 instead of the real cap on join | `BindableEvent` handlers run deferred by default, so a module set up "on loaded" was not ready when Bootstrap queried it in the same frame | A getter that depends on per-player state set up by a signal initialises it on demand (idempotent init) |
 | 2026-12-20 | M1 review: a `pcall` around RegisterCollisionGroup + SetCollidable skipped the second call when the group existed | One pcall wrapped two steps; the first throws if the group is already registered | Guard with `IsCollisionGroupRegistered`; never let one pcall hide a later required step |
 | 2026-12-18 | Round 9 found specs for code that could never run in V1 (global announcements above any V1 rarity, rewarded video before the 2,000-visitor bar, an unused seed) | Features were kept after the numbers changed under them | When a number or limit changes, check which features it makes unreachable and cut them from V1 |
