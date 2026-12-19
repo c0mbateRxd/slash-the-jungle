@@ -29,3 +29,8 @@ Studio and Rojo housekeeping that cost time once. Follow the steps as written.
 - Recall works only below 30% Spore, by design.
 - "ProfileStore: Roblox API services unavailable" is expected until the place is published and Studio API access is on.
 - `PlayerScriptsUseInputActionSystem` can't be read from MCP scripts (missing capability): set it in `default.project.json` and trust it.
+
+## Phone testing (Device Simulator)
+- `execute_luau` (Edit): `StudioDeviceSimulatorService:GetDeviceListAsync()`/`GetDeviceInfoAsync(id).Name` → `SetDeviceAsync(id)`, wait 0.2 s, `SetOrientationAsync(Enum.ScreenOrientation.LandscapeLeft)`; then play and `screen_capture` (Client). Low-end target: **Samsung Galaxy A06** (viewport 705×338). Turn off after: `StopSimulationAsync()`. Full guide: Roblox skill `rbx-device-simulator-lua`.
+- The simulator checks layout, touch controls and framing only; it does not reproduce phone CPU/GPU, so frame time still needs a real phone (or the MicroProfiler on one).
+- Publishing can't be done through MCP (no publish tool; Studio menus are unreadable from scripts): the user publishes (File → Publish to Roblox, Private) and turns on Game Settings → Security → Studio API access.
