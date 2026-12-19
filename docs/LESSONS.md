@@ -26,6 +26,8 @@ Read this before planning or building. Add a line whenever a mistake costs a rer
 
 | Date | What went wrong | Root cause | Rule now |
 |---|---|---|---|
+| 2026-12-20 | M1 review: Lane.getInitState sent Spore 25 instead of the real cap on join | `BindableEvent` handlers run deferred by default, so a module set up "on loaded" was not ready when Bootstrap queried it in the same frame | A getter that depends on per-player state set up by a signal initialises it on demand (idempotent init) |
+| 2026-12-20 | M1 review: a `pcall` around RegisterCollisionGroup + SetCollidable skipped the second call when the group existed | One pcall wrapped two steps; the first throws if the group is already registered | Guard with `IsCollisionGroupRegistered`; never let one pcall hide a later required step |
 | 2026-12-18 | Round 9 found specs for code that could never run in V1 (global announcements above any V1 rarity, rewarded video before the 2,000-visitor bar, an unused seed) | Features were kept after the numbers changed under them | When a number or limit changes, check which features it makes unreachable and cut them from V1 |
 | 2026-12-18 | Round 9: hanging thorns could hit every heartbeat (instant loss) | Hit checks were written as conditions, not events | Every server hit check says how often it can fire (once per hazard per delve, or a cooldown) |
 | 2026-12-18 | Round 10: the free FTUE Epic was skipped for fast players, and every boss swing was dropped | Grants keyed on a progress step that later steps jump past; a range check written for columns ran before the boss rule | A one-time grant gets its own saved flag; order validation rules by entry type and test negative indices |
