@@ -9,6 +9,7 @@ local Server = script.Parent
 -- Require in dependency order (no cycles).
 require(Shared:WaitForChild("Remotes"))
 require(Server:WaitForChild("Telemetry"))
+require(Server:WaitForChild("DevPerf")).start()
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local LiveOps = require(Server:WaitForChild("LiveOps"))
 local Lane = require(Server:WaitForChild("Lane"))

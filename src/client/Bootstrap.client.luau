@@ -27,3 +27,4 @@ end
 Input.start()
 Camera.start()
 LaneView.start(state)
+require(Client:WaitForChild("PerfProbe")).start()

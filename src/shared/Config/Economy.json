@@ -467,5 +467,17 @@
   "vine_skin"
  ],
  "squad_spacing_studs": 2,
- "squad_visual_attack_s": 0.8
+ "squad_visual_attack_s": 0.8,
+ "dev_perf": {
+  "place_id": 137457406243108,
+  "buffer_size": 3600,
+  "report_interval_s": 60,
+  "server_rate_limit_s": 30,
+  "frame_budget_ms": 16.7,
+  "lane_min_x_studs": 0,
+  "max_frame_ms": 60000,
+  "max_viewport": 16384,
+  "max_memory_mb": 65536,
+  "max_string_len": 64
+ }
 }

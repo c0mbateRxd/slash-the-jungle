@@ -28,6 +28,7 @@ local REMOTES = {
 	MarkHeroSeen = "RemoteEvent",
 	MegaPodAction = "RemoteEvent",
 	BuyUpgrade = "RemoteEvent",
+	PerfReport = "RemoteEvent",
 	RedeemCode = "RemoteFunction",
 	Summon = "RemoteFunction",
 
