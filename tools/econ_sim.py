@@ -1,10 +1,12 @@
-"""Rootbound Heroes economy simulator v3. Reads tools/economy.json (the single source of numbers).
+"""Rootbound Heroes economy simulator v3. Reads src/shared/Config/Economy.json (the single source of numbers).
 A greedy bot plays delve runs second by second, 60 min of play per day, with offline Dojo income between days.
 Usage: python tools/econ_sim.py [seeds=20] [play_hours=10]
-Self-check: python tools/econ_sim.py --test"""
+Self-check: python tools/econ_sim.py --test
+Parity: python tools/econ_sim.py --parity"""
 import json, math, os, random, statistics, sys
 
-E = json.load(open(os.path.join(os.path.dirname(__file__), "economy.json"), encoding="utf-8"))
+CFG = os.path.join(os.path.dirname(__file__), "..", "src", "shared", "Config")
+E = json.load(open(os.path.join(CFG, "Economy.json"), encoding="utf-8"))
 SUF = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "De"]
 
 def fmt(x):
@@ -160,10 +162,27 @@ def report(seeds=20, hours=10.0):
     print(f"unique heroes owned (median): {statistics.median(len(r[2].heroes) for r in runs)}")
     print(f"squad bonus sum (median): {statistics.median(sum(r[2].hero_bonus(h) for h in r[2].squad()) for r in runs):.2f}")
 
+def zone_at(i):  # 1-based column index, as Formulas.zoneAt
+    return min(max(math.ceil(max(i, 1) / 100), 1), len(E["zones"]))
+
+def _parity():
+    out = {
+        "hp": [{"d": d, "output": hp(d)} for d in (0, 1, 10, 99, 199)],
+        "coin": [{"d": d, "output": coin(d)} for d in (0, 1, 10, 99, 199)],
+        "cost": [{"card": n, "level": l, "output": cost(n, l)} for n, l in (("blade", 0), ("blade", 20), ("lungs", 0), ("lungs", 10), ("speed", 19))],
+        "odds": [{"luck": l, "output": odds(l)} for l in (1, 2, 5, 10, 50)],
+        "round3": [{"input": x, "output": round3(x)} for x in (0, 999, 1000, 123456, 123456789012345)],
+        "zoneAt": [{"index": i, "output": zone_at(i)} for i in (100, 101, 102)],
+    }
+    with open(os.path.join(CFG, "Parity.json"), "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=1)
+    print("wrote src/shared/Config/Parity.json")
+
 def _test():
     for luck in (1, 5, 10, 50):
         o = odds(luck); assert abs(sum(o) - 1) < 1e-12 and min(o) > 0, (luck, o)
     assert round3(123456) == 124000 and round3(999) == 999 and cost("blade", 0) == 90
+    assert zone_at(100) == 1 and zone_at(101) == 2 and zone_at(102) == 2
     assert fmt(1.5e12) == "1.5T"
     print("self-test ok; odds at luck 10:", [f"{x:.4%}" for x in odds(10)])
 
@@ -171,5 +190,6 @@ if __name__ == "__main__":
     for arg in [a for a in sys.argv[1:] if "=" in a]:  # overrides: key=number, or owned=vip+coins2x
         k, v = arg.split("=", 1); assert k in E, k
         E[k] = v.split("+") if k == "owned" else float(v); sys.argv.remove(arg)
-    if "--test" in sys.argv: _test()
+    if "--parity" in sys.argv: _parity()
+    elif "--test" in sys.argv: _test()
     else: report(int(sys.argv[1]) if len(sys.argv) > 1 else 20, float(sys.argv[2]) if len(sys.argv) > 2 else 10.0)
