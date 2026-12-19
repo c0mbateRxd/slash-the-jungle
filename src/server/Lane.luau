@@ -785,6 +785,10 @@ function Lane.syncSpore(player)
 	PlayerData.pushState(player, { spore = state.spore })
 end
 
+function Lane.refreshUpgrades(player)
+	Lane.syncSpore(player)
+end
+
 function Lane.consumeSwingToken(player)
 	local state = playerStates[player]
 	local profile = PlayerData.get(player)

@@ -4,16 +4,18 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local EconomyConfig = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local Server = script.Parent
 
 -- Require in dependency order (no cycles).
-require(Shared:WaitForChild("Remotes"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
 require(Server:WaitForChild("Telemetry"))
 require(Server:WaitForChild("DevPerf")).start()
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local LiveOps = require(Server:WaitForChild("LiveOps"))
 local Lane = require(Server:WaitForChild("Lane"))
 local MegaPod = require(Server:WaitForChild("MegaPod"))
+local Economy = require(Server:WaitForChild("Economy"))
 
 local PLAYERS_GROUP = "Players"
 if not PhysicsService:IsCollisionGroupRegistered(PLAYERS_GROUP) then
@@ -30,12 +32,35 @@ PlayerData.onLoaded:Connect(function(player)
 	PlayerData.sendInitState(player, snapshot)
 end)
 
+local VALID_UPGRADE_CARDS = { blade = true, lungs = true, speed = true }
+local VALID_UPGRADE_MODES = { one = true, max = true }
+local buyUpgradeInterval = 1 / EconomyConfig.limits.default_remote_per_s
+local lastBuyUpgrade = {}
+
+Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player, card, mode)
+	if
+		type(card) ~= "string"
+		or not VALID_UPGRADE_CARDS[card]
+		or type(mode) ~= "string"
+		or not VALID_UPGRADE_MODES[mode]
+	then
+		return
+	end
+	local now = workspace:GetServerTimeNow()
+	if lastBuyUpgrade[player] and now - lastBuyUpgrade[player] < buyUpgradeInterval then
+		return
+	end
+	lastBuyUpgrade[player] = now
+	Economy.buyUpgrade(player, card, mode)
+end)
+
 Players.PlayerAdded:Connect(PlayerData.start)
 for _, player in Players:GetPlayers() do
 	task.spawn(PlayerData.start, player)
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	lastBuyUpgrade[player] = nil
 	Lane.removePlayer(player)
 	PlayerData.stop(player)
 end)

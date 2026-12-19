@@ -17,6 +17,7 @@ local Server = script.Parent
 local DataSchema = require(Server:WaitForChild("Data"):WaitForChild("DataSchema"))
 local Telemetry = require(Server:WaitForChild("Telemetry"))
 local Lane = require(Server:WaitForChild("Lane"))
+local EconomyModule = require(Server:WaitForChild("Economy"))
 
 assert(Zones.hub ~= nil, "SelfTest: Zones.hub missing")
 for i = 1, #Economy.zones do
@@ -29,5 +30,6 @@ Format.selfTest()
 DataSchema.selfTest()
 Telemetry.selfTest()
 Lane.selfTest()
+EconomyModule.selfTest()
 
 print("SELFTEST OK")
