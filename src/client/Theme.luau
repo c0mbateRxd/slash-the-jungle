@@ -66,6 +66,7 @@ Theme.world = {
 	jumpDeadzoneY = 11,
 	narrowAspectRef = 1.25,
 	narrowAspectMaxScale = 1.85,
+	backdropZ = { -20, -45, -80 },
 }
 
 return Theme

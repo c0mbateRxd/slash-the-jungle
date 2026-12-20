@@ -6,11 +6,13 @@ local Client = script.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Input = require(Client:WaitForChild("Input"))
 local Camera = require(Client:WaitForChild("Camera"))
+local World = require(Client:WaitForChild("World"))
 local LaneView = require(Client:WaitForChild("LaneView"))
 local Hud = require(Client:WaitForChild("Hud"))
 
 local state = ClientState.start()
 
+World.start()
 Input.start()
 Camera.start()
 LaneView.start(state)
