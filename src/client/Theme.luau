@@ -60,4 +60,12 @@ Theme.sizes = {
 	panelTransparency = 0.08,
 }
 
+Theme.world = {
+	cameraFovDeg = 50,
+	floorBottomFrac = 0.18,
+	jumpDeadzoneY = 11,
+	narrowAspectRef = 1.25,
+	narrowAspectMaxScale = 1.85,
+}
+
 return Theme
