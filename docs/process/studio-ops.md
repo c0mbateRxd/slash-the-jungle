@@ -42,4 +42,4 @@ Studio and Rojo housekeeping that cost time once. Follow the steps as written.
 
 ## Clicking game UI in a playtest
 - Screenshot pixels are not GUI coordinates (the capture is scaled). Click with `instance_path` (e.g. `LocalPlayer.PlayerGui.Hud.UpgradesToggle`), never x/y read off a screenshot.
-- MCP mouse clicks may still not reach in-game GuiButtons (Activated/MouseButton1Down never fired on 2026-12-20). Test the server side by firing the remote from a Client `execute_luau` with the real argument shape (BuyUpgrade takes positional `card, mode`), and leave button taps to the phone test.
+- Clicks on game UI DO work: `moveTo` instance_path, wait 200 ms, `mouseButtonClick`. Best inside the Device Simulator (A06), which also emulates touch. The 2026-12-20 miss was x/y from a scaled screenshot. Remote args are positional (BuyUpgrade `card, mode`).
