@@ -126,19 +126,17 @@ end
 local function buildBossGate(parent, zoneIndex, gateX, frameColor, accentColor)
 	local prefix = ("BossGate_%d"):format(zoneIndex)
 	makePart(parent, prefix .. "_LeftPillar", Vector3.new(2.5, 22, 1.5), CFrame.new(gateX, 11, -7.5), frameColor)
-	makePart(parent, prefix .. "_RightPillar", Vector3.new(2.5, 22, 1.5), CFrame.new(gateX, 11, 7.5), frameColor)
 	makePart(parent, prefix .. "_LeftCap", Vector3.new(3, 2, 2), CFrame.new(gateX, 23, -7.5), frameColor)
-	makePart(parent, prefix .. "_RightCap", Vector3.new(3, 2, 2), CFrame.new(gateX, 23, 7.5), frameColor)
-	makePart(parent, prefix .. "_Lintel", Vector3.new(2.5, 4, 17), CFrame.new(gateX, 24, 0), frameColor)
+	makePart(parent, prefix .. "_Lintel", Vector3.new(2.5, 4, 10), CFrame.new(gateX, 24, -3.5), frameColor)
 	makePart(
 		parent,
 		prefix .. "_Accent",
-		Vector3.new(0.4, 1.2, 15),
-		CFrame.new(gateX + 1.3, 22.5, 0),
+		Vector3.new(0.4, 1.2, 9),
+		CFrame.new(gateX + 1.3, 22.5, -3.5),
 		accentColor,
 		Enum.Material.Neon
 	)
-	return 6
+	return 4
 end
 
 local function buildHubDressing(parent, mapFolder, rng)
@@ -176,13 +174,12 @@ local function buildHubDressing(parent, mapFolder, rng)
 	)
 	count += 1
 
-	-- Hub threshold archway at x = 0.
+	-- Hub threshold archway at x = 0. Side camera sits at +z: no pillar at z > 0 (it would block the view).
 	local archColor = Color3.fromHex(hubCfg.colors.vines)
 	local thresholdColor = Color3.fromHex(if zone1Cfg then zone1Cfg.colors.accent else hubCfg.colors.accent)
 	makePart(parent, "HubArch_Left", Vector3.new(1.5, 22, 1.5), CFrame.new(0, 11, -7.5), archColor)
-	makePart(parent, "HubArch_Right", Vector3.new(1.5, 22, 1.5), CFrame.new(0, 11, 7.5), archColor)
-	makePart(parent, "HubArch_Top", Vector3.new(1.5, 2, 17), CFrame.new(0, 23, 0), thresholdColor, Enum.Material.Neon)
-	count += 3
+	makePart(parent, "HubArch_Top", Vector3.new(1.5, 2, 10), CFrame.new(0, 23, -3.5), thresholdColor, Enum.Material.Neon)
+	count += 2
 
 	return count
 end
