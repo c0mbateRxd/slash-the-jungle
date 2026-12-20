@@ -39,3 +39,7 @@ Studio and Rojo housekeeping that cost time once. Follow the steps as written.
 ## Published place
 - "Slash the Jungle (dev)": placeId 137457406243108, universeId 10790876453, private (public API returns [TITLE UNAVAILABLE]). Studio opens it as a cloud place: `studio_id` changes; reconnect Rojo per the steps above.
 - DataStores in Studio need Game Settings → Security → Enable Studio Access to API Services (user toggle; not an Open Cloud permission). Until then the console shows `StudioAccessToApisNotAllowed`.
+
+## Clicking game UI in a playtest
+- Screenshot pixels are not GUI coordinates (the capture is scaled). Click with `instance_path` (e.g. `LocalPlayer.PlayerGui.Hud.UpgradesToggle`), never x/y read off a screenshot.
+- MCP mouse clicks may still not reach in-game GuiButtons (Activated/MouseButton1Down never fired on 2026-12-20). Test the server side by firing the remote from a Client `execute_luau` with the real argument shape (BuyUpgrade takes positional `card, mode`), and leave button taps to the phone test.

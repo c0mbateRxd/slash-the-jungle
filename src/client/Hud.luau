@@ -305,7 +305,7 @@ local function buildUi()
 	sporeLabel.Parent = sporeTrack
 
 	-- Recall touch button (only visible when Spore < 30% in the lane)
-	local feePct = math.floor(Economy.recall.tap_fee_frac * 100)
+	local feePct = math.floor(Economy.recall.tap_fee * 100)
 	recallButton = makeButton(
 		gui,
 		"RecallButton",
