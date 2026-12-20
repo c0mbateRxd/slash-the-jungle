@@ -25,6 +25,7 @@ A 2.5D side-view delve game for Roblox. The player walks right through a lane of
 | 13 | [Toolchain](13-toolchain.md) | software, accounts, keys, limits, worker models |
 | 14 | [Naming](14-naming.md) | naming registers, display strings, zone, boss and Ultimate names |
 | 15 | [Optimization](15-optimization.md) | performance rules, budgets, how and when each is measured |
+| 16 | [Map, camera, lighting and zone art](16-map-world.md) | ground skirt, parallax backdrop, bounds, hub dressing, 10 m markers, 5 zone palettes/gates, client lighting, camera framing |
 | 17 | [Animation and feel](17-animation-feel.md) | swing/blade visual, hit-stop, shake, particles, orbs, damage text, squad anim, M2/M3 split |
 | 18 | [Roblox rules and compliance](18-roblox-rules.md) | maturity rating, PolicyService, odds disclosure, offers, RTBF, takedown risks |
 
