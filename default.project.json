@@ -53,8 +53,8 @@
           "$className": "Part",
           "$properties": {
             "Anchored": true,
-            "Size": [60, 48, 16],
-            "CFrame": { "CFrame": { "position": [-30, -24, 2], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Size": [60, 46, 16],
+            "CFrame": { "CFrame": { "position": [-30, -25, 2], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
             "Color": { "Color3uint8": [92, 59, 36] },
             "Material": "SmoothPlastic",
             "CanCollide": false,
@@ -67,8 +67,8 @@
           "$className": "Part",
           "$properties": {
             "Anchored": true,
-            "Size": [400, 48, 16],
-            "CFrame": { "CFrame": { "position": [200, -24, 2], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Size": [400, 46, 16],
+            "CFrame": { "CFrame": { "position": [200, -25, 2], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
             "Color": { "Color3uint8": [92, 59, 36] },
             "Material": "SmoothPlastic",
             "CanCollide": false,
@@ -81,8 +81,8 @@
           "$className": "Part",
           "$properties": {
             "Anchored": true,
-            "Size": [400, 48, 16],
-            "CFrame": { "CFrame": { "position": [600, -24, 2], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Size": [400, 46, 16],
+            "CFrame": { "CFrame": { "position": [600, -25, 2], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
             "Color": { "Color3uint8": [46, 42, 35] },
             "Material": "SmoothPlastic",
             "CanCollide": false,

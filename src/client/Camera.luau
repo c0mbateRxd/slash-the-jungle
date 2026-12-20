@@ -11,7 +11,6 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local FALLBACK_DEPTH_STUDS = 24
 local FALLBACK_LEAD_STUDS = 6
 local SMOOTH_RATE = 10
-local MOVE_EPSILON = 0.01
 local BINDING_NAME = "SideCamera"
 
 local cameraConfig = Economy.camera or {}
@@ -31,21 +30,14 @@ local started = false
 local trackedCharacter = nil
 local smoothedLead = 0
 local smoothedY = nil
+local smoothedX = nil
+local leadSide = 1 -- last walking direction; kept while standing so the view does not slide back on every stop
 
-local function smooth(current, target, dt)
+local function smooth(current, target, dt, rate)
 	if dt <= 0 then
 		return current
 	end
-	return current + (target - current) * (1 - math.exp(-SMOOTH_RATE * dt))
-end
-
-local function leadGoal(moveDirX)
-	if moveDirX > MOVE_EPSILON then
-		return LEAD_STUDS
-	elseif moveDirX < -MOVE_EPSILON then
-		return -LEAD_STUDS
-	end
-	return 0
+	return current + (target - current) * (1 - math.exp(-(rate or SMOOTH_RATE) * dt))
 end
 
 local function effectiveDepthForViewport(viewportSize)
@@ -95,15 +87,21 @@ local function onRenderStep(dt)
 
 	if character ~= trackedCharacter then
 		trackedCharacter = character
-		smoothedLead = 0
+		smoothedLead = LEAD_STUDS
+		leadSide = 1
 		smoothedY = nil
+		smoothedX = nil
 	end
 
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local moveDirX = if humanoid then humanoid.MoveDirection.X else 0
-	smoothedLead = smooth(smoothedLead, leadGoal(moveDirX), dt)
+	if math.abs(moveDirX) >= worldTheme.cameraTurnThreshold then
+		leadSide = if moveDirX > 0 then 1 else -1
+	end
+	smoothedLead = smooth(smoothedLead, leadSide * LEAD_STUDS, dt, worldTheme.cameraLeadRate)
 
 	local rootPosition = root.Position
+	smoothedX = if smoothedX == nil then rootPosition.X else smooth(smoothedX, rootPosition.X, dt, worldTheme.cameraFollowRate)
 	local depth = effectiveDepthForViewport(camera.ViewportSize)
 	local desiredY = targetFocusY(rootPosition.Y, depth)
 	if smoothedY == nil then
@@ -112,7 +110,7 @@ local function onRenderStep(dt)
 		smoothedY = smooth(smoothedY, desiredY, dt)
 	end
 
-	local cframe, focus = cameraPose(rootPosition, smoothedLead, smoothedY, depth)
+	local cframe, focus = cameraPose(Vector3.new(smoothedX, rootPosition.Y, rootPosition.Z), smoothedLead, smoothedY, depth)
 	camera.CFrame = cframe
 	camera.Focus = CFrame.new(focus)
 end
@@ -138,10 +136,6 @@ function Camera.selfTest()
 	assert(JUMP_DEADZONE_Y == 11, "Camera.selfTest: jumpDeadzoneY 11")
 	assert(NARROW_ASPECT_REF == 1.25 and NARROW_ASPECT_MAX_SCALE == 1.85, "Camera.selfTest: narrow-aspect tunables")
 
-	assert(leadGoal(1) == LEAD_STUDS, "Camera.selfTest: walking right leads right")
-	assert(leadGoal(-0.5) == -LEAD_STUDS, "Camera.selfTest: walking left leads left")
-	assert(leadGoal(0) == 0, "Camera.selfTest: standing still has no lead")
-	assert(leadGoal(MOVE_EPSILON) == 0, "Camera.selfTest: tiny drift has no lead")
 
 	assert(smooth(4, 10, 0) == 4, "Camera.selfTest: zero dt leaves the value unchanged")
 	local partial = smooth(4, 10, 0.1)

@@ -49,7 +49,12 @@ local function signLabel(meters)
 	return base
 end
 
+-- Each call (hub, zone 1, zone 2...) sits a little further back so overlapping neighbours never share a front face (z-fighting).
+local backdropCallIndex = 0
+
 local function buildBackdropLayers(parent, tag, startX, endX, colors, extendLeft, extendRight, blockCounts, rng)
+	local zStagger = backdropCallIndex * Theme.world.backdropZStagger
+	backdropCallIndex += 1
 	local zList = Theme.world.backdropZ
 	local topRanges = Theme.world.backdropTops
 	local bgNear = Color3.fromHex(colors.bg1)
@@ -87,7 +92,7 @@ local function buildBackdropLayers(parent, tag, startX, endX, colors, extendLeft
 				parent,
 				("%s_Backdrop_%d_%d"):format(tag, i, k),
 				Vector3.new(blockW, height, 1),
-				CFrame.new(cursorX + blockW * 0.5, centerY, zPos),
+				CFrame.new(cursorX + blockW * 0.5, centerY, zPos - zStagger),
 				color
 			)
 			cursorX += blockW
