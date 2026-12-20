@@ -10,9 +10,11 @@ local World = require(Client:WaitForChild("World"))
 local ZoneLighting = require(Client:WaitForChild("ZoneLighting"))
 local LaneView = require(Client:WaitForChild("LaneView"))
 local Hud = require(Client:WaitForChild("Hud"))
+local Audio = require(Client:WaitForChild("Audio"))
 
 local state = ClientState.start()
 
+Audio.start()
 World.start()
 ZoneLighting.start()
 Input.start()
