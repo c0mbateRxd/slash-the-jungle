@@ -375,14 +375,19 @@ local function updateBarrier(playerX, serverNow)
 		end
 	end
 
+	local target
 	if frontCol then
 		local edgeStuds = (frontCol - 1) * STUDS_PER_M
-		barrierPart.CFrame = CFrame.new(edgeStuds + BARRIER_SIZE.X * 0.5, GROUND_Y + BARRIER_SIZE.Y * 0.5, 0)
+		target = CFrame.new(edgeStuds + BARRIER_SIZE.X * 0.5, GROUND_Y + BARRIER_SIZE.Y * 0.5, 0)
 	elseif bossWallCol then
 		local edgeStuds = bossWallCol * STUDS_PER_M
-		barrierPart.CFrame = CFrame.new(edgeStuds + BARRIER_SIZE.X * 0.5, GROUND_Y + BARRIER_SIZE.Y * 0.5, 0)
+		target = CFrame.new(edgeStuds + BARRIER_SIZE.X * 0.5, GROUND_Y + BARRIER_SIZE.Y * 0.5, 0)
 	else
-		barrierPart.CFrame = Pools.PARK_CF
+		target = Pools.PARK_CF
+	end
+	-- Write only on change: re-setting the CFrame every frame re-solves the contact with the player (stutter).
+	if barrierPart.CFrame ~= target then
+		barrierPart.CFrame = target
 	end
 end
 
