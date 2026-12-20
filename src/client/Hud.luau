@@ -30,6 +30,7 @@ local Hud = {}
 local started = false
 local gui = nil
 local uiScale = nil
+local topBar = nil
 local amberLabel = nil
 local bagLabel = nil
 local sporeFill = nil
@@ -146,6 +147,23 @@ function Hud.sortCards(state)
 	return entries
 end
 
+local function layoutUpgradesPanel()
+	if not gui or not topBar or not upgradesPanel then
+		return
+	end
+	local scale = if uiScale and uiScale.Scale > 0 then uiScale.Scale else 1
+	local rawGuiHeight = if gui.AbsoluteSize.Y > 0 then gui.AbsoluteSize.Y else Theme.sizes.refHeightPx
+	local guiHeight = rawGuiHeight / scale
+	local topBarHeight = if topBar.AbsoluteSize.Y > 0
+		then topBar.AbsoluteSize.Y / scale
+		else Theme.sizes.topBarHeightPx
+	local panelTop = Theme.sizes.paddingPx + topBarHeight + Theme.sizes.paddingPx
+	local panelHeight = math.max(Theme.sizes.minTouchPx * 2, guiHeight - panelTop - Theme.sizes.paddingPx)
+
+	upgradesPanel.Position = UDim2.new(1, Theme.sizes.upgradesOffsetX, 0, panelTop)
+	upgradesPanel.Size = UDim2.fromOffset(Theme.sizes.upgradesWidthPx, panelHeight)
+end
+
 local function updateViewportScale()
 	if not uiScale then
 		return
@@ -154,10 +172,11 @@ local function updateViewportScale()
 	local vp = if camera then camera.ViewportSize else Vector2.zero
 	if vp.X <= 0 or vp.Y <= 0 then
 		uiScale.Scale = 1
-		return
+	else
+		local scale = math.min(1, vp.X / Theme.sizes.refWidthPx, vp.Y / Theme.sizes.refHeightPx)
+		uiScale.Scale = math.max(0.6, scale)
 	end
-	local scale = math.min(1, vp.X / Theme.sizes.refWidthPx, vp.Y / Theme.sizes.refHeightPx)
-	uiScale.Scale = math.max(0.6, scale)
+	layoutUpgradesPanel()
 end
 
 local function refreshUi(inLane)
@@ -203,7 +222,7 @@ local function refreshUi(inLane)
 		end
 	end
 
-	upgradesToggle.Visible = not inLane
+	upgradesToggle.Visible = (not inLane) and (not upgradesOpen)
 	upgradesPanel.Visible = (not inLane) and upgradesOpen
 
 	if upgradesPanel.Visible then
@@ -214,14 +233,12 @@ local function refreshUi(inLane)
 			view.title.Text = ("%s  Lv.%d"):format(CARD_LABELS[entry.card], entry.level)
 			if entry.isMaxed then
 				view.price.Text = "MAX"
-				view.buyOne.Text = "MAX"
-				view.buyMax.Text = "MAX"
-				view.buyOne.BackgroundColor3 = Theme.colors.disabled
-				view.buyMax.BackgroundColor3 = Theme.colors.disabled
-				view.buyOne.Active = false
-				view.buyMax.Active = false
+				view.buyOne.Visible = false
+				view.buyMax.Visible = false
 			else
 				view.price.Text = Format.short(entry.price)
+				view.buyOne.Visible = true
+				view.buyMax.Visible = true
 				view.buyOne.Text = "Buy"
 				local maxCount = Formulas.buyMax(entry.card, entry.level, coins)
 				view.buyMax.Text = if maxCount > 1 then ("Max ×%d"):format(maxCount) else "Buy Max"
@@ -229,6 +246,8 @@ local function refreshUi(inLane)
 				view.buyMax.BackgroundColor3 = if maxCount > 0 then Theme.colors.buy else Theme.colors.disabled
 				view.buyOne.Active = entry.affordable
 				view.buyMax.Active = maxCount > 0
+				view.buyOne.AutoButtonColor = entry.affordable
+				view.buyMax.AutoButtonColor = maxCount > 0
 			end
 		end
 	end
@@ -249,7 +268,7 @@ local function buildUi()
 	uiScale.Parent = gui
 
 	-- Top bar (kept compact in the top 40% of the viewport)
-	local topBar = Instance.new("Frame")
+	topBar = Instance.new("Frame")
 	topBar.Name = "TopBar"
 	topBar.AnchorPoint = Vector2.new(0.5, 0)
 	topBar.Position = UDim2.new(0.5, 0, 0, Theme.sizes.paddingPx)
@@ -341,19 +360,20 @@ local function buildUi()
 		refreshUi(false)
 	end)
 
-	-- Hub-only Upgrades side panel
+	-- Hub-only Upgrades side panel (right edge below topBar, fitted to remaining viewport height)
 	upgradesPanel = Instance.new("Frame")
 	upgradesPanel.Name = "UpgradesPanel"
-	upgradesPanel.AnchorPoint = Vector2.new(1, 0.5)
-	upgradesPanel.Position = UDim2.new(1, Theme.sizes.upgradesOffsetX, 0.5, Theme.sizes.upgradesOffsetY)
-	upgradesPanel.AutomaticSize = Enum.AutomaticSize.Y
-	upgradesPanel.Size = UDim2.fromOffset(Theme.sizes.upgradesWidthPx, 0)
+	upgradesPanel.AnchorPoint = Vector2.new(1, 0)
 	upgradesPanel.BackgroundColor3 = Theme.colors.panel
 	upgradesPanel.BackgroundTransparency = Theme.sizes.panelTransparency
 	upgradesPanel.Visible = false
 	upgradesPanel.Parent = gui
 	addCorner(upgradesPanel, 0, Theme.sizes.panelCornerPx)
 	addStroke(upgradesPanel)
+	layoutUpgradesPanel()
+
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutUpgradesPanel)
+	topBar:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutUpgradesPanel)
 
 	local panelPad = Instance.new("UIPadding")
 	panelPad.PaddingLeft = UDim.new(0, Theme.sizes.paddingPx)
@@ -388,6 +408,31 @@ local function buildUi()
 		refreshUi(isPlayerInLane())
 	end)
 
+	local cardsScroll = Instance.new("ScrollingFrame")
+	cardsScroll.Name = "CardsScroll"
+	cardsScroll.LayoutOrder = 1
+	cardsScroll.BackgroundTransparency = 1
+	cardsScroll.BorderSizePixel = 0
+	cardsScroll.Size = UDim2.new(1, 0, 1, -(Theme.sizes.closeSizePx + Theme.sizes.gapPx))
+	cardsScroll.CanvasSize = UDim2.fromOffset(0, 0)
+	cardsScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	cardsScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	cardsScroll.ScrollBarThickness = Theme.sizes.scrollBarPx
+	cardsScroll.ScrollBarImageColor3 = Theme.colors.mutedText
+	cardsScroll.ClipsDescendants = true
+	cardsScroll.Parent = upgradesPanel
+
+	local scrollPad = Instance.new("UIPadding")
+	scrollPad.PaddingRight = UDim.new(0, Theme.sizes.scrollBarPx + 2)
+	scrollPad.Parent = cardsScroll
+
+	local cardsLayout = Instance.new("UIListLayout")
+	cardsLayout.FillDirection = Enum.FillDirection.Vertical
+	cardsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	cardsLayout.Padding = UDim.new(0, Theme.sizes.gapPx)
+	cardsLayout.Parent = cardsScroll
+
+	local btnRowWidth = Theme.sizes.buyOneWidthPx + Theme.sizes.gapPx + Theme.sizes.buyBtnWidthPx
 	local buyRemote = Remotes.get("BuyUpgrade")
 	for _, card in CARD_KEYS do
 		local cardFrame = Instance.new("Frame")
@@ -395,7 +440,7 @@ local function buildUi()
 		cardFrame.AutomaticSize = Enum.AutomaticSize.Y
 		cardFrame.Size = UDim2.fromScale(1, 0)
 		cardFrame.BackgroundColor3 = Theme.colors.card
-		cardFrame.Parent = upgradesPanel
+		cardFrame.Parent = cardsScroll
 		addCorner(cardFrame, 0, Theme.sizes.panelCornerPx)
 
 		local cardPad = Instance.new("UIPadding")
@@ -406,36 +451,53 @@ local function buildUi()
 		cardPad.Parent = cardFrame
 
 		local cardLayout = Instance.new("UIListLayout")
-		cardLayout.FillDirection = Enum.FillDirection.Vertical
+		cardLayout.FillDirection = Enum.FillDirection.Horizontal
+		cardLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+		cardLayout.SortOrder = Enum.SortOrder.LayoutOrder
 		cardLayout.Padding = UDim.new(0, Theme.sizes.gapPx)
 		cardLayout.Parent = cardFrame
 
-		local infoRow = Instance.new("Frame")
-		infoRow.Name = "InfoRow"
-		infoRow.BackgroundTransparency = 1
-		infoRow.AutomaticSize = Enum.AutomaticSize.Y
-		infoRow.Size = UDim2.fromScale(1, 0)
-		infoRow.Parent = cardFrame
+		local infoCol = Instance.new("Frame")
+		infoCol.Name = "InfoCol"
+		infoCol.LayoutOrder = 1
+		infoCol.BackgroundTransparency = 1
+		infoCol.AutomaticSize = Enum.AutomaticSize.Y
+		infoCol.Size = UDim2.new(1, -(btnRowWidth + Theme.sizes.gapPx), 0, 0)
+		infoCol.Parent = cardFrame
 
-		local titleLbl = makeLabel(infoRow, "Title", CARD_LABELS[card], Theme.fonts.title, Theme.sizes.bodyTextPx, Theme.colors.text)
-		local priceLbl = makeLabel(infoRow, "Price", "0", Theme.fonts.body, Theme.sizes.bodyTextPx, Theme.colors.coins)
-		priceLbl.AnchorPoint = Vector2.new(1, 0)
-		priceLbl.Position = UDim2.fromScale(1, 0)
+		local infoLayout = Instance.new("UIListLayout")
+		infoLayout.FillDirection = Enum.FillDirection.Vertical
+		infoLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		infoLayout.Padding = UDim.new(0, Theme.sizes.cardTextGapPx)
+		infoLayout.Parent = infoCol
+
+		local titleLbl = makeLabel(infoCol, "Title", CARD_LABELS[card], Theme.fonts.title, Theme.sizes.bodyTextPx, Theme.colors.text)
+		titleLbl.LayoutOrder = 1
+		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+		local priceLbl = makeLabel(infoCol, "Price", "0", Theme.fonts.body, Theme.sizes.bodyTextPx, Theme.colors.coins)
+		priceLbl.LayoutOrder = 2
+		priceLbl.TextXAlignment = Enum.TextXAlignment.Left
 
 		local btnRow = Instance.new("Frame")
 		btnRow.Name = "ButtonRow"
+		btnRow.LayoutOrder = 2
 		btnRow.BackgroundTransparency = 1
-		btnRow.AutomaticSize = Enum.AutomaticSize.Y
-		btnRow.Size = UDim2.new(1, 0, 0, Theme.sizes.buyBtnHeightPx)
+		btnRow.Size = UDim2.fromOffset(btnRowWidth, Theme.sizes.buyBtnHeightPx)
 		btnRow.Parent = cardFrame
 
 		local btnLayout = Instance.new("UIListLayout")
 		btnLayout.FillDirection = Enum.FillDirection.Horizontal
+		btnLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		btnLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+		btnLayout.SortOrder = Enum.SortOrder.LayoutOrder
 		btnLayout.Padding = UDim.new(0, Theme.sizes.gapPx)
 		btnLayout.Parent = btnRow
 
-		local buyOne = makeButton(btnRow, "BuyOne", "Buy", Theme.colors.buy, Theme.sizes.buyBtnWidthPx, Theme.sizes.buyBtnHeightPx)
+		local buyOne = makeButton(btnRow, "BuyOne", "Buy", Theme.colors.buy, Theme.sizes.buyOneWidthPx, Theme.sizes.buyBtnHeightPx)
+		buyOne.LayoutOrder = 1
 		local buyMax = makeButton(btnRow, "BuyMax", "Buy Max", Theme.colors.buy, Theme.sizes.buyBtnWidthPx, Theme.sizes.buyBtnHeightPx)
+		buyMax.LayoutOrder = 2
 
 		buyOne.Activated:Connect(function()
 			buyRemote:FireServer(card, "one")
