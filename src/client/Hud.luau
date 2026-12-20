@@ -546,8 +546,10 @@ function Hud.start()
 		local newCoins = if type(state.Coins) == "number" then state.Coins else 0
 		local newBag = if type(state.bag) == "number" then state.bag else 0
 
-		-- Banked: bag cleared to 0 while Coins increased (or Recall succeeded).
-		if lastBag > 0 and newBag == 0 and (newCoins > lastCoins or (patch and patch.recall ~= nil)) then
+		if newBag > lastBag then
+			Audio.play("coin_pickup")
+		elseif lastBag > 0 and newBag == 0 and (newCoins > lastCoins or (patch and patch.recall ~= nil)) then
+			-- Banked: bag cleared to 0 while Coins increased (or Recall succeeded).
 			pendingAutoOpen = true
 			Audio.play("bank")
 		end

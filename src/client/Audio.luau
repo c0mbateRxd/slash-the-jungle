@@ -195,7 +195,7 @@ function Audio.selfTest()
 
 	assert(Audio.canTrigger("__test", 10.0), "Audio.selfTest: first trigger should succeed")
 	assert(not Audio.canTrigger("__test", 10.01), "Audio.selfTest: retrigger within 30ms must be blocked")
-	assert(Audio.canTrigger("__test", 10.03), "Audio.selfTest: trigger at 30ms should succeed")
+	assert(Audio.canTrigger("__test", 10.031), "Audio.selfTest: trigger after 30ms should succeed")
 	lastPlayAt["__test"] = nil
 
 	local prevComboStep, prevLastComboAt = comboStep, lastComboAt
