@@ -67,6 +67,28 @@ Theme.world = {
 	narrowAspectRef = 1.25,
 	narrowAspectMaxScale = 1.85,
 	backdropZ = { -20, -45, -80 },
+	atmoStartStuds = 30,
+	zonePollS = 0.2,
+	zoneTweenS = 0.6,
+	ccBase = {
+		saturation = 0.2,
+		contrast = 0.08,
+		brightness = 0.02,
+	},
+	bloom = {
+		threshold = 1.0,
+		intensity = 0.4,
+		size = 18,
+	},
+	lighting = {
+		clockTime = 14.5,
+		brightness = 2.2,
+		globalShadows = true,
+		environmentDiffuseScale = 0.4,
+		environmentSpecularScale = 0.1,
+		atmoOffset = 0.15,
+		atmoHaze = 1.5,
+	},
 }
 
 return Theme
