@@ -15,6 +15,7 @@ local Client = script.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Input = require(Client:WaitForChild("Input"))
 local Theme = require(Client:WaitForChild("Theme"))
+local Audio = require(Client:WaitForChild("Audio"))
 
 local CARD_KEYS = { "blade", "lungs", "speed" }
 local CARD_TIE_ORDER = { blade = 1, lungs = 2, speed = 3 }
@@ -500,9 +501,15 @@ local function buildUi()
 		buyMax.LayoutOrder = 2
 
 		buyOne.Activated:Connect(function()
+			if buyOne.Active then
+				Audio.play("buy")
+			end
 			buyRemote:FireServer(card, "one")
 		end)
 		buyMax.Activated:Connect(function()
+			if buyMax.Active then
+				Audio.play("buy")
+			end
 			buyRemote:FireServer(card, "max")
 		end)
 
@@ -539,9 +546,12 @@ function Hud.start()
 		local newCoins = if type(state.Coins) == "number" then state.Coins else 0
 		local newBag = if type(state.bag) == "number" then state.bag else 0
 
-		-- Banked: bag cleared to 0 while Coins increased (or Recall succeeded).
-		if lastBag > 0 and newBag == 0 and (newCoins > lastCoins or (patch and patch.recall ~= nil)) then
+		if newBag > lastBag then
+			Audio.play("coin_pickup")
+		elseif lastBag > 0 and newBag == 0 and (newCoins > lastCoins or (patch and patch.recall ~= nil)) then
+			-- Banked: bag cleared to 0 while Coins increased (or Recall succeeded).
 			pendingAutoOpen = true
+			Audio.play("bank")
 		end
 
 		lastCoins = newCoins
