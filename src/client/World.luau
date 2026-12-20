@@ -1,4 +1,4 @@
--- Client world dressing: ground skirts, -z parallax backdrops, depth markers, hub dressing, and boss gates (GDD 16 M2).
+-- Client world dressing: -z parallax silhouette backdrops, depth markers, hub dressing, and boss gates (GDD 16 M2).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -13,10 +13,9 @@ local STUDS_PER_M = Economy.units.studs_per_m
 local HUB_START_X = -60
 local HUB_END_X = 0
 local MARKER_Z = -7
-local SKIRT_HEIGHT = 48
-local SKIRT_Z = 2
-local SKIRT_DEPTH = 16
+local BACKDROP_BOTTOM_Y = -12
 local BACKDROP_EXTEND_STUDS = 160
+local BACKDROP_SEED = 16022026
 local LANDMARK_DEEP_MARSH_M = 150
 local PART_BUDGET = 100
 
@@ -50,8 +49,9 @@ local function signLabel(meters)
 	return base
 end
 
-local function buildBackdropLayers(parent, tag, startX, endX, colors, extendLeft, extendRight)
+local function buildBackdropLayers(parent, tag, startX, endX, colors, extendLeft, extendRight, blockCounts, rng)
 	local zList = Theme.world.backdropZ
+	local topRanges = Theme.world.backdropTops
 	local bgNear = Color3.fromHex(colors.bg1)
 	local bgFar = Color3.fromHex(colors.bg2)
 	local layerCount = #zList
@@ -62,31 +62,39 @@ local function buildBackdropLayers(parent, tag, startX, endX, colors, extendLeft
 		local frac = i / layerCount
 		local x0 = startX - extendLeft * frac
 		local x1 = endX + extendRight * frac
-		local width = x1 - x0
-		local height = 50 + 30 * i
+		local span = x1 - x0
 		local color = bgNear:Lerp(bgFar, t)
-		makePart(
-			parent,
-			("%s_Backdrop_%d"):format(tag, i),
-			Vector3.new(width, height, 1),
-			CFrame.new((x0 + x1) * 0.5, 10, zPos),
-			color
-		)
-		count += 1
+		local range = topRanges[i]
+		local minTop, maxTop = range[1], range[2]
+		local midTop = (minTop + maxTop) * 0.5
+		local blockCount = blockCounts[i]
+
+		local weights = table.create(blockCount)
+		local totalW = 0
+		for k = 1, blockCount do
+			local w = rng:NextNumber(0.6, 1.4)
+			weights[k] = w
+			totalW += w
+		end
+
+		local cursorX = x0
+		for k = 1, blockCount do
+			local blockW = if k == blockCount then (x1 - cursorX) else span * (weights[k] / totalW)
+			local topY = if k % 2 == 1 then rng:NextNumber(minTop, midTop) else rng:NextNumber(midTop, maxTop)
+			local height = topY - BACKDROP_BOTTOM_Y
+			local centerY = (topY + BACKDROP_BOTTOM_Y) * 0.5
+			makePart(
+				parent,
+				("%s_Backdrop_%d_%d"):format(tag, i, k),
+				Vector3.new(blockW, height, 1),
+				CFrame.new(cursorX + blockW * 0.5, centerY, zPos),
+				color
+			)
+			cursorX += blockW
+			count += 1
+		end
 	end
 	return count
-end
-
-local function buildSkirt(parent, tag, startX, endX, skirtHex)
-	local width = endX - startX
-	makePart(
-		parent,
-		tag .. "_Skirt",
-		Vector3.new(width, SKIRT_HEIGHT, SKIRT_DEPTH),
-		CFrame.new((startX + endX) * 0.5, -SKIRT_HEIGHT * 0.5, SKIRT_Z),
-		Color3.fromHex(skirtHex)
-	)
-	return 1
 end
 
 local function buildDepthSign(parent, meters, xPos, boardColor)
@@ -133,7 +141,7 @@ local function buildBossGate(parent, zoneIndex, gateX, frameColor, accentColor)
 	return 6
 end
 
-local function buildHubDressing(parent, mapFolder)
+local function buildHubDressing(parent, mapFolder, rng)
 	local hubCfg = Zones.hub
 	local zone1Cfg = Zones[1]
 	local count = 0
@@ -147,8 +155,17 @@ local function buildHubDressing(parent, mapFolder)
 		end
 	end
 
-	count += buildSkirt(parent, "Hub", HUB_START_X, HUB_END_X, hubCfg.colors.skirt)
-	count += buildBackdropLayers(parent, "Hub", HUB_START_X, HUB_END_X, hubCfg.colors, BACKDROP_EXTEND_STUDS, 0)
+	count += buildBackdropLayers(
+		parent,
+		"Hub",
+		HUB_START_X,
+		HUB_END_X,
+		hubCfg.colors,
+		BACKDROP_EXTEND_STUDS,
+		0,
+		Theme.world.backdropBlocks.hub,
+		rng
+	)
 
 	makePart(
 		parent,
@@ -157,14 +174,7 @@ local function buildHubDressing(parent, mapFolder)
 		CFrame.new(-32, 0.1, -3),
 		Color3.fromHex(hubCfg.colors.vines)
 	)
-	makePart(
-		parent,
-		"BankPad",
-		Vector3.new(8, 0.2, 12),
-		CFrame.new(-4, 0.1, 0),
-		Color3.fromHex(hubCfg.colors.accent)
-	)
-	count += 2
+	count += 1
 
 	-- Hub threshold archway at x = 0.
 	local archColor = Color3.fromHex(hubCfg.colors.vines)
@@ -189,7 +199,8 @@ function World.start()
 	folder.Name = "WorldDressing"
 	folder.Parent = parentContainer
 
-	local partCount = buildHubDressing(folder, mapFolder)
+	local rng = Random.new(BACKDROP_SEED)
+	local partCount = buildHubDressing(folder, mapFolder, rng)
 	local zoneCount = #Economy.zones
 
 	for i, zoneEcon in ipairs(Economy.zones) do
@@ -201,8 +212,17 @@ function World.start()
 			local endX = endM * STUDS_PER_M
 			local extendRight = if i == zoneCount then BACKDROP_EXTEND_STUDS else 0
 
-			partCount += buildSkirt(folder, "Zone" .. i, startX, endX, zoneCfg.colors.skirt)
-			partCount += buildBackdropLayers(folder, "Zone" .. i, startX, endX, zoneCfg.colors, 0, extendRight)
+			partCount += buildBackdropLayers(
+				folder,
+				"Zone" .. i,
+				startX,
+				endX,
+				zoneCfg.colors,
+				0,
+				extendRight,
+				Theme.world.backdropBlocks.zone,
+				rng
+			)
 
 			local postColor = Color3.fromHex(zoneCfg.colors.ground)
 			for m = startM + 10, endM, 10 do
@@ -236,6 +256,9 @@ end
 
 function World.selfTest()
 	assert(#Theme.world.backdropZ >= 2 and #Theme.world.backdropZ <= 3, "World: expected 2-3 backdropZ layers")
+	assert(#Theme.world.backdropTops == #Theme.world.backdropZ, "World: backdropTops length mismatch")
+	assert(#Theme.world.backdropBlocks.hub == #Theme.world.backdropZ, "World: hub backdropBlocks length mismatch")
+	assert(#Theme.world.backdropBlocks.zone == #Theme.world.backdropZ, "World: zone backdropBlocks length mismatch")
 	assert(signLabel(25) == "25m", "World: expected 25m sign label")
 	assert(signLabel(150) == "150m\nDeep Marsh", "World: expected 150m Deep Marsh landmark")
 	assert(#Economy.zones >= 2, "World: expected at least 2 zones")

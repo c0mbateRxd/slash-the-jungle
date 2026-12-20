@@ -67,6 +67,11 @@ Theme.world = {
 	narrowAspectRef = 1.25,
 	narrowAspectMaxScale = 1.85,
 	backdropZ = { -20, -45, -80 },
+	backdropTops = { { 4, 10 }, { 8, 16 }, { 14, 24 } },
+	backdropBlocks = {
+		hub = { 6, 5, 4 },
+		zone = { 8, 7, 6 },
+	},
 	atmoStartStuds = 30,
 	zonePollS = 0.2,
 	zoneTweenS = 0.6,
