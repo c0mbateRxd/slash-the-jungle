@@ -50,6 +50,31 @@ local DEFAULT_REMOTE_PER_S = Economy.limits.default_remote_per_s
 local WALK_SPEED = Economy.character.walk_speed
 local JUMP_HEIGHT = Economy.character.jump_height_studs
 
+local THORN_START_M = Economy.hazards.thorn_start_m
+local THORN_INTERVAL_MIN = Economy.hazards.thorn_interval_s[1]
+local THORN_INTERVAL_MAX = Economy.hazards.thorn_interval_s[2]
+local THORN_SPEED_MPS = Economy.hazards.thorn_speed_mps
+local THORN_SPORE_LOSS_S = Economy.hazards.thorn_spore_loss_s
+local THORN_WARN_S = Economy.hazards.thorn_warn_s
+local THORN_JUMP_WINDOW_S = Economy.hazards.thorn_jump_window_s
+local THORN_SPAWN_AHEAD_M = Economy.hazards.thorn_spawn_ahead_m
+local HANGING_START_M = Economy.hazards.hanging_start_m
+local HANGING_SPACING_M = Economy.hazards.hanging_spacing_m
+local HANGING_HALF_WIDTH_M = Economy.hazards.hanging_half_width_m
+local HANGING_TRIGGER_ROOT_STUDS = Economy.hazards.hanging_trigger_root_studs
+local HANGING_SPORE_LOSS_S = Economy.hazards.hanging_spore_loss_s
+local GROUND_Y = Economy.hazards.ground_y_studs
+local BOSS_THORN_PAUSE_M = Economy.boss.thorn_pause_m
+local ZONE_LENGTH_M = Economy.zone_length_m
+local MAX_ZONES = #Economy.zones
+
+local POD_FIRST_M = Economy.pods.first_m
+local POD_SPACING_M = Economy.pods.spacing_m
+local POD_REACH_M = Economy.units.pod_reach_m
+local POD_GEMS_BASE = Economy.pods.gems_base
+local POD_GEMS_PER_20M = Economy.pods.gems_per_20m
+local POD_GEMS_MAX = Economy.pods.gems_max
+
 -- In M1 bosses are not active yet; nothing passes the zone 1 boss position (100 m).
 local M1_MAX_X = Economy.zone_length_m
 local M1_MAX_COL = Economy.zone_length_m
@@ -73,6 +98,7 @@ local playerStates = {}
 local planeParts = {}
 local playerConns = {}
 local charConns = {}
+local airborneConns = {}
 local friendSets = {}
 local friendCounts = {}
 local squadScratch = {}
@@ -81,7 +107,9 @@ local rng = Random.new()
 
 local cutBatchRemote = Remotes.get("CutBatch")
 local recallRemote = Remotes.get("Recall")
+local collectPodRemote = Remotes.get("CollectPod")
 local laneDeltaRemote = Remotes.get("LaneDelta")
+local hazardRemote = Remotes.get("Hazard")
 
 local function getNow()
 	return workspace:GetServerTimeNow()
@@ -211,6 +239,85 @@ local function computeRecallBank(bag, spore, sporeCap, inLane, redFrac, tapFee)
 	return true, amount
 end
 
+local function isNearLivingBoss(serverX, zonesCleared)
+	if zonesCleared >= MAX_ZONES then
+		return false
+	end
+	local bossX = (zonesCleared + 1) * ZONE_LENGTH_M
+	return math.abs(serverX - bossX) <= BOSS_THORN_PAUSE_M
+end
+
+local function stepThornWaves(state, prevServerX, dt, now, isAirborne)
+	local waves = state.thornWaves
+	if not waves or #waves == 0 then
+		return 0
+	end
+	local sporeLoss = 0
+	local recentlyAirborne = isAirborne or (now - (state.lastAirborne or 0)) <= THORN_JUMP_WINDOW_S
+	local inDashGrace = now < (state.dashGraceUntil or 0)
+
+	for i = #waves, 1, -1 do
+		local wave = waves[i]
+		if now >= wave.atUtc then
+			local activeDt = math.min(dt, now - wave.atUtc)
+			local prevWaveX = wave.x
+			wave.x -= THORN_SPEED_MPS * activeDt
+
+			if not wave.hit and prevWaveX >= prevServerX and wave.x <= state.serverX then
+				wave.hit = true
+				if not inDashGrace and not recentlyAirborne then
+					sporeLoss += THORN_SPORE_LOSS_S
+				end
+			end
+
+			if wave.x <= 0 then
+				table.remove(waves, i)
+			end
+		end
+	end
+	return sporeLoss
+end
+
+local function checkHangingThornHit(state, rootY, now)
+	if state.serverX < HANGING_START_M - HANGING_HALF_WIDTH_M then
+		return 0
+	end
+	if now < (state.dashGraceUntil or 0) or rootY <= GROUND_Y + HANGING_TRIGGER_ROOT_STUDS then
+		return 0
+	end
+	local n = math.floor((state.serverX - HANGING_START_M) / HANGING_SPACING_M + 0.5)
+	if n < 0 then
+		return 0
+	end
+	local thornX = HANGING_START_M + n * HANGING_SPACING_M
+	if math.abs(state.serverX - thornX) <= HANGING_HALF_WIDTH_M and not state.hangingHit[n] then
+		state.hangingHit[n] = true
+		return HANGING_SPORE_LOSS_S
+	end
+	return 0
+end
+
+local function validateCollectPod(state, index, isAirborne)
+	if not state.inLane or state.inMegaPod or state.spore <= 0 then
+		return false, 0
+	end
+	if not isFiniteNumber(index) or index ~= math.floor(index) or index < 1 then
+		return false, 0
+	end
+	if state.podsCollected[index] then
+		return false, 0
+	end
+	if not isAirborne then
+		return false, 0
+	end
+	local podX = POD_FIRST_M + (index - 1) * POD_SPACING_M
+	if math.abs(podX - state.serverX) > POD_REACH_M then
+		return false, 0
+	end
+	local gems = math.min(POD_GEMS_MAX, POD_GEMS_BASE + math.floor(podX / 20) * POD_GEMS_PER_20M)
+	return true, gems
+end
+
 local function stepServerX(state, reportedX, dt, now, maxCol)
 	local maxStep = math.max(0, WALK_MPS * MAXX_SPEED_SLACK * dt)
 	local delta = reportedX - state.serverX
@@ -291,6 +398,10 @@ local function setCharacterCollisionGroup(player, character)
 	if charConns[player] then
 		charConns[player]:Disconnect()
 		charConns[player] = nil
+	end
+	if airborneConns[player] then
+		airborneConns[player]:Disconnect()
+		airborneConns[player] = nil
 	end
 	for _, desc in character:GetDescendants() do
 		if desc:IsA("BasePart") then
@@ -387,6 +498,12 @@ local function resetLaneRun(state, profile, now)
 	table.clear(state.hp)
 	table.clear(state.regrowAt)
 	table.clear(state.regrown)
+	table.clear(state.thornWaves)
+	table.clear(state.hangingHit)
+	table.clear(state.podsCollected)
+	state.nextWaveWarnAt = 0
+	state.lastAirborne = 0
+	state.dashGraceUntil = 0
 	state.spore = getSporeCap(profile)
 	state.lastDeltaFlush = now
 end
@@ -532,6 +649,18 @@ local function onCharacterAdded(player, character)
 	end
 
 	setCharacterCollisionGroup(player, character)
+	if airborneConns[player] then
+		airborneConns[player]:Disconnect()
+		airborneConns[player] = nil
+	end
+	airborneConns[player] = humanoid.StateChanged:Connect(function(_, newState)
+		if newState == Enum.HumanoidStateType.Jumping or newState == Enum.HumanoidStateType.Freefall then
+			local st = playerStates[player]
+			if st then
+				st.lastAirborne = getNow()
+			end
+		end
+	end)
 	humanoid.UseJumpPower = false
 	humanoid.JumpHeight = JUMP_HEIGHT
 	humanoid.WalkSpeed = WALK_SPEED
@@ -667,12 +796,20 @@ function Lane.initPlayer(player)
 		bag = 0,
 		spore = cap,
 		inLane = false,
+		inMegaPod = false,
 		runMaxX = 0,
 		activeAnchorX = SPAWN_X_M,
 		lastActiveUtc = now,
 		lastBestDepthWrite = now,
 		lastCutRejectLog = 0,
 		lastRecallAttempt = 0,
+		lastPodAttempt = 0,
+		thornWaves = {},
+		nextWaveWarnAt = 0,
+		hangingHit = {},
+		podsCollected = {},
+		lastAirborne = 0,
+		dashGraceUntil = 0,
 		batchWindowStart = now,
 		batchCount = 0,
 		kickWindowStart = now,
@@ -713,6 +850,10 @@ function Lane.removePlayer(player)
 	if charConns[player] then
 		charConns[player]:Disconnect()
 		charConns[player] = nil
+	end
+	if airborneConns[player] then
+		airborneConns[player]:Disconnect()
+		airborneConns[player] = nil
 	end
 	if planeParts[player] then
 		planeParts[player]:Destroy()
@@ -968,6 +1109,34 @@ function Lane.recall(player)
 	completeBank(player, state, profile, "recall", amount)
 end
 
+function Lane.onCollectPod(player, payload)
+	local state = playerStates[player]
+	local profile = PlayerData.get(player)
+	if not state or not profile then
+		return
+	end
+
+	local now = getNow()
+	if now - state.lastPodAttempt < 1 / DEFAULT_REMOTE_PER_S then
+		return
+	end
+	state.lastPodAttempt = now
+
+	local index = if type(payload) == "table" then payload.index else payload
+	local hum = state.humanoid
+	local humState = if hum and hum.Parent then hum:GetState() else nil
+	local isAirborne = humState == Enum.HumanoidStateType.Jumping or humState == Enum.HumanoidStateType.Freefall
+
+	local ok, gems = validateCollectPod(state, index, isAirborne)
+	if not ok then
+		return
+	end
+
+	state.podsCollected[index] = true
+	profile.Data.Gems += gems
+	PlayerData.pushState(player, { Gems = profile.Data.Gems })
+end
+
 -- Ignores stale in-lane positions during teleport grace; waits at least LAG_WINDOW_S before
 -- clearing early so the server's own hub CFrame write cannot cancel grace on frame 1.
 local function stepReportedX(state, rawX, dt, now, maxCol)
@@ -993,6 +1162,8 @@ local function stepPlayer(player, state, dt, now)
 		return
 	end
 
+	local prevServerX = state.serverX
+	local rootY = STANDING_ROOT_Y
 	local rootPart = state.rootPart
 	if rootPart and rootPart.Parent then
 		local pos = rootPart.Position
@@ -1000,6 +1171,7 @@ local function stepPlayer(player, state, dt, now)
 			rootPart.AssemblyLinearVelocity = Vector3.zero
 			rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, STANDING_ROOT_Y, 0)
 		else
+			rootY = pos.Y
 			local rawX = pos.X / STUDS_PER_M
 			if stepReportedX(state, rawX, dt, now, M1_MAX_COL) then
 				local cf = rootPart.CFrame
@@ -1048,6 +1220,31 @@ local function stepPlayer(player, state, dt, now)
 		local drainMult = Economy.zones[Formulas.zoneAt(colIdx)].drain_mult
 		local drain = Formulas.sporeDrain(state.serverX, drainMult)
 		state.spore = math.max(0, state.spore - drain * dt)
+
+		local zonesCleared = profile.Data.ZoneCleared or 0
+		if state.serverX >= THORN_START_M and not isNearLivingBoss(state.serverX, zonesCleared) then
+			if state.nextWaveWarnAt == 0 then
+				state.nextWaveWarnAt = now + rng:NextNumber(THORN_INTERVAL_MIN, THORN_INTERVAL_MAX)
+			elseif now >= state.nextWaveWarnAt then
+				state.nextWaveWarnAt = now + rng:NextNumber(THORN_INTERVAL_MIN, THORN_INTERVAL_MAX)
+				local spawnX = state.serverX + THORN_SPAWN_AHEAD_M
+				local atUtc = now + THORN_WARN_S
+				table.insert(state.thornWaves, { x = spawnX, atUtc = atUtc, hit = false })
+				if player.Parent == Players then
+					hazardRemote:FireClient(player, { kind = "thorn_wave", x = spawnX, atUtc = atUtc })
+				end
+			end
+		end
+
+		local hum = state.humanoid
+		local humState = if hum and hum.Parent then hum:GetState() else nil
+		local isAirborne = humState == Enum.HumanoidStateType.Jumping or humState == Enum.HumanoidStateType.Freefall
+		local hazardLoss = stepThornWaves(state, prevServerX, dt, now, isAirborne)
+		hazardLoss += checkHangingThornHit(state, rootY, now)
+		if hazardLoss > 0 then
+			state.spore = math.max(0, state.spore - hazardLoss)
+		end
+
 		table.clear(heartbeatPatch)
 		heartbeatPatch.spore = state.spore
 		PlayerData.pushState(player, heartbeatPatch)
@@ -1177,6 +1374,69 @@ function Lane.selfTest()
 	assert(okRecall and feePaid == 1000, "recall fee must round3 kept bag")
 	okRecall, feePaid = computeRecallBank(1646, 10, 100, true, RECALL_RED_FRAC, RECALL_TAP_FEE)
 	assert(okRecall and feePaid == 1240, "recall fee must round3 kept bag above 1000")
+
+	-- Thorn wave hit, jump dodge, dash grace, and single-hit per wave.
+	local waveState = {
+		serverX = 50,
+		lastAirborne = 0,
+		dashGraceUntil = 0,
+		thornWaves = {
+			{ x = 51, atUtc = 10, hit = false },
+		},
+	}
+	local loss = stepThornWaves(waveState, 50, 0.2, 10.2, false)
+	assert(loss == THORN_SPORE_LOSS_S, "grounded player hit by wave must lose 4 s Spore")
+	assert(waveState.thornWaves[1].hit == true, "wave must mark hit")
+	assert(stepThornWaves(waveState, 50, 0.2, 10.4, false) == 0, "same wave must not hit twice")
+
+	local dodgeState = {
+		serverX = 50,
+		lastAirborne = 9.9,
+		dashGraceUntil = 0,
+		thornWaves = {
+			{ x = 51, atUtc = 10, hit = false },
+		},
+	}
+	assert(stepThornWaves(dodgeState, 50, 0.2, 10.2, false) == 0, "recent jump within 0.45 s must dodge wave")
+
+	local graceState = {
+		serverX = 50,
+		lastAirborne = 0,
+		dashGraceUntil = 15,
+		thornWaves = {
+			{ x = 51, atUtc = 10, hit = false },
+		},
+	}
+	assert(stepThornWaves(graceState, 50, 0.2, 10.2, false) == 0, "dash grace must block wave hit")
+
+	-- Hanging thorn hit (> 5 studs, once per thorn per delve).
+	local hangState = {
+		serverX = HANGING_START_M,
+		dashGraceUntil = 0,
+		hangingHit = {},
+	}
+	assert(checkHangingThornHit(hangState, GROUND_Y + HANGING_TRIGGER_ROOT_STUDS, 10) == 0, "standing under hanging thorn must not hit")
+	assert(checkHangingThornHit(hangState, GROUND_Y + HANGING_TRIGGER_ROOT_STUDS + 1, 10) == HANGING_SPORE_LOSS_S, "jumping into hanging thorn must hit")
+	assert(checkHangingThornHit(hangState, GROUND_Y + HANGING_TRIGGER_ROOT_STUDS + 1, 11) == 0, "same hanging thorn must not hit twice")
+
+	-- Cheated and valid pod collect checks.
+	local podState = {
+		inLane = true,
+		inMegaPod = false,
+		spore = 10,
+		serverX = 0,
+		podsCollected = {},
+	}
+	local podOk, podGems = validateCollectPod(podState, 1, true)
+	assert(not podOk and podGems == 0, "cheated pod collect at serverX=0 must fail")
+	podState.serverX = POD_FIRST_M
+	podOk, podGems = validateCollectPod(podState, 1, false)
+	assert(not podOk and podGems == 0, "grounded pod collect must fail")
+	podOk, podGems = validateCollectPod(podState, 1, true)
+	assert(podOk and podGems == POD_GEMS_BASE, "valid airborne pod collect must pay 5 Gems")
+	podState.podsCollected[1] = true
+	podOk, podGems = validateCollectPod(podState, 1, true)
+	assert(not podOk and podGems == 0, "duplicate pod collect in same delve must fail")
 end
 
 ensureCollisionGroup()
@@ -1191,6 +1451,7 @@ for _, player in Players:GetPlayers() do
 end
 cutBatchRemote.OnServerEvent:Connect(Lane.onCutBatch)
 recallRemote.OnServerEvent:Connect(Lane.recall)
+collectPodRemote.OnServerEvent:Connect(Lane.onCollectPod)
 RunService.Heartbeat:Connect(onHeartbeat)
 
 return Lane

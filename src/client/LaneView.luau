@@ -25,6 +25,16 @@ local MAX_BATCH_ENTRIES = Economy.limits.cut_entries_max
 local ZONE_LENGTH_M = Economy.zone_length_m
 local TELEPORT_GRACE_MAX_S = Economy.units.teleport_grace_max_s
 local GROUND_Y = Economy.hazards.ground_y_studs
+local THORN_SPEED_MPS = Economy.hazards.thorn_speed_mps
+local THORN_HEIGHT_STUDS = Economy.hazards.thorn_height_studs
+local HANGING_START_M = Economy.hazards.hanging_start_m
+local HANGING_SPACING_M = Economy.hazards.hanging_spacing_m
+local HANGING_HEIGHT_STUDS = Economy.hazards.hanging_height_studs
+local HANGING_HALF_WIDTH_M = Economy.hazards.hanging_half_width_m
+local POD_FIRST_M = Economy.pods.first_m
+local POD_SPACING_M = Economy.pods.spacing_m
+local POD_HEIGHT_STUDS = Economy.pods.height_studs
+local POD_REACH_M = Economy.units.pod_reach_m
 local MAX_ZONES = #Economy.zones
 local MAX_SQUAD = Economy.squad_size + (Economy.passes.extra_slot.squad_add or 1)
 
@@ -38,6 +48,17 @@ local LEAF_SIZE = Vector3.new(1.8, 0.45, 1.2)
 local TIP_SIZE = Vector3.new(0.75, 0.9, 0.75)
 local REGROW_SCALE = 0.65
 local WHITE = Color3.new(1, 1, 1)
+local WAVE_POOL_SIZE = 8
+local HANGING_POOL_SIZE = 8
+local POD_POOL_SIZE = 8
+local WAVE_SIZE = Vector3.new(2, THORN_HEIGHT_STUDS, 4)
+local WAVE_WARN_SIZE = Vector3.new(1.5, 0.4, 4)
+local HANGING_SIZE = Vector3.new(HANGING_HALF_WIDTH_M * 2 * STUDS_PER_M, 5, 3)
+local POD_SIZE = Vector3.new(2.4, 2.4, 2.4)
+local WAVE_COLOR = Color3.fromHex("#FF3755")
+local WAVE_WARN_COLOR = Color3.fromHex("#FF821E")
+local HANGING_COLOR = Color3.fromHex("#FF821E")
+local POD_COLOR = Color3.fromHex("#3CE1FF")
 
 local ZONE_COLORS = {}
 for z = 1, MAX_ZONES do
@@ -76,9 +97,19 @@ local combatParams = {
 }
 
 local partPool = nil
+local wavePool = nil
+local warnPool = nil
+local hangingPool = nil
+local podPool = nil
 local vineFolder = nil
 local barrierPart = nil
 local cutBatchRemote = nil
+local collectPodRemote = nil
+
+local activeWaves = {}
+local activeHangings = {}
+local activePods = {}
+local collectedPods = {}
 
 local started = false
 local wasInLane = false
@@ -127,6 +158,62 @@ local function createVinePart(index)
 	p.CFrame = Pools.PARK_CF
 	p.Parent = vineFolder
 	return p
+end
+
+local function createDecorPart(name, size, material, color)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = material
+	p.Color = color
+	p.Size = size
+	p.CFrame = Pools.PARK_CF
+	p.Parent = vineFolder
+	return p
+end
+
+local function podXAt(index)
+	return POD_FIRST_M + (index - 1) * POD_SPACING_M
+end
+
+local function hangingXAt(n)
+	return HANGING_START_M + n * HANGING_SPACING_M
+end
+
+local function clearHazardsAndPods()
+	for i = #activeWaves, 1, -1 do
+		local w = activeWaves[i]
+		if w.wavePart and wavePool then
+			wavePool.release(w.wavePart)
+		end
+		if w.warnPart and warnPool then
+			warnPool.release(w.warnPart)
+		end
+		activeWaves[i] = nil
+	end
+	if hangingPool then
+		for k, p in activeHangings do
+			hangingPool.release(p)
+			activeHangings[k] = nil
+		end
+	else
+		table.clear(activeHangings)
+	end
+	if podPool then
+		for k, p in activePods do
+			podPool.release(p)
+			activePods[k] = nil
+		end
+	else
+		table.clear(activePods)
+	end
+	table.clear(collectedPods)
 end
 
 local function releaseSlot(slot)
@@ -519,6 +606,140 @@ local function onLaneDelta(payload)
 	end
 end
 
+local function onHazard(payload)
+	if type(payload) ~= "table" or payload.kind ~= "thorn_wave" then
+		return
+	end
+	if type(payload.x) ~= "number" or type(payload.atUtc) ~= "number" then
+		return
+	end
+	table.insert(activeWaves, {
+		spawnX = payload.x,
+		x = payload.x,
+		atUtc = payload.atUtc,
+		wavePart = nil,
+		warnPart = nil,
+	})
+end
+
+local function updateWaves(serverNow)
+	if not wavePool or not warnPool then
+		return
+	end
+	for i = #activeWaves, 1, -1 do
+		local w = activeWaves[i]
+		if serverNow < w.atUtc then
+			if not w.warnPart then
+				w.warnPart = warnPool.acquire()
+			end
+			if w.warnPart then
+				w.warnPart.CFrame = CFrame.new(w.spawnX * STUDS_PER_M, GROUND_Y + WAVE_WARN_SIZE.Y * 0.5, 0)
+			end
+		else
+			if w.warnPart then
+				warnPool.release(w.warnPart)
+				w.warnPart = nil
+			end
+			w.x = w.spawnX - THORN_SPEED_MPS * (serverNow - w.atUtc)
+			if w.x <= 0 then
+				if w.wavePart then
+					wavePool.release(w.wavePart)
+					w.wavePart = nil
+				end
+				table.remove(activeWaves, i)
+			else
+				if not w.wavePart then
+					w.wavePart = wavePool.acquire()
+				end
+				if w.wavePart then
+					w.wavePart.CFrame = CFrame.new(w.x * STUDS_PER_M, GROUND_Y + THORN_HEIGHT_STUDS * 0.5, 0)
+				end
+			end
+		end
+	end
+end
+
+local function updateHangings(playerX)
+	if not hangingPool then
+		return
+	end
+	local minX = playerX - 15
+	local maxX = playerX + WINDOW_M
+	local firstN = math.max(0, math.ceil((minX - HANGING_START_M) / HANGING_SPACING_M))
+	local lastN = math.floor((maxX - HANGING_START_M) / HANGING_SPACING_M)
+
+	for n, p in activeHangings do
+		if n < firstN or n > lastN then
+			hangingPool.release(p)
+			activeHangings[n] = nil
+		end
+	end
+
+	for n = firstN, lastN do
+		local p = activeHangings[n]
+		if not p then
+			p = hangingPool.acquire()
+			if p then
+				activeHangings[n] = p
+			end
+		end
+		if p then
+			local hx = hangingXAt(n)
+			p.CFrame = CFrame.new(hx * STUDS_PER_M, GROUND_Y + HANGING_HEIGHT_STUDS + HANGING_SIZE.Y * 0.5, 0)
+		end
+	end
+end
+
+local function updatePods(playerX, serverX, isAirborne, now)
+	if not podPool then
+		return
+	end
+	local minX = playerX - 15
+	local maxX = playerX + WINDOW_M
+	local firstK = math.max(1, math.ceil((minX - POD_FIRST_M) / POD_SPACING_M) + 1)
+	local lastK = math.floor((maxX - POD_FIRST_M) / POD_SPACING_M) + 1
+
+	for k, p in activePods do
+		if k < firstK or k > lastK or collectedPods[k] then
+			podPool.release(p)
+			activePods[k] = nil
+		end
+	end
+
+	local bob = math.sin(now * 3) * 0.35
+	for k = firstK, lastK do
+		if not collectedPods[k] then
+			local p = activePods[k]
+			if not p then
+				p = podPool.acquire()
+				if p then
+					activePods[k] = p
+				end
+			end
+			if p then
+				local px = podXAt(k)
+				p.CFrame = CFrame.new(px * STUDS_PER_M, GROUND_Y + POD_HEIGHT_STUDS + POD_SIZE.Y * 0.5 + bob, 0)
+					* CFrame.Angles(0, now * 1.5, math.rad(45))
+			end
+		end
+	end
+
+	if serverX > 0 and isAirborne and collectPodRemote then
+		local nearestK = math.floor((playerX - POD_FIRST_M) / POD_SPACING_M + 0.5) + 1
+		if nearestK >= 1 and not collectedPods[nearestK] then
+			local px = podXAt(nearestK)
+			if math.abs(px - playerX) <= POD_REACH_M then
+				collectedPods[nearestK] = true
+				if activePods[nearestK] then
+					podPool.release(activePods[nearestK])
+					activePods[nearestK] = nil
+				end
+				collectPodRemote:FireServer({ index = nearestK })
+			end
+		end
+	end
+end
+
 local function onHeartbeat()
 	local now = os.clock()
 	local serverNow = Workspace:GetServerTimeNow()
@@ -529,6 +750,7 @@ local function onHeartbeat()
 		wasInLane = false
 		teleportGraceUntil = now + TELEPORT_GRACE_MAX_S
 		releaseAllEntries()
+		clearHazardsAndPods()
 		table.clear(pendingCuts)
 		clearAllSlots()
 		if barrierPart then
@@ -557,20 +779,28 @@ local function onHeartbeat()
 		if serverX > 0 then
 			wasInLane = true
 		elseif wasInLane or serverX <= -(REACH_M + 0.5) then
-			if next(columnState) ~= nil or #pendingCuts > 0 then
+			if next(columnState) ~= nil or #pendingCuts > 0 or #activeWaves > 0 or next(collectedPods) ~= nil then
 				releaseAllEntries()
+				clearHazardsAndPods()
 				table.clear(pendingCuts)
 			end
 			wasInLane = false
 		end
 	elseif wasInLane and serverX <= -(REACH_M + 0.5) then
 		releaseAllEntries()
+		clearHazardsAndPods()
 		table.clear(pendingCuts)
 		wasInLane = false
 	end
 
+	local humState = humanoid:GetState()
+	local isAirborne = humState == Enum.HumanoidStateType.Jumping or humState == Enum.HumanoidStateType.Freefall
+
 	updateWindow(playerX, serverNow, now)
 	updateBarrier(playerX, serverNow)
+	updateWaves(serverNow)
+	updateHangings(playerX)
+	updatePods(playerX, serverX, isAirborne, now)
 
 	local spore = clientState and clientState.spore
 	if spore == nil or spore > 0 then
@@ -617,6 +847,21 @@ function LaneView.start(state)
 		end
 	end
 
+	if not wavePool then
+		wavePool = Pools.new(WAVE_POOL_SIZE, function(i)
+			return createDecorPart("ThornWave" .. tostring(i), WAVE_SIZE, Enum.Material.Neon, WAVE_COLOR)
+		end, Pools.parkPart)
+		warnPool = Pools.new(WAVE_POOL_SIZE, function(i)
+			return createDecorPart("ThornWarn" .. tostring(i), WAVE_WARN_SIZE, Enum.Material.Neon, WAVE_WARN_COLOR)
+		end, Pools.parkPart)
+		hangingPool = Pools.new(HANGING_POOL_SIZE, function(i)
+			return createDecorPart("HangingThorn" .. tostring(i), HANGING_SIZE, Enum.Material.Neon, HANGING_COLOR)
+		end, Pools.parkPart)
+		podPool = Pools.new(POD_POOL_SIZE, function(i)
+			return createDecorPart("GemPod" .. tostring(i), POD_SIZE, Enum.Material.Neon, POD_COLOR)
+		end, Pools.parkPart)
+	end
+
 	if not barrierPart then
 		barrierPart = Instance.new("Part")
 		barrierPart.Name = "LaneBarrier"
@@ -632,7 +877,9 @@ function LaneView.start(state)
 	end
 
 	cutBatchRemote = Remotes.get("CutBatch")
+	collectPodRemote = Remotes.get("CollectPod")
 	Remotes.get("LaneDelta").OnClientEvent:Connect(onLaneDelta)
+	Remotes.get("Hazard").OnClientEvent:Connect(onHazard)
 	RunService.Heartbeat:Connect(onHeartbeat)
 end
 
@@ -642,6 +889,8 @@ function LaneView.selfTest()
 		assert(ZONE_COLORS[z] ~= nil, "LaneView.selfTest: missing zone colors for " .. tostring(z))
 	end
 	assert(type(LaneView.start) == "function", "LaneView.selfTest: missing start")
+	assert(podXAt(1) == 10 and podXAt(2) == 25, "LaneView.selfTest: pod positions")
+	assert(hangingXAt(0) == 112 and hangingXAt(1) == 132, "LaneView.selfTest: hanging thorn positions")
 
 	if not started then
 		local prevState = clientState
