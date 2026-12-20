@@ -15,7 +15,7 @@
             "Anchored": true,
             "Size": [60, 2, 16],
             "CFrame": { "CFrame": { "position": [-30, -1, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
-            "Color": { "Color3uint8": [120, 110, 90] },
+            "Color": { "Color3uint8": [139, 90, 43] },
             "Material": "Slate"
           }
         },
@@ -25,8 +25,70 @@
             "Anchored": true,
             "Size": [400, 2, 16],
             "CFrame": { "CFrame": { "position": [200, -1, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
-            "Color": { "Color3uint8": [139, 90, 43] },
+            "Color": { "Color3uint8": [63, 163, 77] },
             "Material": "Ground"
+          }
+        },
+        "Zone2Floor": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [400, 2, 16],
+            "CFrame": { "CFrame": { "position": [600, -1, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Color": { "Color3uint8": [60, 47, 92] },
+            "Material": "Ground"
+          }
+        },
+        "LaneFloorFar": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [1200, 2, 16],
+            "CFrame": { "CFrame": { "position": [1400, -1, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Color": { "Color3uint8": [74, 50, 102] },
+            "Material": "Ground"
+          }
+        },
+        "HubSkirt": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [60, 48, 16],
+            "CFrame": { "CFrame": { "position": [-30, -24, 2], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Color": { "Color3uint8": [92, 59, 36] },
+            "Material": "SmoothPlastic",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false
+          }
+        },
+        "Zone1Skirt": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [400, 48, 16],
+            "CFrame": { "CFrame": { "position": [200, -24, 2], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Color": { "Color3uint8": [92, 59, 36] },
+            "Material": "SmoothPlastic",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false
+          }
+        },
+        "Zone2Skirt": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [400, 48, 16],
+            "CFrame": { "CFrame": { "position": [600, -24, 2], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Color": { "Color3uint8": [46, 42, 35] },
+            "Material": "SmoothPlastic",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false
           }
         },
         "HubBackWall": {
@@ -35,7 +97,76 @@
             "Anchored": true,
             "Size": [1, 50, 16],
             "CFrame": { "CFrame": { "position": [-60.5, 25, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Color": { "Color3uint8": [92, 59, 36] },
+            "Material": "SmoothPlastic",
+            "Transparency": 0,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false
+          }
+        },
+        "BankPad": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [8, 0.16, 14],
+            "CFrame": { "CFrame": { "position": [-4, 0.08, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Color": { "Color3uint8": [212, 165, 68] },
+            "Material": "SmoothPlastic",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false
+          }
+        },
+        "HubThresholdStrip": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [1, 0.2, 16],
+            "CFrame": { "CFrame": { "position": [0, 0.1, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Color": { "Color3uint8": [255, 200, 61] },
+            "Material": "Neon",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false
+          }
+        },
+        "LaneWallBack": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [2060, 50, 1],
+            "CFrame": { "CFrame": { "position": [970, 25, -8], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
             "Transparency": 1,
+            "CanCollide": true,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false
+          }
+        },
+        "LaneWallFront": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [2060, 50, 1],
+            "CFrame": { "CFrame": { "position": [970, 25, 8], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Transparency": 1,
+            "CanCollide": true,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false
+          }
+        },
+        "LaneEndWall": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [1, 50, 16],
+            "CFrame": { "CFrame": { "position": [2000, 25, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+            "Transparency": 1,
+            "CanCollide": true,
             "CanTouch": false,
             "CanQuery": false,
             "CastShadow": false
