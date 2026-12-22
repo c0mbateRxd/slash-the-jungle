@@ -109,6 +109,7 @@ local function createEmitter()
 	part.Transparency = 1
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Rate = 0
+	emitter.Enabled = false -- burst-only: Emit() works while disabled, and idle pooled emitters stay off the budget
 	emitter.Lifetime = fx.particleLifetime
 	emitter.Speed = fx.particleSpeed
 	emitter.SpreadAngle = fx.particleSpread

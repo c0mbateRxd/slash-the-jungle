@@ -519,16 +519,6 @@ local function buildHub(parent)
 	end
 	ball(parent, "PortalGem", 3, Vector3.new(px, 20.6, pz), h.portalGlow, Enum.Material.Neon)
 
-	-- Hub threshold arch at x = 0 (back plane only).
-	pole(parent, "HubArch_Left", 20, 1.6, 0, 0, -7.5, trunk, wood)
-	makePart(
-		parent,
-		"HubArch_Top",
-		Vector3.new(1.5, 1.2, 10),
-		CFrame.new(0, 20.6, -3.5),
-		Color3.fromHex(Zones[1].colors.accent),
-		Enum.Material.Neon
-	)
 end
 
 local function buildEmitter(parent, name, startX, endX, look)
