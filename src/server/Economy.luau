@@ -118,6 +118,7 @@ function Economy.rebirth(player)
 		UltimateCharge = profile.Data.UltimateCharge,
 		Rebirths = profile.Data.Rebirths,
 	})
+	Lane.setAutoDelve(player, false) -- Rebirth turns Auto-Delve off (design item 15)
 	Lane.refreshUpgrades(player)
 	Telemetry.log(player, "rebirth", profile.Data.Rebirths)
 

@@ -556,6 +556,11 @@ end
 
 local function completeBank(player, state, profile, reason, amountOverride)
 	local now = getNow()
+	if state.autoDelve == "retreat" then
+		state.autoDelve = "on" -- banked: the next Auto run starts
+		state.autoHazardHits = 0
+		PlayerData.pushState(player, { autoDelve = "on" })
+	end
 	flushLaneDelta(player, state, now, true)
 	updateBestDepth(player, state, profile, now, true)
 
@@ -836,6 +841,8 @@ function Lane.initPlayer(player)
 		activeAnchorX = SPAWN_X_M,
 		lastActiveUtc = now,
 		lastBestDepthWrite = now,
+		autoDelve = "off",
+		autoHazardHits = 0,
 		lastCutRejectLog = 0,
 		lastRecallAttempt = 0,
 		lastPodAttempt = 0,
@@ -919,13 +926,28 @@ local function getState(player)
 	return playerStates[player]
 end
 
+function Lane.getAutoDelve(player)
+	local state = playerStates[player]
+	return if state then state.autoDelve else "off"
+end
+
+function Lane.setAutoDelve(player, on)
+	local state = getState(player)
+	if not state then
+		return
+	end
+	state.autoDelve = if on then "on" else "off"
+	state.autoHazardHits = 0
+	PlayerData.pushState(player, { autoDelve = state.autoDelve })
+end
+
 function Lane.getInitState(player)
 	local state = getState(player)
 	return {
 		spore = if state then state.spore else Economy.spore_base_s,
 		bag = if state then state.bag else 0,
 		weakStartUtc = if state then state.weakStartUtc else 0,
-		autoDelve = "off",
+		autoDelve = if state then state.autoDelve else "off",
 		inMegaPod = false,
 	}
 end
@@ -1030,7 +1052,7 @@ local function damageColumn(state, col, dmg, isCrit, now, yieldMult, restrictedV
 			coins2x = coins2x,
 			friends = friends,
 			yieldMult = yieldMult,
-			autoDelve = false,
+			autoDelve = state.autoDelve ~= "off", -- Auto pays auto_delve.coin_mult (guardrail 7)
 			restrictedVip = restrictedVip,
 		})
 		state.bag += paid
@@ -1451,6 +1473,21 @@ local function stepPlayer(player, state, dt, now)
 		hazardLoss += checkHangingThornHit(state, rootY, now)
 		if hazardLoss > 0 then
 			state.spore = math.max(0, state.spore - hazardLoss)
+			if state.autoDelve ~= "off" then
+				state.autoHazardHits += 1
+			end
+		end
+
+		-- Auto-Delve turns back at depth_frac of the best depth, when Spore can no longer cover the walk home
+		-- with safety_mult margin, or after max_hazard_hits (GDD 01 Auto-Delve).
+		if state.autoDelve == "on" then
+			local ad = Economy.auto_delve
+			local target = math.max(ad.min_depth_m, ad.depth_frac * (profile.Data.BestDepth or 0))
+			local walkHomeS = state.serverX * STUDS_PER_M / WALK_SPEED
+			if state.serverX >= target or state.spore <= ad.safety_mult * walkHomeS or state.autoHazardHits >= ad.max_hazard_hits then
+				state.autoDelve = "retreat"
+				PlayerData.pushState(player, { autoDelve = "retreat" })
+			end
 		end
 
 		table.clear(heartbeatPatch)
