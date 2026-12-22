@@ -103,7 +103,6 @@ function Economy.rebirth(player)
 	if not profile or not profile:IsActive() then
 		return false
 	end
-	-- shortcut: Lane.getInitState hardcodes inMegaPod = false; M5 must return the live flag there.
 	local inMegaPod = Lane.getInitState(player).inMegaPod
 	if not applyRebirth(profile.Data, Lane.getServerX(player), inMegaPod) then
 		return false

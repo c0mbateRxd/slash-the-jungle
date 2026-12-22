@@ -79,6 +79,11 @@ local POD_GEMS_BASE = Economy.pods.gems_base
 local POD_GEMS_PER_20M = Economy.pods.gems_per_20m
 local POD_GEMS_MAX = Economy.pods.gems_max
 
+local CARRIER_SLOW = Economy.megapod.carrier_slow
+local MEGA_Z = Economy.megapod.lane_z_studs
+local MEGA_SPAWN_X_M = Economy.megapod.spawn_x_m
+local MEGA_END_M = Economy.megapod.lane_m + 1 -- column i spans i..i+1 m; the pod sits past the last one
+
 local RING_CAP = 128
 
 local onBankEvent = Instance.new("BindableEvent")
@@ -478,11 +483,15 @@ local function getOrCreatePlaneAttachment(player)
 	return attachment
 end
 
-local function moveRootToHubSpawn(rootPart)
+local function moveRoot(rootPart, xM, z)
 	rootPart.AssemblyLinearVelocity = Vector3.zero
 	rootPart.AssemblyAngularVelocity = Vector3.zero
-	local pos = Vector3.new(SPAWN_X_M * STUDS_PER_M, STANDING_ROOT_Y, 0)
+	local pos = Vector3.new(xM * STUDS_PER_M, STANDING_ROOT_Y, z)
 	rootPart.CFrame = CFrame.lookAt(pos, pos + Vector3.new(1, 0, 0))
+end
+
+local function moveRootToHubSpawn(rootPart)
+	moveRoot(rootPart, SPAWN_X_M, 0)
 end
 
 local function flushLaneDelta(player, state, now, force)
@@ -543,17 +552,21 @@ local function resetLaneRun(state, profile, now)
 	state.lastDeltaFlush = now
 end
 
-local function teleportToHub(state, now)
-	state.serverX = SPAWN_X_M
-	resetRing(state.ring, now, SPAWN_X_M)
-	state.recentMinX = SPAWN_X_M
-	state.recentMaxX = SPAWN_X_M
-	state.teleportTargetX = SPAWN_X_M
+local function teleport(state, now, xM, z)
+	state.serverX = xM
+	resetRing(state.ring, now, xM)
+	state.recentMinX = xM
+	state.recentMaxX = xM
+	state.teleportTargetX = xM
 	state.teleportStartedAt = now
 	state.teleportGraceUntil = now + TELEPORT_GRACE_MAX_S
 	if state.rootPart and state.rootPart.Parent then
-		moveRootToHubSpawn(state.rootPart)
+		moveRoot(state.rootPart, xM, z)
 	end
+end
+
+local function teleportToHub(state, now)
+	teleport(state, now, SPAWN_X_M, 0)
 end
 
 local function completeBank(player, state, profile, reason, amountOverride)
@@ -727,7 +740,9 @@ local function onCharacterAdded(player, character)
 	if state then
 		state.rootPart = rootPart
 		state.humanoid = humanoid
-		if state.inLane then
+		if state.inMegaPod then
+			onMegaPodLeaveEvent:Fire(player)
+		elseif state.inLane then
 			outOfSpore(player)
 		else
 			teleportToHub(state, getNow())
@@ -839,6 +854,8 @@ function Lane.initPlayer(player)
 		spore = cap,
 		inLane = false,
 		inMegaPod = false,
+		megaFrontX = 1,
+		carrier = false,
 		runMaxX = 0,
 		activeAnchorX = SPAWN_X_M,
 		lastActiveUtc = now,
@@ -950,7 +967,7 @@ function Lane.getInitState(player)
 		bag = if state then state.bag else 0,
 		weakStartUtc = if state then state.weakStartUtc else 0,
 		autoDelve = if state then state.autoDelve else "off",
-		inMegaPod = false,
+		inMegaPod = state ~= nil and state.inMegaPod,
 	}
 end
 
@@ -977,6 +994,65 @@ end
 function Lane.isInMegaPod(player)
 	local state = playerStates[player]
 	return state ~= nil and state.inMegaPod == true
+end
+
+-- WalkSpeed and the server speed limit for whoever holds the pod.
+function Lane.setCarrier(player, on)
+	local state = playerStates[player]
+	if not state then
+		return
+	end
+	state.carrier = on == true
+	if state.humanoid and state.humanoid.Parent then
+		state.humanoid.WalkSpeed = if state.carrier then WALK_SPEED * (1 - CARRIER_SLOW) else WALK_SPEED
+	end
+end
+
+-- Enters or leaves the shared lane; calling it again while inside only moves the front column (frontX, metres).
+-- Returns true when the player is in the lane afterwards.
+function Lane.setMegaPod(player, on, frontX)
+	local state = playerStates[player]
+	local profile = PlayerData.get(player)
+	if not state or not profile then
+		return false
+	end
+	if on then
+		if state.inLane then
+			return false
+		end
+		state.megaFrontX = frontX
+		if state.inMegaPod then
+			return true
+		end
+	elseif not state.inMegaPod then
+		return false
+	end
+
+	state.inMegaPod = on
+	local plane = planeParts[player]
+	if plane then
+		plane.Position = Vector3.new(0, 0, if on then MEGA_Z else 0)
+	end
+	if on then
+		if profile.Data.PendingKeepLootBag > 0 then
+			profile.Data.PendingKeepLootBag = 0
+			PlayerData.pushState(player, { PendingKeepLootBag = 0 })
+		end
+		teleport(state, getNow(), MEGA_SPAWN_X_M, MEGA_Z)
+	else
+		Lane.setCarrier(player, false)
+		teleportToHub(state, getNow())
+	end
+	PlayerData.pushState(player, { inMegaPod = on })
+	return on
+end
+
+-- A valid Mega-Pod cut counts as activity for playtime Gems.
+function Lane.markActive(player)
+	local state = playerStates[player]
+	if state then
+		state.lastActiveUtc = getNow()
+	end
 end
 
 function Lane.computeSwingDamage(player)
@@ -1186,7 +1262,7 @@ end
 function Lane.onCutBatch(player, frontIndices)
 	local state = playerStates[player]
 	local profile = PlayerData.get(player)
-	if not state or not profile or type(frontIndices) ~= "table" then
+	if not state or not profile or state.inMegaPod or type(frontIndices) ~= "table" then
 		return
 	end
 
@@ -1382,6 +1458,24 @@ local function stepReportedX(state, rawX, dt, now, maxCol)
 	return math.abs(rawX - state.serverX) > DRIFT_SNAP_M
 end
 
+-- Shared-lane movement: 0..MEGA_END_M, at most reach_m past the front column, stale hub positions ignored on entry.
+local function stepMegaX(state, rawX, dt, now)
+	if now < state.teleportGraceUntil then
+		if now - state.teleportStartedAt < LAG_WINDOW_S or math.abs(rawX - state.teleportTargetX) > TELEPORT_ARRIVE_M then
+			return false
+		end
+		state.teleportGraceUntil = 0
+	end
+	local speed = if state.carrier then WALK_MPS * (1 - CARRIER_SLOW) else WALK_MPS
+	local maxStep = math.max(0, speed * MAXX_SPEED_SLACK * dt)
+	local nextX = state.serverX + math.clamp(rawX - state.serverX, -maxStep, maxStep)
+	if nextX > state.serverX then
+		nextX = math.min(nextX, math.max(state.serverX, state.megaFrontX + REACH_M))
+	end
+	state.serverX = math.clamp(nextX, 0, MEGA_END_M)
+	return math.abs(rawX - state.serverX) > DRIFT_SNAP_M
+end
+
 local function stepPlayer(player, state, dt, now)
 	local profile = PlayerData.get(player)
 	if not profile or player.Parent ~= Players then
@@ -1392,29 +1486,44 @@ local function stepPlayer(player, state, dt, now)
 	local maxCol = getBossWallX(zonesCleared)
 	local prevServerX = state.serverX
 	local rootY = STANDING_ROOT_Y
+	local laneZ = if state.inMegaPod then MEGA_Z else 0
 	local rootPart = state.rootPart
 	if rootPart and rootPart.Parent then
 		local pos = rootPart.Position
 		if not isFiniteVector(pos) then
 			rootPart.AssemblyLinearVelocity = Vector3.zero
-			rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, STANDING_ROOT_Y, 0)
+			rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, STANDING_ROOT_Y, laneZ)
 		else
 			rootY = pos.Y
 			local rawX = pos.X / STUDS_PER_M
-			if stepReportedX(state, rawX, dt, now, maxCol) then
+			local snap
+			if state.inMegaPod then
+				snap = stepMegaX(state, rawX, dt, now)
+			else
+				snap = stepReportedX(state, rawX, dt, now, maxCol)
+			end
+			if snap then
 				local cf = rootPart.CFrame
 				local rot = cf.Rotation
 				rootPart.AssemblyLinearVelocity = Vector3.zero
 				if isFiniteVector(rot.LookVector) and isFiniteVector(rot.UpVector) then
-					rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, pos.Y, 0) * rot
+					rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, pos.Y, laneZ) * rot
 				else
-					rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, pos.Y, 0)
+					rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, pos.Y, laneZ)
 				end
 			end
 		end
 	end
 
 	state.recentMinX, state.recentMaxX = recordPosition(state.ring, now, state.serverX, LAG_WINDOW_S)
+
+	-- No Spore, hazards or banking in the shared lane. The carrier never leaves here: MegaPod sees the delivery.
+	if state.inMegaPod then
+		if state.serverX <= 0 and not state.carrier then
+			onMegaPodLeaveEvent:Fire(player)
+		end
+		return
+	end
 
 	if not state.inLane and state.serverX > 0 then
 		state.inLane = true
@@ -1624,6 +1733,26 @@ function Lane.selfTest()
 	assert(tpState.serverX == SPAWN_X_M, "stale lane position must not move serverX")
 	assert(not stepReportedX(tpState, SPAWN_X_M, 0.1, 10.6, ZONE_LENGTH_M), "arrival after lag window")
 	assert(tpState.teleportGraceUntil == 0, "grace should clear after arrival past lag window")
+
+	-- Shared lane: entry ignores the stale hub position, the front column caps x, carrying is slower.
+	local megaState = {
+		serverX = MEGA_SPAWN_X_M,
+		teleportTargetX = MEGA_SPAWN_X_M,
+		teleportStartedAt = 10,
+		teleportGraceUntil = 10 + TELEPORT_GRACE_MAX_S,
+		megaFrontX = 1,
+		carrier = false,
+	}
+	stepMegaX(megaState, Economy.megapod.portal_x_m, 0.5, 10 + LAG_WINDOW_S)
+	assert(megaState.serverX == MEGA_SPAWN_X_M, "stale portal position must not leave the shared lane")
+	stepMegaX(megaState, 30, 10, 10 + TELEPORT_GRACE_MAX_S)
+	assert(megaState.serverX == 1 + REACH_M, "uncut shared column must block the walk")
+	megaState.megaFrontX = MEGA_END_M
+	megaState.serverX = 30
+	megaState.carrier = true
+	stepMegaX(megaState, 0, 1, 20)
+	local carried = WALK_MPS * (1 - CARRIER_SLOW) * MAXX_SPEED_SLACK
+	assert(math.abs(megaState.serverX - (30 - carried)) < 1e-9, "carrier speed limit")
 
 	-- Recall eligibility (< 30% Spore) and 25% fee.
 	local okRecall, feePaid = computeRecallBank(1000, 30, 100, true, RECALL_RED_FRAC, RECALL_TAP_FEE)
