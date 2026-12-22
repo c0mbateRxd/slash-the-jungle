@@ -294,6 +294,25 @@
   "solo_hits": 1,
   "active_cutter_s": 5
  },
+ "leaderboards": {
+  "_doc": "Hub boards (GDD 16 hub dressing: back plane z = -7, x -48..-28 studs); OrderedDataStore refresh every refresh_s.",
+  "refresh_s": 300,
+  "rows": 10,
+  "canvas_px": [400, 300],
+  "depth_center_x": -43,
+  "rebirths_center_x": -33,
+  "width_studs": 9,
+  "height_studs": 7,
+  "depth_studs": 0.5,
+  "center_y": 7,
+  "z": -7,
+  "panel_hex": "1E1E2E",
+  "text_hex": "FFFFFF",
+  "title_px": 50,
+  "title_text_px": 30,
+  "title_gap_px": 8,
+  "text_px": 22
+ },
  "friends": {
   "coin_bonus_each": 0.1,
   "coin_bonus_max": 0.3
