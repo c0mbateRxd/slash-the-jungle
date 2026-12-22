@@ -16,4 +16,5 @@ Blender: not installed (GAME_BRIEF bans it; Studio generate_* covers meshes).
 - [x] P4 audio: 23 cues on official Roblox/PSE/APM ids, 22/22 load (docs/audio-cues.md); owner ear-check still open
 - [x] P5 UI: Invite in hub menu row; phone A06 HUD ends at 22% height; touch targets >= 44 px
 - [x] P6 security: fuzz of 42 remotes (6,174 calls + 600 flood) found 0 crashes, mints or lockouts; #5 accepted risk (docs/review/server-2026-12.md); #7 upgrade_buy logged; #10 rollOne returns false
-- [ ] P7 cleanup, P8 perf + ship report
+- [x] P7 cleanup: 6 regenerable scratch outputs removed, LaneView constants into Theme.lane, 2 stale shortcut notes resolved (5 real V1 limits kept), 0 unreferenced modules; the 4 print calls are intentional (ProfileStore, DevPerf, SELFTEST)
+- [ ] P8 perf + ship report

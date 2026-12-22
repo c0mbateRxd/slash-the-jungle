@@ -43,11 +43,10 @@ local WEAK_CYCLE_S = Economy.boss.weak_cycle_s
 local WEAK_HEIGHT_STUDS = Economy.boss.weak_height_studs
 local MAX_SQUAD = Economy.squad_size + (Economy.passes.extra_slot.squad_add or 1)
 
--- shortcut: visual-only constants live here until Theme.luau exists; move them there in M2 (GDD 09).
-local TILT_DURATION_S = 0.12
-local TILT_ANGLE_RAD = -0.22
-local ENTRY_POOL_SIZE = 512
-local BARRIER_SIZE = Vector3.new(1, 50, 16)
+local TILT_DURATION_S = Theme.lane.tiltDurationS
+local TILT_ANGLE_RAD = Theme.lane.tiltAngleRad
+local ENTRY_POOL_SIZE = Theme.lane.entryPoolSize
+local BARRIER_SIZE = Theme.lane.barrierSize
 local VINES = Theme.vines
 local CLUMP_PARTS = #VINES.blades + 1 -- blades and the tip
 local VINE_POOL_SIZE = VINES.maxPooledParts - VINES.debrisCount - 1 -- 1 = sweep

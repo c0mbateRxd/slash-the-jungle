@@ -101,6 +101,14 @@ Theme.world = {
 }
 
 -- Combat juice (GDD 17); read by Fx.
+-- Lane view (LaneView): vine hit tilt, delta-entry pool and the invisible barrier.
+Theme.lane = {
+	tiltDurationS = 0.12,
+	tiltAngleRad = -0.22,
+	entryPoolSize = 512,
+	barrierSize = Vector3.new(1, 50, 16),
+}
+
 -- Player blade (BladeVisual): visual sizes only.
 Theme.blade = {
 	baseLengthStuds = 3,

@@ -58,7 +58,7 @@ local function currentLuck(state)
 	local potions = state.Potions or {}
 	local potionAdd = 0
 	for key, row in Economy.potions do
-		-- shortcut: assumes Potions[key] is the UTC end time; check it when potions ship (M4).
+		-- Potions[key] is an end time on GetServerTimeNow (DailyShop writes max(now, end) + seconds).
 		if type(row) == "table" and (potions[key] or 0) > now then
 			potionAdd = math.max(potionAdd, row.luck_add)
 		end
