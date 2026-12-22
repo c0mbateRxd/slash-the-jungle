@@ -15,6 +15,8 @@ local localPlayer = Players.LocalPlayer
 local TOKENS = {
 	leanMaxRad = math.rad(13), -- forward lean at full WalkSpeed
 	leanRate = 10, -- 1/s, how fast the lean follows speed
+	minWalkSpeed = 1, -- studs/s, keeps the lean ratio finite when WalkSpeed is 0
+	gripRetryS = 0.25, -- between searches while the blade is missing
 	jumpVelY = 12, -- studs/s upward that counts as a takeoff
 	fallVelY = -14, -- studs/s downward that arms a landing
 	landedVelY = -2, -- studs/s; the fall has stopped above this
@@ -53,7 +55,14 @@ local function layer(slot, offset)
 	if slot.written and current:FuzzyEq(slot.written) then
 		current = slot.base
 	end
-	local rot = joint.C0.Rotation -- identity on R15, rotated on R6's RootJoint
+	-- AnimationConstraint has no C0; its Attachment0 plays that role.
+	local frame
+	if joint.ClassName == "AnimationConstraint" then
+		frame = joint.Attachment0 and joint.Attachment0.CFrame
+	else
+		frame = joint.C0
+	end
+	local rot = if frame then frame.Rotation else CFrame.identity -- rotated only on R6's RootJoint
 	slot.base = current
 	slot.written = rot:Inverse() * offset * rot * current
 	joint.Transform = slot.written
@@ -74,12 +83,16 @@ local function updateAir(record, velY, now)
 	end
 end
 
-local function findGrip(record)
+local function findGrip(record, now)
 	local grip = record.grip
 	if grip and grip.Part0 == record.hand then
 		return grip
 	end
 	record.grip = nil
+	if now < (record.gripRetryAt or 0) then
+		return nil
+	end
+	record.gripRetryAt = now + TOKENS.gripRetryS
 	local blades = Workspace:FindFirstChild("Blades")
 	if blades and record.hand then
 		for _, blade in blades:GetChildren() do
@@ -95,7 +108,7 @@ end
 
 -- Returns dip (studs), pitch and yaw (radians) for the local swing.
 local function swingPose(record, root, dt, now)
-	local grip = findGrip(record)
+	local grip = findGrip(record, now)
 	-- BladeVisual tilts the grip only while a swing runs, so leaving identity marks a swing start.
 	local swinging = grip ~= nil and not grip.Transform:FuzzyEq(CFrame.identity)
 	if swinging and not record.swinging then
@@ -141,7 +154,7 @@ local function step(player, record, dt, now)
 	updateAir(record, velocity.Y, now)
 
 	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
-	local target = math.clamp(speed / math.max(humanoid.WalkSpeed, 1), 0, 1) * TOKENS.leanMaxRad
+	local target = math.clamp(speed / math.max(humanoid.WalkSpeed, TOKENS.minWalkSpeed), 0, 1) * TOKENS.leanMaxRad
 	record.lean += (target - record.lean) * (1 - math.exp(-TOKENS.leanRate * dt))
 
 	local stretch = pulse(now - record.stretchAt, TOKENS.stretchS)
@@ -259,6 +272,10 @@ function PlayerAnim.selfTest()
 	layer(slot, CFrame.new(0, 1, 0))
 	local moved = joint.C0.Rotation * joint.Transform.Position
 	assert((moved - Vector3.new(0, 1, 0)).Magnitude < 1e-3, "PlayerAnim.selfTest: offsets must not stack")
+
+	local constraint = { ClassName = "AnimationConstraint", Transform = CFrame.identity, Attachment0 = { CFrame = joint.C0 } }
+	layer({ joint = constraint }, CFrame.new(0, 1, 0))
+	assert(constraint.Transform:FuzzyEq(joint.Transform), "PlayerAnim.selfTest: constraint joints use Attachment0")
 end
 
 return PlayerAnim
