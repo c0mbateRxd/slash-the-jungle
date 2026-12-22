@@ -25,6 +25,14 @@ local CARD_LABELS = {
 	speed = Strings.swing,
 }
 local MAX_AUTO_COLLAPSES = 2
+-- Keyed like Economy.json rebirth_cosmetics.
+local COSMETIC_LABELS = {
+	blade_glow_colour = "Blade glow colour",
+	hub_banner = "Hub banner with your name",
+	cut_trail = "Cutting trail",
+	title_tag = "Chat title tag",
+	vine_skin = "Vine skin",
+}
 
 local Hud = {}
 
@@ -40,6 +48,8 @@ local recallButton = nil
 local upgradesToggle = nil
 local upgradesPanel = nil
 local cardViews = {}
+local rebirthView = nil
+local rebirthArmed = false
 
 local upgradesOpen = false
 local pendingAutoOpen = false
@@ -180,6 +190,33 @@ local function updateViewportScale()
 	layoutUpgradesPanel()
 end
 
+local function refreshRebirthCard(state, coins)
+	local zonesCleared = if type(state.ZoneCleared) == "number" then state.ZoneCleared else 0
+	local rebirths = if type(state.Rebirths) == "number" then state.Rebirths else 0
+	local price = Formulas.rebirthCost(rebirths)
+	local affordable = coins >= price
+	local unlocked = zonesCleared >= #Economy.zones
+	rebirthView.frame.Visible = upgradesPanel.Visible and unlocked
+	rebirthArmed = rebirthArmed and affordable and rebirthView.frame.Visible
+
+	local cosmetic = Economy.rebirth_cosmetics[rebirths + 1]
+	rebirthView.title.Text = ("%s %d"):format(Strings.rebirth, rebirths + 1)
+	rebirthView.gain.Text = ("Gain: +%s× damage and %s, +%d%% luck. Unlocks: %s"):format(
+		tostring(Economy.rebirth_add),
+		Strings.coins,
+		math.floor(Economy.rebirth_luck * 100 + 0.5),
+		if cosmetic then COSMETIC_LABELS[cosmetic] else "New trail colour"
+	)
+	rebirthView.price.Text = ("Cost: %s %s"):format(Format.short(price), Strings.coins)
+	rebirthView.button.Text = if rebirthArmed then "Tap again to reset" else Strings.rebirth
+	rebirthView.button.BackgroundColor3 = if not affordable
+		then Theme.colors.disabled
+		elseif rebirthArmed then Theme.colors.close
+		else Theme.colors.buy
+	rebirthView.button.Active = affordable
+	rebirthView.button.AutoButtonColor = affordable
+end
+
 local function refreshUi(inLane)
 	if not gui then
 		return
@@ -225,6 +262,7 @@ local function refreshUi(inLane)
 
 	upgradesToggle.Visible = (not inLane) and (not upgradesOpen)
 	upgradesPanel.Visible = (not inLane) and upgradesOpen
+	refreshRebirthCard(state, coins)
 
 	if upgradesPanel.Visible then
 		local sorted = Hud.sortCards(state)
@@ -252,6 +290,83 @@ local function refreshUi(inLane)
 			end
 		end
 	end
+end
+
+local function buildRebirthCard(parent)
+	local frame = Instance.new("Frame")
+	frame.Name = "RebirthCard"
+	frame.LayoutOrder = #CARD_KEYS + 1
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	frame.Size = UDim2.fromScale(1, 0)
+	frame.BackgroundColor3 = Theme.colors.card
+	frame.Visible = false
+	frame.Parent = parent
+	addCorner(frame, 0, Theme.sizes.panelCornerPx)
+
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, Theme.sizes.paddingPx)
+	pad.PaddingRight = UDim.new(0, Theme.sizes.paddingPx)
+	pad.PaddingTop = UDim.new(0, Theme.sizes.paddingPx)
+	pad.PaddingBottom = UDim.new(0, Theme.sizes.paddingPx)
+	pad.Parent = frame
+
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, Theme.sizes.cardTextGapPx)
+	layout.Parent = frame
+
+	local function line(name, order, text, font, color)
+		local label = makeLabel(frame, name, text, font, Theme.sizes.bodyTextPx, color)
+		label.LayoutOrder = order
+		label.AutomaticSize = Enum.AutomaticSize.Y
+		label.Size = UDim2.fromScale(1, 0)
+		label.TextWrapped = true
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		return label
+	end
+
+	local title = line("Title", 1, Strings.rebirth, Theme.fonts.title, Theme.colors.text)
+	local gain = line("Gain", 2, "", Theme.fonts.body, Theme.colors.text)
+	line(
+		"Resets",
+		3,
+		("Resets %s, upgrades, zones, %s and best depth (%s pays less until you dig deep again). Keeps heroes, Gems, Crystals and passes."):format(
+			Strings.coins,
+			Strings.blade_tier,
+			Strings.dojo
+		),
+		Theme.fonts.body,
+		Theme.colors.mutedText
+	)
+	local price = line("Price", 4, "", Theme.fonts.body, Theme.colors.coins)
+
+	local button = makeButton(frame, "Rebirth", Strings.rebirth, Theme.colors.disabled, 0, Theme.sizes.buyBtnHeightPx)
+	button.LayoutOrder = 5
+	button.Size = UDim2.new(1, 0, 0, Theme.sizes.buyBtnHeightPx)
+
+	local rebirthRemote = Remotes.get("Rebirth")
+	button.Activated:Connect(function()
+		if not button.Active or isPlayerInLane() then
+			return
+		end
+		-- A Rebirth wipes the run, so the first tap only arms the button.
+		if rebirthArmed then
+			rebirthArmed = false
+			Audio.play("buy")
+			rebirthRemote:FireServer()
+		else
+			rebirthArmed = true
+		end
+		refreshUi(false)
+	end)
+
+	rebirthView = {
+		frame = frame,
+		title = title,
+		gain = gain,
+		price = price,
+		button = button,
+	}
 end
 
 local function buildUi()
@@ -521,6 +636,8 @@ local function buildUi()
 			buyMax = buyMax,
 		}
 	end
+
+	buildRebirthCard(cardsScroll)
 end
 
 function Hud.start()

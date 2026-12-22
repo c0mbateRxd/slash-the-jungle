@@ -1,14 +1,17 @@
--- Server-authoritative upgrade purchasing (M2 subset of design item 15, GDD 04).
+-- Server-authoritative upgrade purchasing and Rebirth (design item 15, GDD 04).
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local EconomyConfig = require(Config:WaitForChild("Economy"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Server = script.Parent
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local Lane = require(Server:WaitForChild("Lane"))
+local Telemetry = require(Server:WaitForChild("Telemetry"))
 
 local VALID_CARDS = {
 	blade = true,
@@ -73,7 +76,122 @@ function Economy.buyUpgrade(player, card, mode)
 	return true
 end
 
+-- Checks and applies one Rebirth to profile data. Returns false and changes nothing if refused.
+-- Cosmetics need no storage: they are unlocked by the Rebirths count (rebirth_cosmetics).
+local function applyRebirth(data, serverX, inMegaPod)
+	-- GDD 04: hub only, unlocked after the last V1 zone boss.
+	if serverX > 0 or inMegaPod or data.ZoneCleared < #EconomyConfig.zones then
+		return false
+	end
+	local price = Formulas.rebirthCost(data.Rebirths)
+	if not (data.Coins >= price) then
+		return false
+	end
+
+	data.Coins = 0
+	data.Upgrades = { blade = 0, lungs = 0, speed = 0 }
+	data.ZoneCleared = 0
+	data.BestDepth = 0
+	data.PendingKeepLootBag = 0
+	data.UltimateCharge = 0
+	data.Rebirths += 1
+	return true
+end
+
+function Economy.rebirth(player)
+	local profile = PlayerData.get(player)
+	if not profile or not profile:IsActive() then
+		return false
+	end
+	-- shortcut: Lane.getInitState hardcodes inMegaPod = false; M5 must return the live flag there.
+	local inMegaPod = Lane.getInitState(player).inMegaPod
+	if not applyRebirth(profile.Data, Lane.getServerX(player), inMegaPod) then
+		return false
+	end
+
+	PlayerData.pushState(player, {
+		Coins = profile.Data.Coins,
+		Upgrades = profile.Data.Upgrades,
+		ZoneCleared = profile.Data.ZoneCleared,
+		BestDepth = profile.Data.BestDepth,
+		PendingKeepLootBag = profile.Data.PendingKeepLootBag,
+		UltimateCharge = profile.Data.UltimateCharge,
+		Rebirths = profile.Data.Rebirths,
+	})
+	Lane.refreshUpgrades(player)
+	Telemetry.log(player, "rebirth", profile.Data.Rebirths)
+
+	return true
+end
+
+local rebirthInterval = 1 / EconomyConfig.limits.default_remote_per_s
+local lastRebirth = {}
+
+Remotes.get("Rebirth").OnServerEvent:Connect(function(player, extra)
+	if extra ~= nil then
+		return
+	end
+	local now = workspace:GetServerTimeNow()
+	if lastRebirth[player] and now - lastRebirth[player] < rebirthInterval then
+		return
+	end
+	lastRebirth[player] = now
+	Economy.rebirth(player)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	lastRebirth[player] = nil
+end)
+
 function Economy.selfTest()
+	assert(
+		Formulas.tierMult(0) == 1 and Formulas.tierMult(1) == 7 and Formulas.tierMult(2) == 49,
+		"Economy.selfTest: tier mult should be 1/7/49"
+	)
+
+	local rebirthPrice = Formulas.rebirthCost(0)
+	local function fakeData(coins, zoneCleared)
+		return {
+			Coins = coins,
+			Upgrades = { blade = 9, lungs = 8, speed = 7 },
+			ZoneCleared = zoneCleared,
+			MaxZoneEverCleared = zoneCleared,
+			BestDepth = 150,
+			PendingKeepLootBag = 5,
+			LastKeepLootBag = 5,
+			UltimateCharge = 0.5,
+			Rebirths = 0,
+			Gems = 3,
+		}
+	end
+	local zones = #EconomyConfig.zones
+
+	local poor = fakeData(rebirthPrice - 1, zones)
+	assert(not applyRebirth(poor, 0), "Economy.selfTest: rebirth must be refused when poor")
+	assert(poor.Coins == rebirthPrice - 1 and poor.Rebirths == 0, "Economy.selfTest: refused rebirth changed data")
+	assert(not applyRebirth(fakeData(rebirthPrice, zones), 1), "Economy.selfTest: rebirth must be refused in lane")
+	assert(not applyRebirth(fakeData(rebirthPrice, zones - 1), 0), "Economy.selfTest: rebirth must be locked before last boss")
+
+	assert(
+		not applyRebirth(fakeData(rebirthPrice, zones), 0, true),
+		"Economy.selfTest: rebirth must be refused in Mega-Pod"
+	)
+
+	local data = fakeData(rebirthPrice, zones)
+	assert(applyRebirth(data, 0), "Economy.selfTest: rebirth at exact price must pass")
+	assert(
+		data.Coins == 0 and data.ZoneCleared == 0 and data.BestDepth == 0 and data.PendingKeepLootBag == 0 and data.UltimateCharge == 0,
+		"Economy.selfTest: run state not reset"
+	)
+	assert(
+		data.Upgrades.blade == 0 and data.Upgrades.lungs == 0 and data.Upgrades.speed == 0,
+		"Economy.selfTest: upgrades not reset"
+	)
+	assert(
+		data.Rebirths == 1 and data.Gems == 3 and data.LastKeepLootBag == 5 and data.MaxZoneEverCleared == zones,
+		"Economy.selfTest: rebirth count or kept state wrong"
+	)
+
 	local testLevels = { 0, 1, 5, 15, EconomyConfig.speed_max - 1, EconomyConfig.speed_max }
 	local testBudgets = { 0, 100, 1000, 1e6, 1e12, 1e30 }
 
