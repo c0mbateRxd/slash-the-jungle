@@ -37,7 +37,7 @@ cost = lambda n, l: round3(E[f"{n}_cost0"] * E[f"{n}_cost_growth"] ** l)  # read
 class Player:
     def __init__(s):
         s.lv = dict(blade=0, lungs=0, speed=0); s.rebirths = 0; s.heroes = []
-        s.pity_l = s.pity_m = 0; s.scrolls = 0; s.pity_t = 0; s.offline_share = []; s.day_active = 0.0; s.coins = s.gems = 0.0; s.zone_cleared = 0; s.best = 0; s.max_zone = 0
+        s.pity_l = s.pity_m = 0; s.scrolls = 0; s.pity_t = 0; s.offline_share = []; s.auto_share = []; s.day_active = 0.0; s.coins = s.gems = 0.0; s.zone_cleared = 0; s.best = 0; s.max_zone = 0
     def hero_bonus(s, h):  # h = [rarity, shiny, stars, trait_mult]; mods apply to that hero's bonus only
         return E["odds"][h[0]][2] * (E["shiny_mult"] if h[1] else 1) * (1 + E["awaken_per_star"] * h[2]) * h[3]
     def squad(s): return sorted(s.heroes, key=s.hero_bonus, reverse=True)[:E["squad_size"] + int(pv("extra_slot", "squad_add", 0))]
@@ -55,14 +55,18 @@ class Player:
         idle = sorted(s.heroes, key=s.hero_bonus, reverse=True)[E["squad_size"] + int(pv("extra_slot", "squad_add", 0)):E["squad_size"] + int(pv("extra_slot", "squad_add", 0)) + E["dojo_slots"]]
         return sum(E["odds"][h[0]][3] for h in idle) * E["dojo_rate"] * coin(s.best)  # base rarity factor only
 
-def delve(p):
-    """One run. Returns seconds used; banks coins; may kill the zone boss."""
+def delve(p, auto=False):
+    """One run. Returns seconds used; banks coins; may kill the zone boss.
+    auto=True is the Auto-Delve bot: returns (seconds, coins) and leaves p unchanged (no boss, regrowth or Gems)."""
+    A = E["auto_delve"]; margin = A["safety_mult"] if auto else 1.2
     cap = E["zones"][p.zone_cleared]["depth"][1] if p.zone_cleared < len(E["zones"]) else 10 ** 9
     t, d, bag, s, cut, dps = 0.0, 0, 0.0, float(p.spore()), {}, p.dps()
+    if auto: cap = min(cap, max(A["min_depth_m"], int(A["depth_frac"] * p.best)))
     while d < cap:
         need = hp(d) / dps; back = d / E["walk_mps"]
-        if need > 3 or s - need * drain(d) < back * drain(d) * 1.2: break
+        if need > 3 or s - need * drain(d) < back * drain(d) * margin: break
         s -= need * drain(d); t += need; bag += coin(d); cut[d] = t; d += 1
+    if auto: return t + d / E["walk_mps"] + 3, bag * p.coin_mult() * A["coin_mult"]
     if d >= cap:  # boss: fight budget is the Spore left after keeping the walk home
         need = E["boss_cols"] * hp(cap) / dps
         if (s - (cap / E["walk_mps"]) * drain(cap) * 1.2) / drain(cap) >= need:
@@ -129,7 +133,10 @@ def sim(seed=1, hours=10.0):
             for _ in range(1 if day1 else int(E["free_summons_per_day_assumed"])): summon(p, rng)  # free summon every 4 h; day 1 only the FTUE one, then assume 2 claimed/day
         if T >= E["ftue_epic_s"] and "ftue_epic" not in marks:
             add_hero(p, 1, False, idx=0); mark("ftue_epic")  # scripted Epic at 45 s: always Ryo (ftue_epic_id), roster index 0
-        c0 = p.coins; dt = delve(p); T += dt; p.day_active += p.coins - c0; p.gems += E["gems_per_min"] * pv("vip", "gem_mult") * dt / 60
+        a = delve(p, auto=True) if p.max_zone >= 1 and p.best > 0 else None  # unlocked by the zone 1 boss
+        c0 = p.coins; dt = delve(p)
+        if a and p.coins > c0: p.auto_share.append((a[1] / a[0]) / ((p.coins - c0) / dt))
+        T += dt; p.day_active += p.coins - c0; p.gems += E["gems_per_min"] * pv("vip", "gem_mult") * dt / 60
         if not banked_once: p.gems += E["gems_first_bank"]; banked_once = True
         while p.gems >= E["summon_cost"]: p.gems -= E["summon_cost"]; summon(p, rng)
         roll_traits(p, rng)
@@ -159,6 +166,8 @@ def report(seeds=20, hours=10.0):
         print(f"{k:10} p10 {f(q(0.1))}  median {f(q(0.5))}  p90 {f(q(0.9))} min   (reached by {sum(x != float('inf') for x in v)}/{len(v)})")
     sh = [x for r in runs for x in r[2].offline_share]
     print(f"offline Dojo income / previous day's active income: median {statistics.median(sh):.2f}, p90 {sorted(sh)[int(0.9*len(sh))]:.2f}")
+    au = sorted(x for r in runs for x in r[2].auto_share)
+    if au: print(f"Auto-Delve income / active income, per second: median {statistics.median(au):.2f}, p90 {au[int(0.9*len(au))]:.2f}")
     print(f"unique heroes owned (median): {statistics.median(len(r[2].heroes) for r in runs)}")
     print(f"squad bonus sum (median): {statistics.median(sum(r[2].hero_bonus(h) for h in r[2].squad()) for r in runs):.2f}")
 
@@ -184,6 +193,8 @@ def _test():
     assert round3(123456) == 124000 and round3(999) == 999 and cost("blade", 0) == 90
     assert zone_at(100) == 1 and zone_at(101) == 2 and zone_at(102) == 2
     assert fmt(1.5e12) == "1.5T"
+    au = [x for s in range(1, 6) for x in sim(s, 3.0)[2].auto_share]  # guardrail 7: risk-free income at most half of active
+    assert au and statistics.median(au) <= E["dojo_cap_last_session"], statistics.median(au) if au else "no Auto runs"
     print("self-test ok; odds at luck 10:", [f"{x:.4%}" for x in odds(10)])
 
 if __name__ == "__main__":
