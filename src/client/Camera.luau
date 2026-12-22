@@ -1,5 +1,6 @@
 -- Side-view Scriptable perspective camera (GDD 09, GDD 16 "Camera framing").
 -- Follows the local character at depth_studs behind the lane, leading lead_studs in the walking direction.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -32,6 +33,20 @@ local smoothedLead = 0
 local smoothedY = nil
 local smoothedX = nil
 local leadSide = 1 -- last walking direction; kept while standing so the view does not slide back on every stop
+local shakeAmp = 0
+local shakeStart = 0
+local shakeDuration = 0
+local holdUntil = 0
+
+-- Additive XY offset on top of the smoothed pose; decays linearly to zero.
+local function shakeOffset(amp, elapsed, duration)
+	if elapsed >= duration then
+		return 0, 0
+	end
+	local k = amp * (1 - elapsed / duration)
+	local phase = elapsed * Theme.fx.shakeHz * 2 * math.pi
+	return math.sin(phase) * k, math.cos(phase * Theme.fx.shakeYFreqRatio) * k
+end
 
 local function smooth(current, target, dt, rate)
 	if dt <= 0 then
@@ -68,6 +83,10 @@ local function cameraPose(rootPosition, lead, focusY, depth)
 end
 
 local function onRenderStep(dt)
+	local now = os.clock()
+	if now < holdUntil then
+		return
+	end
 	local player = Players.LocalPlayer
 	local character = player and player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -111,8 +130,29 @@ local function onRenderStep(dt)
 	end
 
 	local cframe, focus = cameraPose(Vector3.new(smoothedX, rootPosition.Y, rootPosition.Z), smoothedLead, smoothedY, depth)
-	camera.CFrame = cframe
+	local shakeX, shakeY = shakeOffset(shakeAmp, now - shakeStart, shakeDuration)
+	camera.CFrame = cframe * CFrame.new(shakeX, shakeY, 0)
 	camera.Focus = CFrame.new(focus)
+end
+
+-- A weaker request never cuts off a stronger shake that is still running.
+function Camera.shake(studs, seconds)
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
+	local now = os.clock()
+	local elapsed = now - shakeStart
+	if elapsed < shakeDuration and studs < shakeAmp * (1 - elapsed / shakeDuration) then
+		return
+	end
+	shakeAmp, shakeStart, shakeDuration = studs, now, seconds
+end
+
+-- Freezes the camera for a few frames (Slam).
+function Camera.hitStop(seconds)
+	if not GuiService.ReducedMotionEnabled then
+		holdUntil = os.clock() + seconds
+	end
 end
 
 function Camera.start()
@@ -136,6 +176,11 @@ function Camera.selfTest()
 	assert(JUMP_DEADZONE_Y == 11, "Camera.selfTest: jumpDeadzoneY 11")
 	assert(NARROW_ASPECT_REF == 1.25 and NARROW_ASPECT_MAX_SCALE == 1.85, "Camera.selfTest: narrow-aspect tunables")
 
+
+	local endX, endY = shakeOffset(1, 0.2, 0.1)
+	assert(endX == 0 and endY == 0, "Camera.selfTest: shake ends at zero")
+	local sx, sy = shakeOffset(1, 0.05, 0.1)
+	assert(math.abs(sx) <= 0.5 and math.abs(sy) <= 0.5, "Camera.selfTest: shake decays")
 
 	assert(smooth(4, 10, 0) == 4, "Camera.selfTest: zero dt leaves the value unchanged")
 	local partial = smooth(4, 10, 0.1)

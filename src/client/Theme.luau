@@ -100,4 +100,49 @@ Theme.world = {
 	},
 }
 
+-- Combat juice (GDD 17); read by Fx.
+Theme.fx = {
+	swingDurationS = 0.25,
+	swingFadeS = 0.08,
+	cutHitStopS = 0.016,
+	slamHitStopS = 0.040,
+	cutShakeStuds = 0.35,
+	critShakeStuds = 0.7,
+	slamShakeStuds = 1.4,
+	cutShakeS = 0.08,
+	critShakeS = 0.12,
+	slamShakeS = 0.18,
+	shakeHz = 30,
+	shakeYFreqRatio = 1.3, -- Y runs faster than X so the shake is not a straight diagonal
+	cutParticles = 8,
+	critParticles = 18,
+	maxEmitters = 40,
+	particleLifetime = NumberRange.new(0.25, 0.45),
+	particleSpeed = NumberRange.new(8, 14),
+	particleSpread = Vector2.new(60, 60),
+	particleAccel = Vector3.new(0, -40, 0),
+	particleSize = NumberSequence.new(0.5, 0),
+	anchorSize = Vector3.new(0.2, 0.2, 0.2),
+	orbsPerKill = 3,
+	orbPoolSize = 36,
+	orbArcDeg = 30,
+	orbArcCenterDeg = 90, -- straight up
+	columnFxHeightFrac = 0.6, -- of the vine stem height
+	orbArcRadiusStuds = 2.5,
+	orbAccelStudsS2 = 50,
+	orbBobS = 0.25,
+	orbBobStuds = 0.4,
+	orbReachStuds = 1.5,
+	orbSize = Vector3.new(0.6, 0.6, 0.6),
+	dmgPoolSize = 24,
+	dmgTextPx = 18,
+	dmgFloatStudsS = 1.5,
+	dmgLifeS = 0.55,
+	critDmgScale = 1.35,
+	dmgBladeScale = 0.04, -- per Blade level
+	dmgBladeScaleMax = 0.4,
+	dmgMaxDistanceStuds = 60,
+	dmgGuiSize = UDim2.fromOffset(120, 36),
+}
+
 return Theme

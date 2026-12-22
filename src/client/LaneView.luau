@@ -10,6 +10,8 @@ local Zones = require(Shared.Config.Zones)
 local Formulas = require(Shared.Formulas)
 local Remotes = require(Shared.Remotes)
 local Pools = require(script.Parent.Pools)
+local Fx = require(script.Parent.Fx)
+local Theme = require(script.Parent.Theme)
 
 local heroesModule = Shared.Config:FindFirstChild("Heroes")
 local HeroesConfig = if heroesModule then require(heroesModule) else nil
@@ -511,6 +513,18 @@ local function syncCombatParams(serverNow)
 	end
 end
 
+local function columnFxPos(idx)
+	return Vector3.new((idx - 0.5) * STUDS_PER_M, GROUND_Y + STEM_SIZE.Y * Theme.fx.columnFxHeightFrac, 0)
+end
+
+local function bossFxPos(zone)
+	return Vector3.new(zone * ZONE_LENGTH_M * STUDS_PER_M, GROUND_Y + WEAK_HEIGHT_STUDS, 0)
+end
+
+local function zoneColor(zone)
+	return (ZONE_COLORS[zone] or ZONE_COLORS[1]).vines
+end
+
 local function predictSwing(frontIndex, serverNow, now, autoOn)
 	-- Boss entries (negative) are server-only: a wrong predicted kill would stop swings at a living boss.
 	if frontIndex <= 0 then
@@ -525,6 +539,7 @@ local function predictSwing(frontIndex, serverNow, now, autoOn)
 		maxCol = (combatParams.zonesCleared + 1) * ZONE_LENGTH_M
 	end
 
+	local hitStop = nil
 	for idx = frontIndex, frontIndex + width - 1 do
 		if idx > maxCol then
 			break
@@ -539,10 +554,19 @@ local function predictSwing(frontIndex, serverNow, now, autoOn)
 			local newHp = math.max(0, maxHp * entry.hpFraction - dmg)
 			local newFrac = newHp / maxHp
 			entry.hpFraction = newFrac
-			entry.tiltUntil = now + TILT_DURATION_S
+			if not hitStop then
+				hitStop = Fx.impact("cut")
+				Fx.sound("vine_cut")
+			end
+			-- shortcut: the tilt has no tween, so hit-stop only holds it longer; freeze it once the vine or blade is animated.
+			entry.tiltUntil = now + TILT_DURATION_S + hitStop
+			local pos = columnFxPos(idx)
+			Fx.burst(pos, zoneColor(Formulas.zoneAt(idx)), false)
+			Fx.damage(pos, dmg, false, combatParams.bladeL, idx)
 			if newFrac <= 0 then
 				entry.dead = true
 				entry.regrowAt = serverNow + REGROW_S
+				Fx.orbs(pos)
 			end
 		end
 	end
@@ -625,6 +649,21 @@ local function applyDeltaItem(delta, serverNow, now)
 		frac = 1
 	end
 	entry.hpFraction = frac
+	local dmg = delta.dmg
+	if dmg and dmg > 0 then
+		local pos = if idx > 0 then columnFxPos(idx) else bossFxPos(-idx)
+		-- Normal column hits already showed at prediction time; boss numbers only come from the server.
+		if delta.crit then
+			Fx.impact("crit")
+			Fx.burst(pos, zoneColor(if idx > 0 then Formulas.zoneAt(idx) else -idx), true)
+		end
+		if delta.crit or idx < 0 then
+			Fx.damage(pos, dmg, delta.crit == true, combatParams.bladeL, idx)
+		end
+		if frac <= 0 and not wasDead then
+			Fx.orbs(pos)
+		end
+	end
 	if frac <= 0 then
 		entry.dead = true
 		if idx < 0 then
@@ -868,6 +907,11 @@ local function onHeartbeat()
 			local target = findSwingTarget(playerX, rootPart, humanoid, serverNow, autoOn)
 			if target then
 				lastSwingAt = now
+				if target < 0 then
+					Fx.impact("cut")
+					Fx.sound("boss_hit") -- silent until Config/Sounds gets a boss_hit asset
+					Fx.burst(bossFxPos(-target), zoneColor(-target), false)
+				end
 				predictSwing(target, serverNow, now, autoOn)
 				if #pendingCuts < MAX_BATCH_ENTRIES then
 					pendingCuts[#pendingCuts + 1] = target
@@ -887,6 +931,7 @@ function LaneView.start(state)
 	started = true
 	clientState = state
 	wasInLane = false
+	Fx.start(state)
 
 	vineFolder = Workspace:FindFirstChild("LaneVines")
 	if not vineFolder then
@@ -948,6 +993,7 @@ end
 
 function LaneView.selfTest()
 	Pools.selfTest()
+	Fx.selfTest()
 	for z = 1, MAX_ZONES do
 		assert(ZONE_COLORS[z] ~= nil, "LaneView.selfTest: missing zone colors for " .. tostring(z))
 	end
