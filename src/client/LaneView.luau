@@ -52,27 +52,9 @@ local VINES = Theme.vines
 local CLUMP_PARTS = #VINES.blades + 1 -- blades and the tip
 local VINE_POOL_SIZE = VINES.maxPooledParts - VINES.debrisCount - 1 -- 1 = sweep
 local WHITE = Color3.new(1, 1, 1)
-local WAVE_POOL_SIZE = 8
-local HANGING_POOL_SIZE = 8
-local POD_POOL_SIZE = 8
-local WAVE_SIZE = Vector3.new(2, THORN_HEIGHT_STUDS, 4)
-local WAVE_WARN_SIZE = Vector3.new(1.5, 0.4, 4)
-local HANGING_SIZE = Vector3.new(HANGING_HALF_WIDTH_M * 2 * STUDS_PER_M, 5, 3)
-local POD_SIZE = Vector3.new(2.4, 2.4, 2.4)
-local WAVE_COLOR = Color3.fromHex("#FF3755")
-local WAVE_WARN_COLOR = Color3.fromHex("#FF821E")
-local HANGING_COLOR = Color3.fromHex("#FF821E")
-local POD_COLOR = Color3.fromHex("#3CE1FF")
-
--- Boss pieces: offset from the wall face (studs, +x is behind the wall), size, zone color.
-local BOSS_PIECES = {
-	{ offset = Vector3.new(3, 5, 0), size = Vector3.new(6, 10, 4), color = "vines" },
-	{ offset = Vector3.new(2.5, 12, 0), size = Vector3.new(5, 4, 4), color = "ground" },
-	{ offset = Vector3.new(1, 15, 0), size = Vector3.new(1, 3, 1), color = "accent" },
-	{ offset = Vector3.new(4, 15, 0), size = Vector3.new(1, 3, 1), color = "accent" },
-	{ offset = Vector3.new(0.5, 8, -2), size = Vector3.new(2, 7, 1.5), color = "ground" },
-}
-local WEAK_SIZE = Vector3.new(1.6, 1.6, 1.6)
+local LOOK = Theme.hazardsLook
+local WARN_SIZE = LOOK.warnSize
+local SHADOW_SIZE = Vector3.new(HANGING_HALF_WIDTH_M * 2 * STUDS_PER_M, LOOK.shadowHeight, LOOK.shadowDepth)
 
 local ZONE_COLORS = {}
 for z = 1, MAX_ZONES do
@@ -90,7 +72,7 @@ local LaneView = {}
 local bossKillEvent = Instance.new("BindableEvent")
 LaneView.onBossKill = bossKillEvent.Event
 
-local bossParts = table.create(#BOSS_PIECES)
+local bossGroup = nil
 local weakPart = nil
 local shownBossZone = 0
 local shownWeakOpen = nil
@@ -204,6 +186,39 @@ local function createDecorPart(name, size, material, color)
 	p.CFrame = Pools.PARK_CF
 	p.Parent = vineFolder
 	return p
+end
+
+-- A group is one pooled prop made of several Parts (pieces from Theme.hazardsLook).
+local function createGroup(name, pieces)
+	local group = { parts = table.create(#pieces), offsets = table.create(#pieces) }
+	for i, piece in pieces do
+		local color = if type(piece.color) == "string" then WHITE else piece.color
+		local material = if piece.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		local p = createDecorPart(name .. "_" .. i, piece.size, material, color)
+		if piece.ball then
+			p.Shape = Enum.PartType.Ball
+			p.Size = piece.size
+		end
+		local a = piece.angles
+		group.parts[i] = p
+		group.offsets[i] = CFrame.new(piece.pos) * CFrame.Angles(a.X, a.Y, a.Z)
+	end
+	return group
+end
+
+local function placeGroup(group, origin)
+	for i, p in group.parts do
+		p.CFrame = origin * group.offsets[i]
+	end
+end
+
+local function parkGroup(group)
+	for _, p in group.parts do
+		p.CFrame = Pools.PARK_CF
+	end
+	if group.shadow then
+		group.shadow.CFrame = Pools.PARK_CF
+	end
 end
 
 local function podXAt(index)
@@ -521,14 +536,16 @@ local function updateBoss(serverNow)
 	if zone ~= shownBossZone then
 		shownBossZone = zone
 		shownWeakOpen = nil
-		for i, piece in BOSS_PIECES do
-			local part = bossParts[i]
-			if zone == 0 then
-				part.CFrame = Pools.PARK_CF
-			else
-				part.Color = ZONE_COLORS[zone][piece.color]
-				part.CFrame = CFrame.new(Vector3.new(wallX, GROUND_Y, 0) + piece.offset)
+		weakPart.CFrame = Pools.PARK_CF
+		if zone == 0 then
+			parkGroup(bossGroup)
+		else
+			for i, piece in LOOK.boss do
+				if type(piece.color) == "string" then
+					bossGroup.parts[i].Color = ZONE_COLORS[zone][piece.color]
+				end
 			end
+			placeGroup(bossGroup, CFrame.new(wallX, GROUND_Y, 0))
 		end
 	end
 
@@ -548,6 +565,9 @@ local function updateBoss(serverNow)
 		weakPart.Color = if open then WHITE else ZONE_COLORS[zone].accent
 		weakPart.CFrame = CFrame.new(wallX, GROUND_Y + WEAK_HEIGHT_STUDS, 0)
 	end
+	local amp = if open then LOOK.bulbPulseOpen else LOOK.bulbPulseClosed
+	local d = LOOK.bulbDiameter * (1 + amp * math.sin(serverNow * LOOK.bulbPulseRadS))
+	weakPart.Size = Vector3.new(d, d, d)
 end
 
 local function findHeroByUid(heroes, uid)
@@ -616,6 +636,15 @@ end
 
 local function zoneColor(zone)
 	return (ZONE_COLORS[zone] or ZONE_COLORS[1]).vines
+end
+
+local function bossDeathBurst(zone)
+	local colors = ZONE_COLORS[zone] or ZONE_COLORS[1]
+	local foot = Vector3.new(zone * ZONE_LENGTH_M * STUDS_PER_M, GROUND_Y, 0)
+	for i, offset in LOOK.deathBursts do
+		Fx.burst(foot + offset, if i % 2 == 0 then colors.accent else colors.vines, true)
+	end
+	Fx.impact("slam")
 end
 
 local function predictSwing(frontIndex, serverNow, now, autoOn)
@@ -760,6 +789,9 @@ local function applyDeltaItem(delta, serverNow, now)
 	if frac <= 0 then
 		entry.dead = true
 		if idx < 0 then
+			if not wasDead then
+				bossDeathBurst(-idx)
+			end
 			bossKillEvent:Fire(-idx)
 		end
 		if idx > 0 then
@@ -808,7 +840,7 @@ local function onHazard(payload)
 	})
 end
 
-local function updateWaves(serverNow)
+local function updateWaves(playerX, serverNow)
 	if not wavePool or not warnPool then
 		return
 	end
@@ -819,7 +851,9 @@ local function updateWaves(serverNow)
 				w.warnPart = warnPool.acquire()
 			end
 			if w.warnPart then
-				w.warnPart.CFrame = CFrame.new(w.spawnX * STUDS_PER_M, GROUND_Y + WAVE_WARN_SIZE.Y * 0.5, 0)
+				local lit = math.floor(serverNow * LOOK.warnFlashHz) % 2 == 0
+				w.warnPart.Transparency = if lit then 0 else LOOK.warnDimTransparency
+				w.warnPart.CFrame = CFrame.new(w.spawnX * STUDS_PER_M, GROUND_Y + WARN_SIZE.Y * 0.5, 0)
 			end
 		else
 			if w.warnPart then
@@ -834,11 +868,20 @@ local function updateWaves(serverNow)
 				end
 				table.remove(activeWaves, i)
 			else
-				if not w.wavePart then
-					w.wavePart = wavePool.acquire()
-				end
-				if w.wavePart then
-					w.wavePart.CFrame = CFrame.new(w.x * STUDS_PER_M, GROUND_Y + THORN_HEIGHT_STUDS * 0.5, 0)
+				if w.x < playerX - LOOK.waveCullBehindM then
+					wavePool.release(w.wavePart)
+					w.wavePart = nil
+				else
+					if not w.wavePart then
+						w.wavePart = wavePool.acquire()
+					end
+					if w.wavePart then
+						-- Rolling without slipping, moving -x.
+						local radius = THORN_HEIGHT_STUDS * 0.5
+						local angle = (w.spawnX - w.x) * STUDS_PER_M / radius
+						local center = CFrame.new(w.x * STUDS_PER_M, GROUND_Y + radius, 0)
+						placeGroup(w.wavePart, center * CFrame.Angles(0, 0, angle))
+					end
 				end
 			end
 		end
@@ -867,11 +910,15 @@ local function updateHangings(playerX)
 			p = hangingPool.acquire()
 			if p then
 				activeHangings[n] = p
+				local x = hangingXAt(n) * STUDS_PER_M
+				p.shadow.CFrame = CFrame.new(x, GROUND_Y + SHADOW_SIZE.Y * 0.5, 0)
 			end
 		end
 		if p then
 			local hx = hangingXAt(n)
-			p.CFrame = CFrame.new(hx * STUDS_PER_M, GROUND_Y + HANGING_HEIGHT_STUDS + HANGING_SIZE.Y * 0.5, 0)
+			local sway = math.sin(os.clock() * LOOK.hangingSwayRadS + n) * LOOK.hangingSwayRad
+			local pivot = CFrame.new(hx * STUDS_PER_M, GROUND_Y + HANGING_HEIGHT_STUDS + LOOK.hangingPivotY, 0)
+			placeGroup(p, pivot * CFrame.Angles(0, 0, sway) * CFrame.new(0, -LOOK.hangingPivotY, 0))
 		end
 	end
 end
@@ -892,7 +939,7 @@ local function updatePods(playerX, serverX, isAirborne, now)
 		end
 	end
 
-	local bob = math.sin(now * 3) * 0.35
+	local bob = math.sin(now * LOOK.gemBobRadS) * LOOK.gemBobStuds
 	for k = firstK, lastK do
 		if not collectedPods[k] then
 			local p = activePods[k]
@@ -904,8 +951,8 @@ local function updatePods(playerX, serverX, isAirborne, now)
 			end
 			if p then
 				local px = podXAt(k)
-				p.CFrame = CFrame.new(px * STUDS_PER_M, GROUND_Y + POD_HEIGHT_STUDS + POD_SIZE.Y * 0.5 + bob, 0)
-					* CFrame.Angles(0, now * 1.5, math.rad(45))
+				local center = CFrame.new(px * STUDS_PER_M, GROUND_Y + POD_HEIGHT_STUDS + LOOK.gemCenterY + bob, 0)
+				placeGroup(p, center * CFrame.Angles(0, now * LOOK.gemSpinRadS, 0))
 			end
 		end
 	end
@@ -916,6 +963,8 @@ local function updatePods(playerX, serverX, isAirborne, now)
 			local px = podXAt(nearestK)
 			if math.abs(px - playerX) <= POD_REACH_M then
 				collectedPods[nearestK] = true
+				local center = Vector3.new(px * STUDS_PER_M, GROUND_Y + POD_HEIGHT_STUDS + LOOK.gemCenterY, 0)
+				Fx.burst(center, LOOK.gemColor, true)
 				if activePods[nearestK] then
 					podPool.release(activePods[nearestK])
 					activePods[nearestK] = nil
@@ -986,7 +1035,7 @@ local function onHeartbeat(dt)
 	updateWindow(playerX, serverNow, now)
 	updateBarrier(playerX, serverNow)
 	updateBoss(serverNow)
-	updateWaves(serverNow)
+	updateWaves(playerX, serverNow)
 	updateHangings(playerX)
 	updatePods(playerX, serverX, isAirborne, now)
 
@@ -1050,18 +1099,22 @@ function LaneView.start(state)
 	end
 
 	if not wavePool then
-		wavePool = Pools.new(WAVE_POOL_SIZE, function(i)
-			return createDecorPart("ThornWave" .. tostring(i), WAVE_SIZE, Enum.Material.Neon, WAVE_COLOR)
+		wavePool = Pools.new(LOOK.wavePool, function(i)
+			return createGroup("ThornWave" .. tostring(i), LOOK.wave)
+		end, parkGroup)
+		warnPool = Pools.new(LOOK.wavePool, function(i)
+			return createDecorPart("ThornWarn" .. tostring(i), WARN_SIZE, Enum.Material.Neon, LOOK.warnColor)
 		end, Pools.parkPart)
-		warnPool = Pools.new(WAVE_POOL_SIZE, function(i)
-			return createDecorPart("ThornWarn" .. tostring(i), WAVE_WARN_SIZE, Enum.Material.Neon, WAVE_WARN_COLOR)
-		end, Pools.parkPart)
-		hangingPool = Pools.new(HANGING_POOL_SIZE, function(i)
-			return createDecorPart("HangingThorn" .. tostring(i), HANGING_SIZE, Enum.Material.Neon, HANGING_COLOR)
-		end, Pools.parkPart)
-		podPool = Pools.new(POD_POOL_SIZE, function(i)
-			return createDecorPart("GemPod" .. tostring(i), POD_SIZE, Enum.Material.Neon, POD_COLOR)
-		end, Pools.parkPart)
+		hangingPool = Pools.new(LOOK.hangingPool, function(i)
+			local group = createGroup("HangingThorn" .. tostring(i), LOOK.hanging)
+			local name = "ThornShadow" .. tostring(i)
+			group.shadow = createDecorPart(name, SHADOW_SIZE, Enum.Material.SmoothPlastic, LOOK.shadowColor)
+			group.shadow.Transparency = LOOK.shadowTransparency
+			return group
+		end, parkGroup)
+		podPool = Pools.new(LOOK.gemPool, function(i)
+			return createGroup("GemPod" .. tostring(i), LOOK.gem)
+		end, parkGroup)
 	end
 
 	if not barrierPart then
@@ -1079,10 +1132,9 @@ function LaneView.start(state)
 	end
 
 	if not weakPart then
-		for i, piece in BOSS_PIECES do
-			bossParts[i] = createDecorPart("Boss" .. tostring(i), piece.size, Enum.Material.SmoothPlastic, WHITE)
-		end
-		weakPart = createDecorPart("BossWeakPoint", WEAK_SIZE, Enum.Material.Neon, WHITE)
+		bossGroup = createGroup("Boss", LOOK.boss)
+		local d = LOOK.bulbDiameter
+		weakPart = createDecorPart("BossWeakPoint", Vector3.new(d, d, d), Enum.Material.Neon, WHITE)
 		weakPart.Shape = Enum.PartType.Ball
 	end
 
@@ -1100,6 +1152,12 @@ function LaneView.selfTest()
 		assert(ZONE_COLORS[z] ~= nil, "LaneView.selfTest: missing zone colors for " .. tostring(z))
 	end
 	assert(type(LaneView.start) == "function", "LaneView.selfTest: missing start")
+	assert(#LOOK.boss + 1 <= LOOK.bossMaxParts, "LaneView.selfTest: boss part budget")
+	for _, pieces in { LOOK.wave, LOOK.hanging, LOOK.gem, LOOK.boss } do
+		for _, piece in pieces do
+			assert(math.abs(piece.pos.Z) + piece.size.Z * 0.5 <= 2, "LaneView.selfTest: prop in front of the lane")
+		end
+	end
 	assert(VINE_POOL_SIZE + VINES.debrisCount + 1 <= VINES.maxPooledParts, "LaneView.selfTest: part budget")
 	for col = 1, VINES.heightSteps do
 		local h = bladeHeight(col, 1, false)
