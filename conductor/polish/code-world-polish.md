@@ -1,0 +1,9 @@
+# Meta role=coder size=standard
+# Goal
+Make the world look alive in src/client/World.luau and src/client/ZoneLighting.luau: (1) hub props from GDD 16 'Hub dressing' that are still missing (Mega-Pod portal archway at x -40 studs in the back plane, lamp posts with small PointLights (<= 4 lights total), rocks, crates, a sign 'BANK' over the bank pad), (2) back-plane foliage tufts and trees between z -3 and -15 so the lane has depth (static, merged into few Parts per zone, within the <= 100 dressing Parts budget from GDD 16), (3) a Sky (procedural colours via Lighting/Atmosphere, no external textures) per zone mood, (4) one pooled ambient ParticleEmitter per zone near the camera view (fireflies in Rootwild, mist motes in Thornmarsh; Rate low, <= 2 emitters active), (5) zone 2 (Thornmarsh, x 400-800 studs) palette applied to backdrop and lighting, checked against Zones.luau. Visual only: never change damage, HP, coins, server logic or Economy.json values. Art direction: docs/gdd/12-art-style.md and docs/gdd/16-map-world.md (saturated toy-like low-poly Parts + Neon, zone palettes in src/shared/Config/Zones.luau, no meshes or Blender), mobile budgets docs/gdd/15-optimization.md (lane Parts <= 500, <= 40 active emitters, CastShadow false on small parts, no Instance.new in per-frame code). Side camera at +z looking at z = 0: never put anything between lane and camera (z > 2). Read CLAUDE.md, docs/LESSONS.md and .conductor/project.md rules first. Touch only your # Files.
+# Files
+src/client/World.luau
+src/client/ZoneLighting.luau
+src/shared/Config/Zones.luau
+# Check
+rojo build -o build.rbxlx; if ($LASTEXITCODE -ne 0) { exit 1 }; selene src; if ($LASTEXITCODE -ne 0) { exit 1 }; python tools/econ_sim.py --test; if ($LASTEXITCODE -ne 0) { exit 1 }
