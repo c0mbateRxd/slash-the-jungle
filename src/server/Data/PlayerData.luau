@@ -194,6 +194,10 @@ function PlayerData.start(player)
 	if player.Parent ~= Players or not profile:IsActive() then
 		if profile:IsActive() then
 			profile:EndSession()
+		elseif player.Parent == Players then
+			-- The session ended while loading: never leave a player in a game that cannot save.
+			warnFailure(player, "profile_inactive_after_load")
+			player:Kick("Could not load data, please rejoin")
 		end
 		clearPlayerState(player)
 		return nil

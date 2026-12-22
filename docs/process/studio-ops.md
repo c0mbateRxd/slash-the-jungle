@@ -43,3 +43,6 @@ Studio and Rojo housekeeping that cost time once. Follow the steps as written.
 ## Clicking game UI in a playtest
 - Screenshot pixels are not GUI coordinates (the capture is scaled). Click with `instance_path` (e.g. `LocalPlayer.PlayerGui.Hud.UpgradesToggle`), never x/y read off a screenshot.
 - Clicks on game UI DO work: `moveTo` instance_path, wait 200 ms, `mouseButtonClick`. Best inside the Device Simulator (A06), which also emulates touch. The 2026-12-20 miss was x/y from a scaled screenshot. Remote args are positional (BuyUpgrade `card, mode`).
+
+## Reading live game state through MCP (2026-12-23)
+`execute_luau` runs in the plugin VM: `require(module)` there returns a SEPARATE module instance with empty tables. `PlayerData.get`, `Lane.getServerX` etc. read nothing real, and calling `PlayerData.start` from there opens a second ProfileStore session that can steal the real one. Read live state only through shared objects: Instances, Attributes, remote events (`OnServerEvent` probes work), `workspace`, `LogService`. Never call game module functions that write data from MCP.

@@ -8,6 +8,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Server = script.Parent.Parent
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
+local LiveOps = require(Server:WaitForChild("LiveOps"))
 local Lane = require(Server:WaitForChild("Lane"))
 
 local AutoDelve = {}
@@ -44,7 +45,8 @@ local function onRequest(player, payload)
 		return
 	end
 	lastRequest[player] = now
-	if payload.on and not AutoDelve.isUnlocked(profile.Data) then
+	-- GDD 00 launch scope: Auto-Delve ships after the soft-launch gate; LiveOps schedule turns it on.
+	if payload.on and (not LiveOps.isEnabled("auto_delve") or not AutoDelve.isUnlocked(profile.Data)) then
 		return
 	end
 	Lane.setAutoDelve(player, payload.on)

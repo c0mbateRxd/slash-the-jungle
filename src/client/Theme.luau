@@ -125,15 +125,46 @@ Theme.fx = {
 	anchorSize = Vector3.new(0.2, 0.2, 0.2),
 	orbsPerKill = 3,
 	orbPoolSize = 36,
-	orbArcDeg = 30,
-	orbArcCenterDeg = 90, -- straight up
 	columnFxHeightFrac = 0.6, -- of the tallest vine blade
-	orbArcRadiusStuds = 2.5,
-	orbAccelStudsS2 = 50,
-	orbBobS = 0.25,
-	orbBobStuds = 0.4,
-	orbReachStuds = 1.5,
-	orbSize = Vector3.new(0.6, 0.6, 0.6),
+	-- Coins fly on screen, from the cut column to the HUD coin counter.
+	coinPx = 18,
+	coinStrokePx = 2,
+	coinFlightS = NumberRange.new(0.35, 0.5),
+	coinArcPx = 90, -- height of the arc above the straight path
+	coinSpreadPx = 60, -- sideways spread between coins of one kill
+	coinsPerS = 8, -- above this, kills merge into one bigger coin
+	coinBatchScale = 1.6,
+	bankCoins = 16,
+	bankStaggerS = 0.02,
+	bankArcPx = 160,
+	bankSpreadPx = 260,
+	bankRollS = 0.8,
+	-- Upgrade purchase: sparkle burst and card punch.
+	sparklePoolSize = 24,
+	sparklesPerBuy = 12,
+	sparklePx = 10,
+	sparkleS = 0.45,
+	sparkleDistancePx = NumberRange.new(40, 90),
+	cardPunchS = 0.25,
+	cardPunchScale = 0.08,
+	-- Boss hit: a small white flash on the weak point and a low shake.
+	bossShakeStuds = 0.45,
+	bossShakeS = 0.1,
+	bossFlashS = 0.08,
+	bossFlashStuds = 2,
+	bossFlashZ = 1, -- front face at z = 2, the side camera limit
+	bossFlashTransparency = 0.25,
+	-- Coins: arc control point for the bezier (0.25 = 25% from start toward HUD).
+	coinArcControl = 0.25,
+	-- Bank payout: arc spread multiplier range.
+	bankArcSpreadMin = 0.4,
+	bankArcSpreadMax = 1,
+	-- Sparkle: diamond rotation.
+	sparkleRotation = 45,
+	-- Low Spore: red screen edges, slow pulse (static under reduced motion).
+	vignetteDepthScale = 0.16,
+	vignettePulseHz = 1,
+	vignetteTransparency = NumberRange.new(0.45, 0.75),
 	dmgPoolSize = 24,
 	dmgTextPx = 18,
 	dmgFloatStudsS = 1.5,
@@ -142,7 +173,14 @@ Theme.fx = {
 	dmgBladeScale = 0.04, -- per Blade level
 	dmgBladeScaleMax = 0.4,
 	dmgMaxDistanceStuds = 60,
-	dmgGuiSize = UDim2.fromOffset(120, 36),
+	dmgGuiSize = UDim2.fromOffset(180, 64),
+	dmgPopFrom = 0.4,
+	dmgPopPeak = 1.3,
+	critPopPeak = 1.6,
+	dmgPopInS = 0.08,
+	dmgPopOutS = 0.1,
+	dmgFadeStartS = 0.35,
+	critFlashS = 0.12,
 }
 
 -- Vine clumps, sliced-off tops and the swing sweep; read by LaneView.
