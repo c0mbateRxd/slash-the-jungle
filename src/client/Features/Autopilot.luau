@@ -194,6 +194,7 @@ function Autopilot.start()
 			and payload.kind == "thorn_wave"
 			and type(payload.x) == "number"
 			and type(payload.atUtc) == "number"
+			and getMode() ~= "off" -- plan() is what expires waves, and it only runs while Auto is on
 		then
 			table.insert(waves, { x = payload.x, atUtc = payload.atUtc })
 		end
