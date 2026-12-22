@@ -87,6 +87,7 @@ local onOutOfSporeEvent = Instance.new("BindableEvent")
 local onBossKillEvent = Instance.new("BindableEvent")
 local onHubReturnEvent = Instance.new("BindableEvent")
 local onMegaPodLeaveEvent = Instance.new("BindableEvent")
+local onColumnsCutEvent = Instance.new("BindableEvent")
 
 local Lane = {}
 Lane.onBank = onBankEvent.Event
@@ -95,6 +96,7 @@ Lane.onOutOfSpore = onOutOfSporeEvent.Event
 Lane.onBossKill = onBossKillEvent.Event
 Lane.onHubReturn = onHubReturnEvent.Event
 Lane.onMegaPodLeave = onMegaPodLeaveEvent.Event
+Lane.onColumnsCut = onColumnsCutEvent.Event -- (player, columns killed): Ultimate charge
 
 local playerStates = {}
 local planeParts = {}
@@ -1089,13 +1091,16 @@ function Lane.damageColumns(player, firstCol, lastCol, dmg, isCrit)
 	local rebirths = profile.Data.Rebirths or 0
 	local friends = friendCounts[player] or 0
 	local bagChanged = false
+	local killed = 0
 	for col = math.max(1, firstCol), lastCol do
 		if damageColumn(state, col, dmg, isCrit == true, now, yieldMult, restrictedVip, coins2x, rebirths, friends) then
 			bagChanged = true
+			killed += 1
 		end
 	end
 	if bagChanged then
 		PlayerData.pushState(player, { bag = state.bag })
+		onColumnsCutEvent:Fire(player, killed)
 	end
 end
 
@@ -1219,6 +1224,7 @@ function Lane.onCutBatch(player, frontIndices)
 
 	local maxEntries = math.min(#frontIndices, CUT_ENTRIES_MAX)
 	local bagChanged = false
+	local killed = 0
 	local hasKickViolation = false
 
 	for entryIdx = 1, maxEntries do
@@ -1283,12 +1289,14 @@ function Lane.onCutBatch(player, frontIndices)
 			end
 			if damageColumn(state, col, dmg, isCrit, now, yieldMult, restrictedVip, coins2x, rebirths, friends) then
 				bagChanged = true
+				killed += 1
 			end
 		end
 	end
 
 	if bagChanged then
 		PlayerData.pushState(player, { bag = state.bag })
+		onColumnsCutEvent:Fire(player, killed)
 	end
 
 	if hasKickViolation then

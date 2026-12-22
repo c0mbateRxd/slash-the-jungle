@@ -108,6 +108,7 @@ end
 
 function Ultimate.start()
 	Remotes.get("Ultimate").OnServerEvent:Connect(onUltimate)
+	Lane.onColumnsCut:Connect(Ultimate.addCharge)
 	Players.PlayerRemoving:Connect(function(player)
 		lastFire[player] = nil
 	end)
