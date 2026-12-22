@@ -16,6 +16,7 @@ local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"
 local Lane = require(Server:WaitForChild("Lane"))
 
 local CUTS = Economy.ultimate.cuts_to_charge
+-- The cooldown is the recharge itself (CUTS cuts); this only rate-limits the remote.
 local MIN_INTERVAL_S = 1 / Economy.limits.default_remote_per_s
 -- "serverX - 2 m" in GDD 02 is the swing reach.
 local BACK_M = Economy.units.reach_m

@@ -36,6 +36,14 @@ local TOKENS = {
 	buttonPosLarge = UDim2.new(1, -190, 1, -90),
 	effectPoolSize = 12,
 	sweepS = 0.35,
+	slashSize = Vector3.new(0.6, 7, 4),
+	slashTiltRad = math.rad(-25),
+	projectileSize = Vector3.new(2.5, 2.5, 2.5),
+	dashHeight = 1.5,
+	dashDepth = 1,
+	dashMinLength = 0.1,
+	fieldSize = Vector3.new(10, 10, 10),
+	fieldTransparency = 0.75,
 	plain = { primary = "#9AA0AE", secondary = "#555B69", accent = "#FFFFFF", skin = "#F2C9A0" },
 	eye = Color3.fromHex("#14141C"),
 }
@@ -69,6 +77,8 @@ local ATTACK_S = Economy.squad_visual_attack_s
 local MAX_SQUAD = Economy.squad_size + Economy.passes.extra_slot.squad_add
 local STUDS_PER_M = Economy.units.studs_per_m
 local SLASH_S = Theme.fx.swingDurationS
+-- Halfway between the personal lanes (z = 0) and the shared Mega-Pod lane.
+local PRIVATE_LANE_Z = Economy.megapod.lane_z_studs / 2
 
 local SquadView = {}
 
@@ -297,7 +307,7 @@ local function updateRigs(dt, now)
 			local heroId = player:GetAttribute("LeadHeroId")
 			local other = rootOf(player)
 			-- Personal lanes are private (GDD 02); the Mega-Pod lane (z away from 0) is shared.
-			local private = other and other.Position.X > 0 and math.abs(other.Position.Z) < SPACING
+			local private = other and other.Position.X > 0 and math.abs(other.Position.Z) < PRIVATE_LANE_Z
 			local rig = proxies[player]
 			if hidden or not heroId or not other or private then
 				releaseProxy(player)
@@ -359,18 +369,18 @@ local function updateEffects(dt)
 		local part = e.part
 		part.Transparency = t
 		if e.template == "slash" then
-			part.Size = V(0.6, 7, 4)
-			part.CFrame = CFrame.new(e.origin + V(e.reach * t, 0, 0)) * CFrame.Angles(0, 0, math.rad(-25))
+			part.Size = TOKENS.slashSize
+			part.CFrame = CFrame.new(e.origin + V(e.reach * t, 0, 0)) * CFrame.Angles(0, 0, TOKENS.slashTiltRad)
 		elseif e.template == "projectile" then
-			part.Size = V(2.5, 2.5, 2.5)
+			part.Size = TOKENS.projectileSize
 			part.CFrame = CFrame.new(e.origin + V(e.reach * t, 0, 0))
 		elseif e.template == "dash" then
-			part.Size = V(math.max(0.1, e.reach * t), 1.5, 1)
+			part.Size = V(math.max(TOKENS.dashMinLength, e.reach * t), TOKENS.dashHeight, TOKENS.dashDepth)
 			part.CFrame = CFrame.new(e.origin + V(e.reach * t / 2, 0, 0))
 		else
 			local root = rootOf(e.player)
-			part.Size = V(10, 10, 10)
-			part.Transparency = 0.75
+			part.Size = TOKENS.fieldSize
+			part.Transparency = TOKENS.fieldTransparency
 			part.CFrame = CFrame.new(if root then root.Position else e.origin)
 		end
 	end
