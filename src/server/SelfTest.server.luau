@@ -32,4 +32,17 @@ Telemetry.selfTest()
 Lane.selfTest()
 EconomyModule.selfTest()
 
+-- Feature modules (Server/Features and the shared ones they own) expose selfTest() when they have pure logic.
+local featuresFolder = script.Parent:FindFirstChild("Features")
+if featuresFolder then
+	for _, m in featuresFolder:GetChildren() do
+		if m:IsA("ModuleScript") then
+			local feature = require(m)
+			if type(feature) == "table" and type(feature.selfTest) == "function" then
+				feature.selfTest()
+			end
+		end
+	end
+end
+
 print("SELFTEST OK")

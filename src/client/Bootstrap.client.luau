@@ -23,3 +23,20 @@ LaneView.start(state)
 Hud.start()
 require(Client:WaitForChild("Ftue")).start()
 require(Client:WaitForChild("PerfProbe")).start()
+
+-- Feature modules (M3+): every ModuleScript in Client/Features is required in name order and start(state) called.
+local featuresFolder = Client:FindFirstChild("Features")
+if featuresFolder then
+	local modules = featuresFolder:GetChildren()
+	table.sort(modules, function(a, b)
+		return a.Name < b.Name
+	end)
+	for _, m in modules do
+		if m:IsA("ModuleScript") then
+			local feature = require(m)
+			if type(feature) == "table" and type(feature.start) == "function" then
+				feature.start(state)
+			end
+		end
+	end
+end

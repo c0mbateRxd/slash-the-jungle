@@ -73,3 +73,21 @@ game:BindToClose(function()
 	end
 end)
 require(script.Parent.Ftue)
+
+-- Feature modules (M3+): every ModuleScript in Server/Features is required in name order and its start() called.
+-- New systems add a file there instead of editing this script (parallel tasks would conflict here).
+local featuresFolder = script.Parent:FindFirstChild("Features")
+if featuresFolder then
+	local modules = featuresFolder:GetChildren()
+	table.sort(modules, function(a, b)
+		return a.Name < b.Name
+	end)
+	for _, m in modules do
+		if m:IsA("ModuleScript") then
+			local feature = require(m)
+			if type(feature) == "table" and type(feature.start) == "function" then
+				feature.start()
+			end
+		end
+	end
+end
