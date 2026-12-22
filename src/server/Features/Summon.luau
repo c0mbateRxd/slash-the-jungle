@@ -221,7 +221,7 @@ end
 function Summon.rollOne(player, source)
 	local profile = activeProfile(player)
 	if not profile then
-		return nil
+		return false -- refused: DailyShop treats anything but false as granted
 	end
 	local result = roll(player, profile, source)
 	sendResults(player, profile.Data, { result })

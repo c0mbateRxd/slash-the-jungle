@@ -67,6 +67,7 @@ function Economy.buyUpgrade(player, card, mode)
 
 	profile.Data.Coins = coins - total
 	profile.Data.Upgrades[card] = level + levels
+	Telemetry.log(player, "upgrade_buy", levels, { card = card })
 	PlayerData.pushState(player, {
 		Coins = profile.Data.Coins,
 		Upgrades = profile.Data.Upgrades,

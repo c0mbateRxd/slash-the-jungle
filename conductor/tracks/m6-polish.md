@@ -15,4 +15,5 @@ Blender: not installed (GAME_BRIEF bans it; Studio generate_* covers meshes).
 - [x] P3 rigs/VFX: bigger hero torso + eye glint; blade swings on LaneView.onSwing (real targets) not a timer
 - [x] P4 audio: 23 cues on official Roblox/PSE/APM ids, 22/22 load (docs/audio-cues.md); owner ear-check still open
 - [x] P5 UI: Invite in hub menu row; phone A06 HUD ends at 22% height; touch targets >= 44 px
-- [ ] P6 security, P7 cleanup, P8 perf + ship report
+- [x] P6 security: fuzz of 42 remotes (6,174 calls + 600 flood) found 0 crashes, mints or lockouts; #5 accepted risk (docs/review/server-2026-12.md); #7 upgrade_buy logged; #10 rollOne returns false
+- [ ] P7 cleanup, P8 perf + ship report
