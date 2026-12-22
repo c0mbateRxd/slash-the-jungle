@@ -71,6 +71,9 @@ local LaneView = {}
 -- Fires (zone) when the server confirms a boss kill; the toast listens here.
 local bossKillEvent = Instance.new("BindableEvent")
 LaneView.onBossKill = bossKillEvent.Event
+-- Fires each time the local blade swings at a real target (BladeVisual animates on it).
+local swingEvent = Instance.new("BindableEvent")
+LaneView.onSwing = swingEvent.Event
 
 local bossGroup = nil
 local weakPart = nil
@@ -1051,12 +1054,13 @@ local function onHeartbeat(dt)
 			local target = findSwingTarget(playerX, rootPart, humanoid, serverNow, autoOn)
 			if target then
 				lastSwingAt = now
+				swingEvent:Fire()
 				local width = Formulas.cutWidth((upgrades and upgrades.blade) or 0)
 				-- A boss swing sweeps the ground just in front of its wall.
 				startSweep(if target < 0 then -target * ZONE_LENGTH_M - width else target - 1, width)
 				if target < 0 then
 					Fx.impact("cut")
-					Fx.sound("boss_hit") -- silent until Config/Sounds gets a boss_hit asset
+					Fx.sound("boss_hit")
 					Fx.burst(bossFxPos(-target), zoneColor(-target), false)
 				end
 				predictSwing(target, serverNow, now, autoOn)

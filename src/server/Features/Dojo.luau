@@ -10,8 +10,7 @@ local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"
 local Telemetry = require(Server:WaitForChild("Telemetry"))
 local Lane = require(Server:WaitForChild("Lane"))
 
--- shortcut: a local constant, not in Config, because the task's files exclude Economy.json; move it to Economy.json.
-local LAST_ONLINE_REFRESH_S = 60
+local LAST_ONLINE_REFRESH_S = Economy.dojo_last_online_refresh_s
 local SECONDS_PER_HOUR = 3600
 
 local Dojo = {}

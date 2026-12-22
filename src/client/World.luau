@@ -464,7 +464,7 @@ local function buildHub(parent)
 		"DojoMat",
 		Vector3.new(12, 0.2, 8),
 		CFrame.new(-32, 0.1, -3),
-		Color3.fromHex(hubCfg.colors.vines),
+		Color3.fromHex(hubCfg.scenery.mat),
 		Enum.Material.Fabric
 	)
 

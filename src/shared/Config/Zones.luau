@@ -13,6 +13,7 @@ return {
 		scenery = {
 			grass = "#6CC23E",
 			dirt = "#A06A38",
+			mat = "#C9B27C", -- straw tatami: dark green read as a hole in the ground
 			leaves = { "#46B53A", "#86D448", "#2E9A52" },
 			trunk = "#8A5A32",
 			rock = "#A8927C",

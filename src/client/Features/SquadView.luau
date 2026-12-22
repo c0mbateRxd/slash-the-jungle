@@ -19,7 +19,7 @@ local Theme = require(Client:WaitForChild("Theme"))
 local ANIMATION_IDS = { Idle = 0, Run = 0, Slash = 0 } -- 0 = Motor6D fallback
 
 local TOKENS = {
-	rootY = 1.4, -- root height above the ground (feet sit at -rootY)
+	rootY = 1.5, -- root height above the ground (feet sit at -rootY)
 	rimRarity = 2, -- Epic: first rarity index with the neon rim
 	followRate = 10,
 	snapStuds = 20, -- a longer jump is a teleport
@@ -47,20 +47,21 @@ local TOKENS = {
 	fieldTransparency = 0.75,
 	plain = { primary = "#9AA0AE", secondary = "#555B69", accent = "#FFFFFF", skin = "#F2C9A0" },
 	eye = Color3.fromHex("#14141C"),
+	glint = Color3.fromHex("#FFFFFF"),
 }
 
 -- Chibi proportions: the head is big, the body small. Hair, accessories and eyes scale with HEAD_K.
-local HEAD_K = 1.25
+local HEAD_K = 1.1
 local HEAD = Vector3.new(2, 1.8, 1.8) * HEAD_K
 
 -- name = { size, joint position on the torso, joint position on the limb, colour key }
 local BODY = {
-	Torso = { Vector3.new(1.1, 1, 0.8), Vector3.zero, Vector3.zero, "primary" },
-	Head = { HEAD, Vector3.new(0, 0.5, 0), Vector3.new(0, -HEAD.Y / 2, 0), "skin" },
-	LeftArm = { Vector3.new(0.4, 1, 0.45), Vector3.new(-0.75, 0.4, 0), Vector3.new(0, 0.4, 0), "primary" },
-	RightArm = { Vector3.new(0.4, 1, 0.45), Vector3.new(0.75, 0.4, 0), Vector3.new(0, 0.4, 0), "primary" },
-	LeftLeg = { Vector3.new(0.45, 0.9, 0.5), Vector3.new(-0.3, -0.5, 0), Vector3.new(0, 0.45, 0), "secondary" },
-	RightLeg = { Vector3.new(0.45, 0.9, 0.5), Vector3.new(0.3, -0.5, 0), Vector3.new(0, 0.45, 0), "secondary" },
+	Torso = { Vector3.new(1.3, 1.2, 0.9), Vector3.zero, Vector3.zero, "primary" },
+	Head = { HEAD, Vector3.new(0, 0.6, 0), Vector3.new(0, -HEAD.Y / 2, 0), "skin" },
+	LeftArm = { Vector3.new(0.4, 1, 0.45), Vector3.new(-0.85, 0.5, 0), Vector3.new(0, 0.4, 0), "primary" },
+	RightArm = { Vector3.new(0.4, 1, 0.45), Vector3.new(0.85, 0.5, 0), Vector3.new(0, 0.4, 0), "primary" },
+	LeftLeg = { Vector3.new(0.45, 0.9, 0.5), Vector3.new(-0.3, -0.6, 0), Vector3.new(0, 0.45, 0), "secondary" },
+	RightLeg = { Vector3.new(0.45, 0.9, 0.5), Vector3.new(0.3, -0.6, 0), Vector3.new(0, 0.45, 0), "secondary" },
 }
 
 -- Up to 3 tufts per style: { size, offset from the head centre }. The face is at -Z.
@@ -160,9 +161,14 @@ local function buildRig()
 	local head = rig.parts.Head
 	-- The rig faces its run direction (+-X), so the side camera sees the eye on its near side, not the front.
 	for _, side in { -1, 1 } do
-		local eye = newPart(model, "Eye", V(0.1, 0.5, 0.4) * HEAD_K)
+		local eye = newPart(model, "Eye", V(0.1, 0.6, 0.45) * HEAD_K)
 		eye.Color = TOKENS.eye
 		join("Weld", head, eye, CFrame.new(side * (HEAD.X / 2 + 0.02), HEAD.Y * 0.05, -HEAD.Z * 0.2), CFrame.identity)
+		-- A catch-light makes the eye read as alive instead of a hole.
+		local glint = newPart(model, "Glint", V(0.04, 0.18, 0.16) * HEAD_K)
+		glint.Color = TOKENS.glint
+		glint.Material = Enum.Material.Neon
+		join("Weld", eye, glint, CFrame.new(side * 0.05, 0.15 * HEAD_K, -0.1 * HEAD_K), CFrame.identity)
 	end
 	for i = 1, MAX_HAIR do
 		local tuft = newPart(model, "Hair", V(1, 1, 1))

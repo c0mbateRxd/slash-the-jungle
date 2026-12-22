@@ -83,6 +83,7 @@
  ],
  "dojo_slots": 6,
  "dojo_rate": 0.0015,
+ "dojo_last_online_refresh_s": 60,
  "offline_share_target": 0.25,
  "offline_cap_h": 8,
  "play_min_per_day": 60,

@@ -101,6 +101,16 @@ Theme.world = {
 }
 
 -- Combat juice (GDD 17); read by Fx.
+-- Player blade (BladeVisual): visual sizes only.
+Theme.blade = {
+	baseLengthStuds = 3,
+	lengthPerStepStuds = 0.5,
+	thicknessStuds = 0.3,
+	trailBaseLifeS = 0.15,
+	trailLifePerStepS = 0.05,
+	swingTiltRad = math.rad(75),
+}
+
 Theme.fx = {
 	swingDurationS = 0.25,
 	swingFadeS = 0.08,

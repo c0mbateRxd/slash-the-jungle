@@ -63,6 +63,11 @@ Sounds.entries = {
 		bus = "SFX",
 		volume = 0.9,
 	},
+	boss_hit = {
+		ids = { 9113551983 }, -- PSE Boom Thump Rattling Impacts 4, quieter than boss_weak
+		bus = "SFX",
+		volume = 0.5,
+	},
 	boss_weak = {
 		ids = { 9113551983 },
 		bus = "SFX",

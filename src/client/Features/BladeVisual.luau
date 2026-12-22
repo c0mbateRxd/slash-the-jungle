@@ -10,25 +10,17 @@ local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Client = script.Parent.Parent -- Features/ sits inside Client
 local ClientState = require(Client:WaitForChild("ClientState"))
+local LaneView = require(Client:WaitForChild("LaneView"))
 local Pools = require(Client:WaitForChild("Pools"))
 local Theme = require(Client:WaitForChild("Theme"))
 
 local localPlayer = Players.LocalPlayer
 
--- Visual-only sizes; shortcut: move these to Theme.lua with the other FX tokens, upgrade: Theme is outside this task's files.
-local TOKENS = {
-	baseLengthStuds = 3,
-	lengthPerStepStuds = 0.5,
-	thicknessStuds = 0.3,
-	trailBaseLifeS = 0.15,
-	trailLifePerStepS = 0.05,
-	swingTiltRad = math.rad(75),
-}
+local TOKENS = Theme.blade
 
 local folder = nil
 local pool = nil
 local owners = {} -- player -> pooled blade record
-local lastSwingAt = 0
 local swingStartAt = nil -- os.clock() of the swing in progress, nil when idle
 
 local function bladeLengthStuds(width)
@@ -140,19 +132,6 @@ local function updateLocalSwing(blade, now)
 		blade.lastTilt = tilt
 		blade.grip.Transform = CFrame.Angles(0, 0, -tilt)
 	end
-
-	local state = ClientState.get()
-	local character = localPlayer.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root or root.Position.X <= 0 or (state.spore ~= nil and state.spore <= 0) then
-		return
-	end
-	-- shortcut: swings whenever the player is in the lane, not only when a column is in reach (LaneView exposes no swing signal), upgrade: listen for LaneView's predicted swing.
-	local speedL = if state.Upgrades and state.Upgrades.speed then state.Upgrades.speed else 0
-	if now - lastSwingAt >= 1 / Formulas.swingsPerSec(speedL) then
-		lastSwingAt = now
-		swingStartAt = now
-	end
 end
 
 local BladeVisual = {}
@@ -165,6 +144,10 @@ function BladeVisual.start()
 	folder.Name = "Blades"
 	folder.Parent = Workspace
 	pool = Pools.new(Economy.server.max_players, createBlade, parkBlade)
+	-- Swing only when LaneView really swings at a column or boss, not on a timer.
+	LaneView.onSwing:Connect(function()
+		swingStartAt = os.clock()
+	end)
 
 	local function watch(player)
 		player.CharacterAdded:Connect(function(character)

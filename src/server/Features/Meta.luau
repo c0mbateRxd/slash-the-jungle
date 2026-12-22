@@ -336,7 +336,7 @@ end
 
 local autoFeature = nil -- resolved once on first use (lookups every frame were wasteful)
 local function isAutoOn(player)
-	-- shortcut: assumes the M5 AutoDelve feature exports isOn(player); until it does, nobody is on Auto.
+	-- Optional feature, found lazily through feature() like the others; nil means nobody is on Auto.
 	if autoFeature == nil then
 		autoFeature = feature("AutoDelve") or false
 	end

@@ -8,3 +8,11 @@ Ready task files to re-queue (copy to .conductor/tasks/, then advance -Plan -Add
 - [ ] Sounds: fill 22 ids in Sounds.luau (Roblox audio library; ForgeGUI only with owner OK, it costs credits)
 - [ ] Animations (GDD 17 polish rows), camera feel pass, before/after captures in Studio
 Blender: not installed (GAME_BRIEF bans it; Studio generate_* covers meshes).
+
+## Final pass P0-P8 (2026-12-23, autonomous per owner)
+- [x] P1 feel: pacing keys (blade_dmg0 30, swing_base 2.5, width_every 4); clear 10 m at Blade 0 in 11.6 s (sim; was 21.8 s); live ~1 m/s
+- [x] P2 map: hub arch removed, stone threshold, wood bank deck, straw dojo mat, grass-green two-tone vines, emitters 42 -> 2 idle
+- [x] P3 rigs/VFX: bigger hero torso + eye glint; blade swings on LaneView.onSwing (real targets) not a timer
+- [x] P4 audio: 23 cues on official Roblox/PSE/APM ids, 22/22 load (docs/audio-cues.md); owner ear-check still open
+- [x] P5 UI: Invite in hub menu row; phone A06 HUD ends at 22% height; touch targets >= 44 px
+- [ ] P6 security, P7 cleanup, P8 perf + ship report
