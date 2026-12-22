@@ -3,6 +3,7 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local Economy = require(Config:WaitForChild("Economy"))
@@ -19,16 +20,16 @@ local ZoneLighting = {}
 local started = false
 local currentZoneKey = nil
 local activeTweens = {}
-local atmosphere = nil
-local colorCorrection = nil
+local effects = {}
 
-local function ensureEffect(className)
-	local existing = Lighting:FindFirstChildOfClass(className)
+local function ensureEffect(className, parent)
+	parent = parent or Lighting
+	local existing = parent:FindFirstChildOfClass(className)
 	if existing then
 		return existing
 	end
 	local created = Instance.new(className)
-	created.Parent = Lighting
+	created.Parent = parent
 	return created
 end
 
@@ -57,17 +58,42 @@ local function zonePalette(zoneKey)
 	return cfg and cfg.lighting
 end
 
+-- Target properties per instance for one palette.
+local function goalsFor(pal)
+	return {
+		[Lighting] = {
+			Ambient = Color3.fromHex(pal.ambient),
+			OutdoorAmbient = Color3.fromHex(pal.outdoorAmbient),
+			ClockTime = pal.clockTime,
+		},
+		[effects.atmosphere] = {
+			Color = Color3.fromHex(pal.atmoColor),
+			Decay = Color3.fromHex(pal.atmoDecay),
+			Density = pal.atmoDensity,
+			Haze = pal.haze,
+			Glare = pal.glare,
+		},
+		[effects.colorCorrection] = {
+			TintColor = Color3.fromHex(pal.tintColor),
+			Saturation = pal.saturation,
+			Contrast = pal.contrast,
+		},
+		[effects.bloom] = { Intensity = pal.bloomIntensity },
+		[effects.sunRays] = { Intensity = pal.sunRays },
+		[effects.clouds] = { Color = Color3.fromHex(pal.cloudColor), Cover = pal.cloudCover },
+	}
+end
+
 local function applyImmediate(zoneKey)
 	local pal = zonePalette(zoneKey)
 	if not pal then
 		return
 	end
-	Lighting.Ambient = Color3.fromHex(pal.ambient)
-	Lighting.OutdoorAmbient = Color3.fromHex(pal.outdoorAmbient)
-	colorCorrection.TintColor = Color3.fromHex(pal.tintColor)
-	atmosphere.Color = Color3.fromHex(pal.atmoColor)
-	atmosphere.Decay = Color3.fromHex(pal.atmoDecay)
-	atmosphere.Density = pal.atmoDensity
+	for instance, goals in goalsFor(pal) do
+		for property, value in goals do
+			instance[property] = value
+		end
+	end
 end
 
 local function tweenToZone(zoneKey)
@@ -77,24 +103,11 @@ local function tweenToZone(zoneKey)
 	end
 	cancelTweens()
 	local info = TweenInfo.new(TWEEN_S, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local t1 = TweenService:Create(Lighting, info, {
-		Ambient = Color3.fromHex(pal.ambient),
-		OutdoorAmbient = Color3.fromHex(pal.outdoorAmbient),
-	})
-	local t2 = TweenService:Create(colorCorrection, info, {
-		TintColor = Color3.fromHex(pal.tintColor),
-	})
-	local t3 = TweenService:Create(atmosphere, info, {
-		Color = Color3.fromHex(pal.atmoColor),
-		Decay = Color3.fromHex(pal.atmoDecay),
-		Density = pal.atmoDensity,
-	})
-	table.insert(activeTweens, t1)
-	table.insert(activeTweens, t2)
-	table.insert(activeTweens, t3)
-	t1:Play()
-	t2:Play()
-	t3:Play()
+	for instance, goals in goalsFor(pal) do
+		local tween = TweenService:Create(instance, info, goals)
+		table.insert(activeTweens, tween)
+		tween:Play()
+	end
 end
 
 function ZoneLighting.start()
@@ -104,26 +117,25 @@ function ZoneLighting.start()
 	started = true
 
 	local lightCfg = worldTheme.lighting
-	Lighting.ClockTime = lightCfg.clockTime
 	Lighting.Brightness = lightCfg.brightness
 	Lighting.GlobalShadows = lightCfg.globalShadows
 	Lighting.EnvironmentDiffuseScale = lightCfg.environmentDiffuseScale
 	Lighting.EnvironmentSpecularScale = lightCfg.environmentSpecularScale
 
-	atmosphere = ensureEffect("Atmosphere")
-	atmosphere.StartDistance = worldTheme.atmoStartStuds
-	atmosphere.Offset = lightCfg.atmoOffset
-	atmosphere.Haze = lightCfg.atmoHaze
+	effects.atmosphere = ensureEffect("Atmosphere")
+	effects.atmosphere.StartDistance = worldTheme.atmoStartStuds
+	effects.atmosphere.Offset = lightCfg.atmoOffset
 
-	colorCorrection = ensureEffect("ColorCorrectionEffect")
-	colorCorrection.Saturation = worldTheme.ccBase.saturation
-	colorCorrection.Contrast = worldTheme.ccBase.contrast
-	colorCorrection.Brightness = worldTheme.ccBase.brightness
+	effects.colorCorrection = ensureEffect("ColorCorrectionEffect")
+	effects.colorCorrection.Brightness = worldTheme.ccBase.brightness
 
-	local bloom = ensureEffect("BloomEffect")
-	bloom.Threshold = worldTheme.bloom.threshold
-	bloom.Intensity = worldTheme.bloom.intensity
-	bloom.Size = worldTheme.bloom.size
+	effects.bloom = ensureEffect("BloomEffect")
+	effects.bloom.Threshold = worldTheme.bloom.threshold
+	effects.bloom.Size = worldTheme.bloom.size
+
+	effects.sunRays = ensureEffect("SunRaysEffect")
+	ensureEffect("Sky")
+	effects.clouds = ensureEffect("Clouds", Workspace.Terrain)
 
 	currentZoneKey = "hub"
 	applyImmediate(currentZoneKey)
@@ -159,6 +171,7 @@ function ZoneLighting.selfTest()
 	for _, key in ipairs({ "hub", 1, 2 }) do
 		local pal = zonePalette(key)
 		assert(pal ~= nil, "ZoneLighting: missing lighting palette for " .. tostring(key))
+		assert(pal.saturation >= 0.1 and pal.saturation <= 0.25, "ZoneLighting: saturation out of range")
 		assert(
 			type(pal.ambient) == "string"
 				and type(pal.outdoorAmbient) == "string"

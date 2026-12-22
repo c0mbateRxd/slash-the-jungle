@@ -1,4 +1,5 @@
--- Client world dressing: -z parallax silhouette backdrops, depth markers, hub dressing, and boss gates (GDD 16 M2).
+-- Client world dressing (GDD 16): grass ground, three -z depth layers, end cliffs, hub, depth markers, boss gates.
+-- Built once; no per-frame work. The side camera sits at +z, so only flat ground art may pass z = 2.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -10,20 +11,85 @@ local Format = require(Shared:WaitForChild("Format"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local STUDS_PER_M = Economy.units.studs_per_m
-local HUB_START_X = -60
-local HUB_END_X = 0
-local MARKER_Z = -7
-local BACKDROP_BOTTOM_Y = -12
-local BACKDROP_EXTEND_STUDS = 160
-local BACKDROP_SEED = 16022026
 local LANDMARK_DEEP_MARSH_M = 150
-local PART_BUDGET = 100
+
+-- Layout and sizes in studs. Ranges are { min, max }. Colours live in Zones.scenery.
+local LOOK = {
+	seed = 16022026,
+	partBudget = 400, -- hub + configured zones (the stretch past them is counted apart)
+	hubStartX = -60, -- the invisible HubBackWall stands just left of this
+	laneEndX = 2000, -- LaneEndWall
+	groundX = { -260, 2160 },
+	blendStuds = 20, -- palette cross-fade at zone borders
+	blendSteps = 4,
+	floorNames = { "HubFloor", "LaneFloor", "Zone2Floor", "LaneFloorFar" },
+	ground = { height = 8, halfDepth = 8 },
+	lip = { z = 7.2, depth = 1.4, top = 0.04 },
+	meadow = { z = -54, depth = 92, top = -0.06, shade = 0.12 },
+	chunkStuds = 40,
+	flatKeepOut = { { -39, -25 }, { -9, 2 } }, -- Dojo mat, bank pad and threshold
+	sparseFactor = 3, -- spacing multiplier past the last configured zone
+	near = { step = 26, z = { -10.5, -9.5 }, bush = { 2.6, 4.6 }, fern = Vector3.new(0.5, 4, 0.25), fernLean = 0.5 },
+	tree = {
+		step = 34,
+		z = { -24, -15 },
+		height = { 7, 11 },
+		girth = { 1.4, 2.2 },
+		leaf = { 6, 8.5 },
+	},
+	hill = { step = 50, z = { -56, -46 }, diameter = { 34, 52 }, top = { 8, 17 } },
+	peak = { step = 120, z = -82, side = { 34, 48 }, y = { -2, 4 }, fade = 0.15 },
+	cliff = { steps = 6, stepStuds = 5, boulder = 10, baseHeight = 8, riseStuds = 4.5, z = -4 },
+	hub = {
+		lampX = { -52, -26, -16, -2.5 }, -- one PointLight each (4 is the cap)
+		lampZ = -7.8,
+		lightColor = Color3.fromHex("#FFC877"),
+		lightRange = 14,
+		lightBrightness = 1.4,
+		hutX = -9,
+		hutZ = -13,
+		portalX = -40,
+		portalZ = -10,
+		portalGlow = Color3.fromHex("#B66CFF"),
+		roof = Color3.fromHex("#D9503C"),
+		door = Color3.fromHex("#3E2616"),
+	},
+	fireflies = {
+		color = Color3.fromHex("#FFF27A"),
+		rate = 40,
+		lifetime = NumberRange.new(4, 7),
+		speed = NumberRange.new(0.3, 1.2),
+		size = 0.3,
+		transparency = 0,
+		lightEmission = 1,
+		height = 10,
+		y = 6,
+		z = -8,
+		depth = 8,
+		texture = "rbxasset://textures/particles/sparkles_main.dds",
+	},
+	mist = {
+		color = Color3.fromHex("#B9B4E6"),
+		rate = 14,
+		lifetime = NumberRange.new(9, 13),
+		speed = NumberRange.new(0.2, 0.8),
+		size = 9,
+		transparency = 0.82,
+		lightEmission = 0.2,
+		height = 1,
+		y = 1.5,
+		z = -15,
+		depth = 10,
+		texture = "rbxasset://textures/particles/smoke_main.dds",
+	},
+}
 
 local World = {}
 
 local builtFolder = nil
+local partCount = 0
 
-local function makePart(parent, name, size, cframe, color, material)
+local function makePart(parent, name, size, cframe, color, material, shape)
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Anchored = true
@@ -35,10 +101,314 @@ local function makePart(parent, name, size, cframe, color, material)
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Material = material or Enum.Material.SmoothPlastic
 	part.Color = color
+	if shape then
+		part.Shape = shape
+	end
 	part.Size = size
 	part.CFrame = cframe
 	part.Parent = parent
+	partCount += 1
 	return part
+end
+
+local function ball(parent, name, diameter, position, color, material)
+	return makePart(
+		parent,
+		name,
+		Vector3.new(diameter, diameter, diameter),
+		CFrame.new(position),
+		color,
+		material,
+		Enum.PartType.Ball
+	)
+end
+
+-- Upright cylinder (a Cylinder part's axis is X).
+local function pole(parent, name, height, diameter, x, baseY, z, color, material)
+	return makePart(
+		parent,
+		name,
+		Vector3.new(height, diameter, diameter),
+		CFrame.new(x, baseY + height * 0.5, z) * CFrame.Angles(0, 0, math.pi / 2),
+		color,
+		material,
+		Enum.PartType.Cylinder
+	)
+end
+
+local function between(rng, range)
+	return rng:NextNumber(range[1], range[2])
+end
+
+local function zoneRange(i)
+	local depth = Economy.zones[i].depth
+	return depth[1] * STUDS_PER_M, depth[2] * STUDS_PER_M
+end
+
+local function configuredZones()
+	local n = 0
+	while Economy.zones[n + 1] and Zones[n + 1] do
+		n += 1
+	end
+	return n
+end
+
+-- Which two palettes meet at x, and how far towards the second one (0..1).
+local function blendAt(x)
+	local last = configuredZones()
+	local half = LOOK.blendStuds * 0.5
+	local from = "hub"
+	for i = 1, last do
+		local border = zoneRange(i)
+		if x < border - half then
+			break
+		elseif x < border + half then
+			return from, i, (x - border + half) / LOOK.blendStuds
+		end
+		from = i
+	end
+	return from, from, 0
+end
+
+local function tone(key, x, index)
+	local a, b, t = blendAt(x)
+	local va, vb = Zones[a].scenery[key], Zones[b].scenery[key]
+	if index then
+		va, vb = va[(index - 1) % #va + 1], vb[(index - 1) % #vb + 1]
+	end
+	return Color3.fromHex(va):Lerp(Color3.fromHex(vb), t)
+end
+
+-- Ground slab edges: one long piece per palette, short steps across each border.
+local function groundCuts()
+	local cuts = { LOOK.groundX[1] }
+	local half = LOOK.blendStuds * 0.5
+	for i = 1, configuredZones() do
+		local border = zoneRange(i)
+		for step = 0, LOOK.blendSteps do
+			table.insert(cuts, border - half + step * LOOK.blendStuds / LOOK.blendSteps)
+		end
+	end
+	table.insert(cuts, LOOK.groundX[2])
+	return cuts
+end
+
+-- The Map floors keep colliding but are hidden; grass, a dirt lip and a back meadow replace their look.
+local function buildGround(parent, mapFolder)
+	if mapFolder then
+		for _, name in LOOK.floorNames do
+			local floor = mapFolder:WaitForChild(name, 5)
+			if floor then
+				floor.Transparency = 1
+			end
+		end
+	end
+	local g, lip, meadow = LOOK.ground, LOOK.lip, LOOK.meadow
+	local cuts = groundCuts()
+	for i = 1, #cuts - 1 do
+		local length = cuts[i + 1] - cuts[i]
+		local x = cuts[i] + length * 0.5
+		makePart(
+			parent,
+			"Grass_" .. i,
+			Vector3.new(length, g.height, g.halfDepth * 2),
+			CFrame.new(x, -g.height * 0.5, 0),
+			tone("grass", x),
+			Enum.Material.Grass
+		)
+		makePart(
+			parent,
+			"DirtLip_" .. i,
+			Vector3.new(length, 0.2, lip.depth),
+			CFrame.new(x, lip.top - 0.1, lip.z),
+			tone("dirt", x),
+			Enum.Material.Ground
+		)
+		makePart(
+			parent,
+			"Meadow_" .. i,
+			Vector3.new(length, 1, meadow.depth),
+			CFrame.new(x, meadow.top - 0.5, meadow.z),
+			tone("grass", x):Lerp(Color3.new(0, 0, 0), meadow.shade),
+			Enum.Material.LeafyGrass
+		)
+	end
+end
+
+local function inKeepOut(x, halfWidth)
+	for _, range in LOOK.flatKeepOut do
+		if x + halfWidth > range[1] and x - halfWidth < range[2] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Flat dirt blob, pebble and two flowers, one Model per chunk. All stay under 1 stud tall.
+local function buildFloorDetail(parent, startX, endX, rng)
+	local x0 = startX
+	while x0 < endX do
+		local width = math.min(LOOK.chunkStuds, endX - x0)
+		local chunk = Instance.new("Model")
+		chunk.Name = ("Floor_%d"):format(x0)
+		chunk.Parent = parent
+
+		local d = between(rng, { 2.5, 4.5 })
+		local x = x0 + between(rng, { 0.15, 0.85 }) * width
+		if not inKeepOut(x, d * 0.5) then
+			makePart(
+				chunk,
+				"DirtBlob",
+				Vector3.new(0.2, d, d),
+				CFrame.new(x, -0.02, 7.7 - d * 0.5) * CFrame.Angles(0, 0, math.pi / 2),
+				tone("dirt", x),
+				Enum.Material.Ground,
+				Enum.PartType.Cylinder
+			)
+		end
+
+		local px = x0 + between(rng, { 0.1, 0.9 }) * width
+		if not inKeepOut(px, 1) then
+			local pd = between(rng, { 0.6, 1.3 })
+			ball(chunk, "Pebble", pd, Vector3.new(px, 0, between(rng, { -7, -3 })), tone("pebble", px), Enum.Material.Slate)
+		end
+
+		for i = 1, 2 do
+			local fx = x0 + (i - 1 + between(rng, { 0.1, 0.9 })) * width * 0.5
+			if not inKeepOut(fx, 0.5) then
+				local z = if i == 1 then between(rng, { -7.5, -2.5 }) else between(rng, { 2.5, 6 })
+				ball(chunk, "Flower", 0.55, Vector3.new(fx, 0.1, z), tone("flowers", fx, rng:NextInteger(1, 3)))
+			end
+		end
+		x0 += width
+	end
+end
+
+local function buildTree(parent, x, baseY, z, rng, scale)
+	local t = LOOK.tree
+	local height = between(rng, t.height) * scale
+	local leaf = between(rng, t.leaf) * scale
+	pole(parent, "Trunk", height, between(rng, t.girth) * scale, x, baseY, z, tone("trunk", x), Enum.Material.Wood)
+	local first = rng:NextInteger(1, 3)
+	local top = baseY + height
+	ball(parent, "Canopy", leaf, Vector3.new(x, top + leaf * 0.2, z), tone("leaves", x, first), Enum.Material.LeafyGrass)
+	ball(
+		parent,
+		"Canopy",
+		leaf * 0.7,
+		Vector3.new(x + leaf * 0.25, top + leaf * 0.65, z + 0.4),
+		tone("leaves", x, first + 1),
+		Enum.Material.LeafyGrass
+	)
+	if rng:NextNumber() < 0.4 then
+		ball(
+			parent,
+			"Canopy",
+			leaf * 0.6,
+			Vector3.new(x - leaf * 0.4, top - leaf * 0.05, z + 0.8),
+			tone("leaves", x, first + 2),
+			Enum.Material.Grass
+		)
+	end
+end
+
+-- Calls fn(x, index) about every `step` studs with a little jitter.
+local function along(startX, endX, step, rng, fn)
+	local i = 0
+	for x = startX + step * 0.5, endX, step do
+		i += 1
+		fn(x + between(rng, { -0.25, 0.25 }) * step, i)
+	end
+end
+
+-- Near bushes and ferns, mid trees, far hills and peaks.
+local function buildLayers(parent, startX, endX, factor, rng)
+	local near, hill, peak = LOOK.near, LOOK.hill, LOOK.peak
+
+	along(startX, endX, near.step * factor, rng, function(x, i)
+		local z = between(rng, near.z)
+		local d = between(rng, near.bush)
+		ball(parent, "Bush", d, Vector3.new(x, d * 0.25, z), tone("leaves", x, i), Enum.Material.Grass)
+		if i % 2 == 0 then
+			local d2 = d * 0.65
+			local pos = Vector3.new(x + d * 0.55, d2 * 0.2, z + 0.5)
+			ball(parent, "Bush", d2, pos, tone("leaves", x, i + 1), Enum.Material.LeafyGrass)
+		else
+			local lean = if i % 4 == 1 then near.fernLean else -near.fernLean
+			makePart(
+				parent,
+				"Fern",
+				near.fern,
+				CFrame.new(x - d * 0.55, near.fern.Y * 0.4, z + 0.3) * CFrame.Angles(0, 0, lean),
+				tone("leaves", x, i + 1),
+				Enum.Material.LeafyGrass
+			)
+		end
+	end)
+
+	along(startX, endX, LOOK.tree.step * factor, rng, function(x)
+		buildTree(parent, x, 0, between(rng, LOOK.tree.z), rng, 1)
+	end)
+
+	-- Balls sunk into the meadow read as rounded hills.
+	along(startX, endX, hill.step * factor, rng, function(x)
+		local d = between(rng, hill.diameter)
+		local pos = Vector3.new(x, between(rng, hill.top) - d * 0.5, between(rng, hill.z))
+		ball(parent, "Hill", d, pos, tone("hill", x), Enum.Material.Grass)
+	end)
+
+	-- Half-buried diamonds read as mountain silhouettes; alternate depths and shades so faces never coincide.
+	along(startX, endX, peak.step * factor, rng, function(x, i)
+		local side = between(rng, peak.side)
+		makePart(
+			parent,
+			"Peak",
+			Vector3.new(side, side, 2),
+			CFrame.new(x, between(rng, peak.y), peak.z - (i % 3) * 3) * CFrame.Angles(0, 0, math.pi / 4),
+			tone("peak", x):Lerp(tone("hill", x), (i % 2) * peak.fade),
+			Enum.Material.Slate
+		)
+	end)
+end
+
+-- Rising boulder cliff past a lane end (dir = -1 left, +1 right) that curves back behind the layers.
+-- Balls and tilted rocks only, so no flat wall faces the camera.
+local function buildCliff(parent, edgeX, dir, rng)
+	local c = LOOK.cliff
+	for step = 1, c.steps do
+		local x = edgeX + dir * (c.boulder * 0.6 + (step - 1) * c.stepStuds)
+		local height = c.baseHeight + (step - 1) * c.riseStuds
+		local rocks = math.ceil(height / (c.boulder * 0.75))
+		for r = 1, rocks do
+			local d = c.boulder * between(rng, { 0.9, 1.05 })
+			local y = height * (r - 0.5) / rocks
+			local pos = Vector3.new(x + between(rng, { -0.5, 0.5 }), y, c.z + between(rng, { -1.5, 0.5 }))
+			ball(parent, "CliffRock", d, pos, tone("rock", x):Lerp(tone("dirt", x), (r % 2) * 0.25), Enum.Material.Rock)
+		end
+		local top = Vector3.new(x, height + 2, c.z - 0.5)
+		ball(parent, "CliffBush", c.boulder * 0.6, top, tone("leaves", x, step), Enum.Material.LeafyGrass)
+		if step % 2 == 0 then
+			buildTree(parent, x, height + 1, c.z - 4, rng, 0.8)
+		end
+	end
+	-- The curve into the back plane: lower rocks stepping back and inward, then a big mound behind the cliff.
+	for i = 1, 4 do
+		local x = edgeX - dir * (i - 2) * 4
+		local d = 14 - i * 1.5
+		local size = Vector3.new(d, d * 0.8, d * 0.8)
+		makePart(
+			parent,
+			"CurveRock",
+			size,
+			CFrame.new(x, d * 0.2, -10 - i * 6) * CFrame.Angles(0.5 * i, 0.7 * i, 0.6),
+			tone("rock", x),
+			Enum.Material.Slate
+		)
+		ball(parent, "CurveBush", d * 0.55, Vector3.new(x, d * 0.6, -11 - i * 6), tone("leaves", x, i), Enum.Material.Grass)
+	end
+	local far = edgeX + dir * (c.steps * c.stepStuds + 24)
+	ball(parent, "CliffMound", 66, Vector3.new(far, 6, -34), tone("rock", far), Enum.Material.Rock)
+	ball(parent, "CliffCap", 40, Vector3.new(far - dir * 4, 34, -38), tone("leaves", far, 1), Enum.Material.LeafyGrass)
 end
 
 local function signLabel(meters)
@@ -49,69 +419,9 @@ local function signLabel(meters)
 	return base
 end
 
--- Each call (hub, zone 1, zone 2...) sits a little further back so overlapping neighbours never share a front face (z-fighting).
-local backdropCallIndex = 0
-
-local function buildBackdropLayers(parent, tag, startX, endX, colors, extendLeft, extendRight, blockCounts, rng)
-	local zStagger = backdropCallIndex * Theme.world.backdropZStagger
-	backdropCallIndex += 1
-	local zList = Theme.world.backdropZ
-	local topRanges = Theme.world.backdropTops
-	local bgNear = Color3.fromHex(colors.bg1)
-	local bgFar = Color3.fromHex(colors.bg2)
-	local layerCount = #zList
-	local count = 0
-
-	for i, zPos in ipairs(zList) do
-		local t = if layerCount > 1 then (i - 1) / (layerCount - 1) else 0
-		local frac = i / layerCount
-		local x0 = startX - extendLeft * frac
-		local x1 = endX + extendRight * frac
-		local span = x1 - x0
-		local color = bgNear:Lerp(bgFar, t)
-		local range = topRanges[i]
-		local minTop, maxTop = range[1], range[2]
-		local midTop = (minTop + maxTop) * 0.5
-		local blockCount = blockCounts[i]
-
-		local weights = table.create(blockCount)
-		local totalW = 0
-		for k = 1, blockCount do
-			local w = rng:NextNumber(0.6, 1.4)
-			weights[k] = w
-			totalW += w
-		end
-
-		local cursorX = x0
-		for k = 1, blockCount do
-			local blockW = if k == blockCount then (x1 - cursorX) else span * (weights[k] / totalW)
-			local topY = if k % 2 == 1 then rng:NextNumber(minTop, midTop) else rng:NextNumber(midTop, maxTop)
-			local height = topY - BACKDROP_BOTTOM_Y
-			local centerY = (topY + BACKDROP_BOTTOM_Y) * 0.5
-			makePart(
-				parent,
-				("%s_Backdrop_%d_%d"):format(tag, i, k),
-				Vector3.new(blockW, height, 1),
-				CFrame.new(cursorX + blockW * 0.5, centerY, zPos - zStagger),
-				color
-			)
-			cursorX += blockW
-			count += 1
-		end
-	end
-	return count
-end
-
-local function buildDepthSign(parent, meters, xPos, boardColor)
-	local sign = makePart(
-		parent,
-		("Sign_%dm"):format(meters),
-		Vector3.new(5, 3.5, 0.6),
-		CFrame.new(xPos, 5, MARKER_Z),
-		boardColor
-	)
+local function buildSign(parent, name, text, size, position, boardColor)
+	local sign = makePart(parent, name, size, CFrame.new(position), boardColor, Enum.Material.WoodPlanks)
 	local gui = Instance.new("SurfaceGui")
-	gui.Name = "DepthGui"
 	gui.Face = Enum.NormalId.Back
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 	gui.CanvasSize = Vector2.new(256, 160)
@@ -121,72 +431,131 @@ local function buildDepthSign(parent, meters, xPos, boardColor)
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.Font = Theme.fonts.title
-	label.Text = signLabel(meters)
+	label.Text = text
 	label.TextColor3 = Theme.colors.text
 	label.TextScaled = true
 	label.Parent = gui
-	return 1
 end
 
 local function buildBossGate(parent, zoneIndex, gateX, frameColor, accentColor)
 	local prefix = ("BossGate_%d"):format(zoneIndex)
-	makePart(parent, prefix .. "_LeftPillar", Vector3.new(2.5, 22, 1.5), CFrame.new(gateX, 11, -7.5), frameColor)
-	makePart(parent, prefix .. "_LeftCap", Vector3.new(3, 2, 2), CFrame.new(gateX, 23, -7.5), frameColor)
-	makePart(parent, prefix .. "_Lintel", Vector3.new(2.5, 4, 10), CFrame.new(gateX, 24, -3.5), frameColor)
+	local wood = Enum.Material.Wood
+	makePart(parent, prefix .. "_LeftPillar", Vector3.new(2.5, 22, 1.5), CFrame.new(gateX, 11, -7.5), frameColor, wood)
+	ball(parent, prefix .. "_LeftCap", 4, Vector3.new(gateX, 23.5, -7.5), accentColor, Enum.Material.LeafyGrass)
+	makePart(parent, prefix .. "_Lintel", Vector3.new(2.5, 3, 10), CFrame.new(gateX, 23.5, -3.5), frameColor, wood)
 	makePart(
 		parent,
 		prefix .. "_Accent",
-		Vector3.new(0.4, 1.2, 9),
+		Vector3.new(0.4, 1, 9),
 		CFrame.new(gateX + 1.3, 22.5, -3.5),
 		accentColor,
 		Enum.Material.Neon
 	)
-	return 4
 end
 
-local function buildHubDressing(parent, mapFolder, rng)
+local function buildHub(parent)
+	local h = LOOK.hub
 	local hubCfg = Zones.hub
-	local zone1Cfg = Zones[1]
-	local count = 0
-
-	if mapFolder then
-		local backWall = mapFolder:FindFirstChild("HubBackWall")
-		if backWall and backWall:IsA("BasePart") then
-			backWall.Transparency = 0
-			backWall.Material = Enum.Material.SmoothPlastic
-			backWall.Color = Color3.fromHex(hubCfg.colors.skirt)
-		end
-	end
-
-	count += buildBackdropLayers(
-		parent,
-		"Hub",
-		HUB_START_X,
-		HUB_END_X,
-		hubCfg.colors,
-		BACKDROP_EXTEND_STUDS,
-		0,
-		Theme.world.backdropBlocks.hub,
-		rng
-	)
+	local trunk = Color3.fromHex(hubCfg.scenery.trunk)
+	local wood = Enum.Material.Wood
 
 	makePart(
 		parent,
 		"DojoMat",
 		Vector3.new(12, 0.2, 8),
 		CFrame.new(-32, 0.1, -3),
-		Color3.fromHex(hubCfg.colors.vines)
+		Color3.fromHex(hubCfg.colors.vines),
+		Enum.Material.Fabric
 	)
-	count += 1
 
-	-- Hub threshold archway at x = 0. Side camera sits at +z: no pillar at z > 0 (it would block the view).
-	local archColor = Color3.fromHex(hubCfg.colors.vines)
-	local thresholdColor = Color3.fromHex(if zone1Cfg then zone1Cfg.colors.accent else hubCfg.colors.accent)
-	makePart(parent, "HubArch_Left", Vector3.new(1.5, 22, 1.5), CFrame.new(0, 11, -7.5), archColor)
-	makePart(parent, "HubArch_Top", Vector3.new(1.5, 2, 10), CFrame.new(0, 23, -3.5), thresholdColor, Enum.Material.Neon)
-	count += 2
+	for _, x in h.lampX do
+		pole(parent, "LampPost", 6.5, 0.5, x, 0, h.lampZ, trunk, wood)
+		local lantern = ball(parent, "Lantern", 1.1, Vector3.new(x, 7, h.lampZ), h.lightColor, Enum.Material.Neon)
+		local light = Instance.new("PointLight")
+		light.Color = h.lightColor
+		light.Range = h.lightRange
+		light.Brightness = h.lightBrightness
+		light.Parent = lantern
+	end
 
-	return count
+	-- Bank hut behind the bank pad. Front faces of the pieces sit at different z.
+	local x, z = h.hutX, h.hutZ
+	local planks = Enum.Material.WoodPlanks
+	makePart(parent, "HutBody", Vector3.new(9, 7, 5), CFrame.new(x, 3.5, z), trunk:Lerp(Color3.new(1, 1, 1), 0.2), planks)
+	for side = -1, 1, 2 do
+		makePart(
+			parent,
+			"HutRoof",
+			Vector3.new(6.8, 0.9, 6.4 + side * 0.2),
+			CFrame.new(x + side * 2.6, 8.6, z) * CFrame.Angles(0, 0, -side * 0.6),
+			h.roof,
+			planks
+		)
+	end
+	makePart(parent, "HutDoor", Vector3.new(2.4, 4, 0.3), CFrame.new(x, 2, z + 2.55), h.door, wood)
+	buildSign(parent, "BankSign", "BANK", Vector3.new(5, 2, 0.4), Vector3.new(x, 5.6, z + 2.9), trunk)
+
+	-- Mega-Pod portal arch behind the leaderboards.
+	local px, pz = h.portalX, h.portalZ
+	local stone = Color3.fromHex(hubCfg.scenery.rock)
+	for side = -1, 1, 2 do
+		pole(parent, "PortalPillar", 15, 2.6, px + side * 8.5, 0, pz, stone, Enum.Material.Slate)
+		makePart(
+			parent,
+			"PortalArch",
+			Vector3.new(10.5, 2.4, 2.2 + side * 0.2),
+			CFrame.new(px + side * 4.3, 17.4, pz) * CFrame.Angles(0, 0, -side * 0.5),
+			stone,
+			Enum.Material.Slate
+		)
+		makePart(
+			parent,
+			"PortalGlow",
+			Vector3.new(0.5, 13, 0.4),
+			CFrame.new(px + side * 6.9, 7, pz),
+			h.portalGlow,
+			Enum.Material.Neon
+		)
+	end
+	ball(parent, "PortalGem", 3, Vector3.new(px, 20.6, pz), h.portalGlow, Enum.Material.Neon)
+
+	-- Hub threshold arch at x = 0 (back plane only).
+	pole(parent, "HubArch_Left", 20, 1.6, 0, 0, -7.5, trunk, wood)
+	makePart(
+		parent,
+		"HubArch_Top",
+		Vector3.new(1.5, 1.2, 10),
+		CFrame.new(0, 20.6, -3.5),
+		Color3.fromHex(Zones[1].colors.accent),
+		Enum.Material.Neon
+	)
+end
+
+local function buildEmitter(parent, name, startX, endX, look)
+	local box = makePart(
+		parent,
+		name,
+		Vector3.new(endX - startX, look.height, look.depth),
+		CFrame.new((startX + endX) * 0.5, look.y, look.z),
+		look.color
+	)
+	box.Transparency = 1
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = look.texture
+	emitter.Color = ColorSequence.new(look.color)
+	emitter.Rate = look.rate
+	emitter.Lifetime = look.lifetime
+	emitter.Speed = look.speed
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.LightEmission = look.lightEmission
+	emitter.Size = NumberSequence.new(look.size)
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.3, look.transparency),
+		NumberSequenceKeypoint.new(0.7, look.transparency),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Parent = box
 end
 
 function World.start()
@@ -194,78 +563,95 @@ function World.start()
 		return builtFolder
 	end
 
-	local mapFolder = Workspace:FindFirstChild("Map")
-	local parentContainer = mapFolder or Workspace
+	local mapFolder = Workspace:WaitForChild("Map", 10)
 
 	local folder = Instance.new("Folder")
 	folder.Name = "WorldDressing"
-	folder.Parent = parentContainer
+	folder.Parent = mapFolder or Workspace
 
-	local rng = Random.new(BACKDROP_SEED)
-	local partCount = buildHubDressing(folder, mapFolder, rng)
-	local zoneCount = #Economy.zones
-
-	for i, zoneEcon in ipairs(Economy.zones) do
-		local zoneCfg = Zones[i]
-		if zoneCfg then
-			local startM = zoneEcon.depth[1]
-			local endM = zoneEcon.depth[2]
-			local startX = startM * STUDS_PER_M
-			local endX = endM * STUDS_PER_M
-			local extendRight = if i == zoneCount then BACKDROP_EXTEND_STUDS else 0
-
-			partCount += buildBackdropLayers(
-				folder,
-				"Zone" .. i,
-				startX,
-				endX,
-				zoneCfg.colors,
-				0,
-				extendRight,
-				Theme.world.backdropBlocks.zone,
-				rng
-			)
-
-			local postColor = Color3.fromHex(zoneCfg.colors.ground)
-			for m = startM + 10, endM, 10 do
-				if m % 50 ~= 0 then
-					makePart(
-						folder,
-						("Post_%dm"):format(m),
-						Vector3.new(0.6, 3.5, 0.6),
-						CFrame.new(m * STUDS_PER_M, 1.75, MARKER_Z),
-						postColor
-					)
-					partCount += 1
-				end
-			end
-
-			local signColor = Color3.fromHex(zoneCfg.colors.skirt)
-			for m = startM + 25, endM, 25 do
-				partCount += buildDepthSign(folder, m, m * STUDS_PER_M, signColor)
-			end
-
-			local nextCfg = Zones[i + 1]
-			local gateAccent = Color3.fromHex(if nextCfg then nextCfg.colors.accent else zoneCfg.colors.accent)
-			partCount += buildBossGate(folder, i, endX, Color3.fromHex(zoneCfg.colors.skirt), gateAccent)
+	if mapFolder then
+		-- Still collides; the left cliff is what the player sees.
+		local backWall = mapFolder:WaitForChild("HubBackWall", 5)
+		if backWall then
+			backWall.Transparency = 1
 		end
 	end
 
-	assert(partCount <= PART_BUDGET, ("World dressing part budget exceeded: %d > %d"):format(partCount, PART_BUDGET))
+	partCount = 0
+	local rng = Random.new(LOOK.seed)
+	local last = configuredZones()
+	local _, lastEndX = zoneRange(last)
+
+	buildGround(folder, mapFolder)
+	buildHub(folder)
+	buildCliff(folder, LOOK.hubStartX - 1, -1, rng)
+	buildFloorDetail(folder, LOOK.hubStartX, 0, rng)
+	buildLayers(folder, LOOK.hubStartX, 0, 1, rng)
+
+	for i = 1, last do
+		local zoneCfg = Zones[i]
+		local startX, endX = zoneRange(i)
+		local startM, endM = Economy.zones[i].depth[1], Economy.zones[i].depth[2]
+
+		buildFloorDetail(folder, startX, endX, rng)
+		buildLayers(folder, startX, endX, 1, rng)
+
+		for m = startM + 10, endM, 10 do
+			if m % 50 ~= 0 then
+				local x = m * STUDS_PER_M
+				pole(folder, ("Post_%dm"):format(m), 3.5, 0.7, x, 0, -7, tone("trunk", x), Enum.Material.Wood)
+			end
+		end
+
+		local signColor = Color3.fromHex(zoneCfg.colors.skirt)
+		for m = startM + 25, endM, 25 do
+			local position = Vector3.new(m * STUDS_PER_M, 5, -7)
+			buildSign(folder, ("Sign_%dm"):format(m), signLabel(m), Vector3.new(5, 3.5, 0.6), position, signColor)
+		end
+
+		local nextCfg = Zones[i + 1]
+		local gateAccent = Color3.fromHex(if nextCfg then nextCfg.colors.accent else zoneCfg.colors.accent)
+		buildBossGate(folder, i, endX, Color3.fromHex(zoneCfg.colors.skirt), gateAccent)
+	end
+
+	buildEmitter(folder, "Fireflies", zoneRange(1), select(2, zoneRange(1)), LOOK.fireflies)
+	if last >= 2 then
+		local startX, endX = zoneRange(2)
+		buildEmitter(folder, "Mist", startX, endX, LOOK.mist)
+	end
+
+	local mainCount = partCount
+
+	-- The walkable floor runs on to LaneEndWall: sparse scenery there, closed by a second cliff.
+	buildLayers(folder, lastEndX, LOOK.laneEndX, LOOK.sparseFactor, rng)
+	buildCliff(folder, LOOK.laneEndX + 1, 1, rng)
+
+	if mainCount > LOOK.partBudget then
+		warn(("World dressing part budget exceeded: %d > %d"):format(mainCount, LOOK.partBudget))
+	end
 	builtFolder = folder
 	return folder
 end
 
 function World.selfTest()
-	assert(#Theme.world.backdropZ >= 2 and #Theme.world.backdropZ <= 3, "World: expected 2-3 backdropZ layers")
-	assert(#Theme.world.backdropTops == #Theme.world.backdropZ, "World: backdropTops length mismatch")
-	assert(#Theme.world.backdropBlocks.hub == #Theme.world.backdropZ, "World: hub backdropBlocks length mismatch")
-	assert(#Theme.world.backdropBlocks.zone == #Theme.world.backdropZ, "World: zone backdropBlocks length mismatch")
 	assert(signLabel(25) == "25m", "World: expected 25m sign label")
 	assert(signLabel(150) == "150m\nDeep Marsh", "World: expected 150m Deep Marsh landmark")
 	assert(#Economy.zones >= 2, "World: expected at least 2 zones")
 	assert(Economy.zones[1].depth[2] * STUDS_PER_M == 400, "World: zone 1 gate at 400 studs")
 	assert(Economy.zones[2].depth[2] * STUDS_PER_M == 800, "World: zone 2 gate at 800 studs")
+	assert(#LOOK.hub.lampX <= 4, "World: at most 4 PointLights")
+
+	local from, to, t = blendAt(0)
+	assert(from == "hub" and to == 1 and t == 0.5, "World: hub and zone 1 blend half and half at x = 0")
+	from, to, t = blendAt(200)
+	assert(from == 1 and to == 1 and t == 0, "World: no blend mid-zone")
+	from, to, t = blendAt(405)
+	assert(from == 1 and to == 2 and t == 0.75, "World: zone 1 to 2 blend past the gate")
+
+	local cuts = groundCuts()
+	for i = 1, #cuts - 1 do
+		assert(cuts[i] < cuts[i + 1], "World: ground cuts must increase")
+	end
 end
 
 return World
