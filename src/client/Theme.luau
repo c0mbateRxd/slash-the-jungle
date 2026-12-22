@@ -154,6 +154,13 @@ Theme.fx = {
 	bossFlashStuds = 2,
 	bossFlashZ = 1, -- front face at z = 2, the side camera limit
 	bossFlashTransparency = 0.25,
+	-- Coins: arc control point for the bezier (0.25 = 25% from start toward HUD).
+	coinArcControl = 0.25,
+	-- Bank payout: arc spread multiplier range.
+	bankArcSpreadMin = 0.4,
+	bankArcSpreadMax = 1,
+	-- Sparkle: diamond rotation.
+	sparkleRotation = 45,
 	-- Low Spore: red screen edges, slow pulse (static under reduced motion).
 	vignetteDepthScale = 0.16,
 	vignettePulseHz = 1,

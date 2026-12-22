@@ -48,6 +48,7 @@ local lastLevels = {}
 local rollFrom, rollTo, rollAge = 0, 0, nil
 local punches = {} -- card frame -> { scale, age }
 local pendingBuys = {} -- card keys bought this patch; burst once the HUD has re-sorted
+local hudCache = { amberLabel = nil, upgradesPanel = nil }
 
 local function setting(name)
 	local settings = state and state.Settings
@@ -143,7 +144,7 @@ end
 
 local function createSparkle()
 	local frame = createDot("Sparkle", fx.sparklePx, Theme.colors.coins)
-	frame.Rotation = 45
+	frame.Rotation = fx.sparkleRotation
 	return { frame = frame, from = Vector2.zero, offset = Vector2.zero, age = 0 }
 end
 
@@ -215,13 +216,19 @@ local function guiCenter(object)
 	return object.AbsolutePosition + object.AbsoluteSize / 2 - screen.AbsolutePosition
 end
 
-local function findHud(path)
-	local node = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	for name in string.gmatch(path, "[^.]+") do
-		node = node and node:FindFirstChild(name)
+local function initHudCache()
+	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return
 	end
-	return node
+	local hud = playerGui:FindFirstChild("Hud")
+	if hud then
+		hudCache.amberLabel = hud:FindFirstChild("TopBar") and hud.TopBar:FindFirstChild("AmberLabel")
+		hudCache.upgradesPanel = hud:FindFirstChild("UpgradesPanel")
+	end
 end
+
+
 
 local function spawnCoin(from, sizeScale, side, arc, delayS)
 	local coin = coinPool.acquire()
@@ -247,7 +254,7 @@ local function updateCoins(dt)
 	if #activeCoins == 0 then
 		return
 	end
-	local label = findHud("Hud.TopBar.AmberLabel")
+	local label = hudCache.amberLabel
 	local target = if label then guiCenter(label) else Vector2.new(screen.AbsoluteSize.X / 2, 0)
 	for i = #activeCoins, 1, -1 do
 		local coin = activeCoins[i]
@@ -258,7 +265,7 @@ local function updateCoins(dt)
 			removeAt(activeCoins, i)
 		elseif coin.age >= 0 then
 			local t = coin.age / coin.life
-			local mid = coin.from:Lerp(target, 0.25) + Vector2.new(coin.side, -coin.arc)
+			local mid = coin.from:Lerp(target, fx.coinArcControl) + Vector2.new(coin.side, -coin.arc)
 			local p = bezier(coin.from, mid, target, t * t * (2 - t)) -- slow launch, fast arrival
 			coin.frame.Position = UDim2.fromOffset(p.X, p.Y)
 			coin.frame.Visible = true
@@ -305,9 +312,14 @@ local function burstSparkles(center)
 end
 
 local function updateCards(dt)
-	for _, key in pendingBuys do
-		local card = findHud("Hud.UpgradesPanel.CardsScroll.Card_" .. key)
-		if card and card.Parent.Parent.Visible then
+	-- Process pending purchases: only clear keys that successfully fired.
+	-- If the card or panel isn't ready yet, keep the key for next frame.
+	local i = 1
+	while i <= #pendingBuys do
+		local key = pendingBuys[i]
+		local panel = hudCache.upgradesPanel
+		local card = panel and panel:FindFirstChild("CardsScroll") and panel.CardsScroll:FindFirstChild("Card_" .. key)
+		if card and panel.Visible then
 			local punch = punches[card]
 			if not punch then
 				local scale = Instance.new("UIScale") -- once per card, then reused
@@ -317,9 +329,11 @@ local function updateCards(dt)
 			end
 			punch.age = 0
 			burstSparkles(guiCenter(card))
+			table.remove(pendingBuys, i)
+		else
+			i += 1
 		end
 	end
-	table.clear(pendingBuys)
 
 	for _, punch in punches do
 		if punch.age then
@@ -333,13 +347,13 @@ local function updateCards(dt)
 		end
 	end
 
-	for i = #activeSparkles, 1, -1 do
-		local sparkle = activeSparkles[i]
+	for s = #activeSparkles, 1, -1 do
+		local sparkle = activeSparkles[s]
 		sparkle.age += dt
 		local t = sparkle.age / fx.sparkleS
 		if t >= 1 then
 			sparklePool.release(sparkle)
-			removeAt(activeSparkles, i)
+			removeAt(activeSparkles, s)
 		else
 			local p = sparkle.from + sparkle.offset * (1 - (1 - t) * (1 - t))
 			sparkle.frame.Position = UDim2.fromOffset(p.X, p.Y)
@@ -354,7 +368,7 @@ local function updateRoll(dt)
 	end
 	rollAge += dt
 	local t = math.min(1, rollAge / fx.bankRollS)
-	local label = findHud("Hud.TopBar.AmberLabel")
+	local label = hudCache.amberLabel
 	if label then
 		-- Same text as the HUD writes; this overrides it until the roll ends.
 		local shown = if t >= 1 then rollTo else math.floor(rollFrom + (rollTo - rollFrom) * (1 - (1 - t) ^ 3))
@@ -418,7 +432,7 @@ local function bankPayout()
 	local from = toScreen(root.Position)
 	for i = 1, fx.bankCoins do
 		local side = rng:NextNumber(-fx.bankSpreadPx, fx.bankSpreadPx)
-		spawnCoin(from, 1, side, fx.bankArcPx * rng:NextNumber(0.4, 1), (i - 1) * fx.bankStaggerS)
+		spawnCoin(from, 1, side, fx.bankArcPx * rng:NextNumber(fx.bankArcSpreadMin, fx.bankArcSpreadMax), (i - 1) * fx.bankStaggerS)
 	end
 end
 
@@ -586,6 +600,7 @@ function Fx.start(clientState)
 	for key, level in state.Upgrades or {} do
 		lastLevels[key] = level
 	end
+	initHudCache()
 	ClientState.Changed:Connect(onStateChanged)
 	RunService.Heartbeat:Connect(update)
 end
