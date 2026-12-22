@@ -18,6 +18,7 @@ local SummonOdds = require(Shared:WaitForChild("SummonOdds"))
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Theme = require(Client:WaitForChild("Theme"))
+local Style = require(Client:WaitForChild("Style"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 local SummonPanel = require(script.Parent:WaitForChild("SummonPanel"))
 
@@ -172,19 +173,19 @@ end
 -- A row with text on the left and one button on the right. Returns the text label.
 local function card(order, text, buttonText, enabled, onBuy)
 	local frame = Instance.new("Frame")
-	frame.BackgroundColor3 = Theme.colors.card
 	frame.AutomaticSize = Enum.AutomaticSize.Y
 	frame.Size = UDim2.fromScale(1, 0)
 	frame.LayoutOrder = order
 	frame.Parent = list
+	Style.card(frame, Theme.sizes.paddingPx)
 
 	local label = HubMenu.label(frame, text)
 	label.Size = UDim2.new(1, -(LAYOUT.buyWidthPx + Theme.sizes.gapPx), 0, Theme.sizes.minTouchPx)
 
-	local button = HubMenu.button(frame, buttonText, Theme.colors.buy, LAYOUT.buyWidthPx)
+	local button = HubMenu.button(frame, buttonText, Style.colors.primary, LAYOUT.buyWidthPx)
 	button.AnchorPoint = Vector2.new(1, 0)
 	button.Position = UDim2.fromScale(1, 0)
-	HubMenu.setEnabled(button, enabled, Theme.colors.buy)
+	HubMenu.setEnabled(button, enabled, Style.colors.primary)
 	button.Activated:Connect(function()
 		if button.Active then
 			onBuy()
@@ -241,7 +242,7 @@ function ShopPanel.refresh()
 		local label = card(nextOrder(), text(), priceText("starter", entry), entry.id > 0, function()
 			prompt("products", entry.id)
 		end)
-		label.TextColor3 = Theme.colors.coins
+		label.TextColor3 = Style.colors.coins
 		countdown = { label = label, text = text }
 	end
 
@@ -255,7 +256,7 @@ function ShopPanel.refresh()
 			end
 			if not headed then
 				headed = true
-				HubMenu.label(list, title, Theme.colors.text, Theme.fonts.title).LayoutOrder = nextOrder()
+				HubMenu.label(list, title, Style.colors.text, Theme.fonts.title).LayoutOrder = nextOrder()
 			end
 
 			-- Currency packs have no name of their own: the grant line is the name.
@@ -289,7 +290,7 @@ function ShopPanel.refresh()
 		end
 	end
 
-	HubMenu.label(list, "Robux purchases are final.", Theme.colors.mutedText).LayoutOrder = nextOrder()
+	HubMenu.label(list, "Robux purchases are final.", Style.colors.mutedText).LayoutOrder = nextOrder()
 	list.CanvasPosition = position
 end
 

@@ -18,6 +18,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Theme = require(Client:WaitForChild("Theme"))
+local Style = require(Client:WaitForChild("Style"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 
 local LAYOUT = { widthPx = 340, heightPx = 240, pollS = 0.25 }
@@ -111,9 +112,9 @@ end
 
 local function setPrompting(card, prompting)
 	card.prompting = prompting
-	HubMenu.setEnabled(card.buy, not prompting, Theme.colors.buy)
+	HubMenu.setEnabled(card.buy, not prompting, Style.colors.primary)
 	for _, button in card.closers do
-		HubMenu.setEnabled(button, not prompting, Theme.colors.close)
+		HubMenu.setEnabled(button, not prompting, Style.colors.secondary)
 	end
 end
 
@@ -173,11 +174,11 @@ local function show(key, state)
 	panel.UISizeConstraint.MaxSize = Vector2.new(LAYOUT.widthPx, LAYOUT.heightPx)
 
 	local size = Theme.sizes.closeSizePx
-	local heading = HubMenu.label(panel, Strings[ITEMS[key].key], Theme.colors.text, Theme.fonts.title)
+	local heading = HubMenu.label(panel, Strings[ITEMS[key].key], Style.colors.text, Theme.fonts.title)
 	heading.AutomaticSize = Enum.AutomaticSize.None
 	heading.Size = UDim2.new(1, -(size + Theme.sizes.gapPx), 0, size)
 
-	local x = HubMenu.button(panel, "X", Theme.colors.close, size, size)
+	local x = HubMenu.button(panel, "X", Style.colors.secondary, size, size)
 	x.AnchorPoint = Vector2.new(1, 0)
 	x.Position = UDim2.fromScale(1, 0)
 
@@ -185,14 +186,14 @@ local function show(key, state)
 	text.Position = UDim2.fromOffset(0, size + Theme.sizes.gapPx)
 
 	local half = key == "keep_loot"
-	local buyButton = HubMenu.button(panel, ("Buy · %d R$"):format(price(key)), Theme.colors.buy, 0, size)
+	local buyButton = HubMenu.button(panel, ("Buy · %d R$"):format(price(key)), Style.colors.primary, 0, size)
 	buyButton.AnchorPoint = Vector2.new(1, 1)
 	buyButton.Position = UDim2.fromScale(1, 1)
 	buyButton.Size = UDim2.new(if half then 0.5 else 1, if half then -Theme.sizes.gapPx // 2 else 0, 0, size)
 
 	local closers = { x }
 	if half then
-		local no = HubMenu.button(panel, "Decline", Theme.colors.close, 0, size)
+		local no = HubMenu.button(panel, "Decline", Style.colors.secondary, 0, size)
 		no.AnchorPoint = Vector2.new(0, 1)
 		no.Position = UDim2.fromScale(0, 1)
 		no.Size = UDim2.new(0.5, -Theme.sizes.gapPx // 2, 0, size)

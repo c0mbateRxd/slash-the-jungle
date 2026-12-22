@@ -15,6 +15,7 @@ local Client = script.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Input = require(Client:WaitForChild("Input"))
 local Theme = require(Client:WaitForChild("Theme"))
+local Style = require(Client:WaitForChild("Style"))
 local Audio = require(Client:WaitForChild("Audio"))
 
 local CARD_KEYS = { "blade", "lungs", "speed" }
@@ -58,22 +59,6 @@ local lastCoins = 0
 local lastBag = 0
 local lastInLane = false
 
-local function addCorner(parent, scale, offset)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(scale or 0, offset or 0)
-	corner.Parent = parent
-	return corner
-end
-
-local function addStroke(parent)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Theme.colors.stroke
-	stroke.Thickness = Theme.sizes.strokePx
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = parent
-	return stroke
-end
-
 local function makeLabel(parent, name, text, font, textSize, color)
 	local label = Instance.new("TextLabel")
 	label.Name = name
@@ -88,19 +73,13 @@ local function makeLabel(parent, name, text, font, textSize, color)
 	return label
 end
 
-local function makeButton(parent, name, text, bgColor, width, height)
+local function makeButton(parent, name, text, color, width, height)
 	local btn = Instance.new("TextButton")
 	btn.Name = name
-	btn.AutoButtonColor = true
 	btn.Size = UDim2.fromOffset(math.max(Theme.sizes.minTouchPx, width), math.max(Theme.sizes.minTouchPx, height))
-	btn.BackgroundColor3 = bgColor
-	btn.Font = Theme.fonts.title
-	btn.TextSize = Theme.sizes.bodyTextPx
-	btn.TextColor3 = Theme.colors.text
 	btn.Text = text
+	Style.button(btn, color)
 	btn.Parent = parent
-	addCorner(btn, Theme.sizes.cornerScale, 0)
-	addStroke(btn)
 	return btn
 end
 
@@ -209,12 +188,7 @@ local function refreshRebirthCard(state, coins)
 	)
 	rebirthView.price.Text = ("Cost: %s %s"):format(Format.short(price), Strings.coins)
 	rebirthView.button.Text = if rebirthArmed then "Tap again to reset" else Strings.rebirth
-	rebirthView.button.BackgroundColor3 = if not affordable
-		then Theme.colors.disabled
-		elseif rebirthArmed then Theme.colors.close
-		else Theme.colors.buy
-	rebirthView.button.Active = affordable
-	rebirthView.button.AutoButtonColor = affordable
+	Style.setEnabled(rebirthView.button, affordable, if rebirthArmed then Style.colors.danger else Style.colors.primary)
 end
 
 local function refreshUi(inLane)
@@ -233,15 +207,12 @@ local function refreshUi(inLane)
 
 	sporeFill.Size = UDim2.fromScale(frac, 1)
 	local statusTag = "OK"
-	local fillColor = Theme.colors.sporeSafe
 	if frac < Economy.recall.red_spore_frac then
 		statusTag = "RED"
-		fillColor = Theme.colors.sporeDanger
 	elseif frac < 0.5 then
 		statusTag = "LOW"
-		fillColor = Theme.colors.sporeWarn
 	end
-	sporeFill.BackgroundColor3 = fillColor
+	sporeFill.BackgroundColor3 = Style.sporeColor(frac, Economy.recall.red_spore_frac)
 	sporeLabel.Text = ("%s %s %s/%s"):format(
 		statusTag,
 		Strings.spore,
@@ -281,12 +252,8 @@ local function refreshUi(inLane)
 				view.buyOne.Text = "Buy"
 				local maxCount = Formulas.buyMax(entry.card, entry.level, coins)
 				view.buyMax.Text = if maxCount > 1 then ("Max ×%d"):format(maxCount) else "Buy Max"
-				view.buyOne.BackgroundColor3 = if entry.affordable then Theme.colors.buy else Theme.colors.disabled
-				view.buyMax.BackgroundColor3 = if maxCount > 0 then Theme.colors.buy else Theme.colors.disabled
-				view.buyOne.Active = entry.affordable
-				view.buyMax.Active = maxCount > 0
-				view.buyOne.AutoButtonColor = entry.affordable
-				view.buyMax.AutoButtonColor = maxCount > 0
+				Style.setEnabled(view.buyOne, entry.affordable, Style.colors.primary)
+				Style.setEnabled(view.buyMax, maxCount > 0, Style.colors.primary)
 			end
 		end
 	end
@@ -298,17 +265,9 @@ local function buildRebirthCard(parent)
 	frame.LayoutOrder = #CARD_KEYS + 1
 	frame.AutomaticSize = Enum.AutomaticSize.Y
 	frame.Size = UDim2.fromScale(1, 0)
-	frame.BackgroundColor3 = Theme.colors.card
 	frame.Visible = false
 	frame.Parent = parent
-	addCorner(frame, 0, Theme.sizes.panelCornerPx)
-
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, Theme.sizes.paddingPx)
-	pad.PaddingRight = UDim.new(0, Theme.sizes.paddingPx)
-	pad.PaddingTop = UDim.new(0, Theme.sizes.paddingPx)
-	pad.PaddingBottom = UDim.new(0, Theme.sizes.paddingPx)
-	pad.Parent = frame
+	Style.card(frame, Theme.sizes.paddingPx)
 
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -325,8 +284,8 @@ local function buildRebirthCard(parent)
 		return label
 	end
 
-	local title = line("Title", 1, Strings.rebirth, Theme.fonts.title, Theme.colors.text)
-	local gain = line("Gain", 2, "", Theme.fonts.body, Theme.colors.text)
+	local title = line("Title", 1, Strings.rebirth, Theme.fonts.title, Style.colors.text)
+	local gain = line("Gain", 2, "", Theme.fonts.body, Style.colors.text)
 	line(
 		"Resets",
 		3,
@@ -336,11 +295,11 @@ local function buildRebirthCard(parent)
 			Strings.dojo
 		),
 		Theme.fonts.body,
-		Theme.colors.mutedText
+		Style.colors.mutedText
 	)
-	local price = line("Price", 4, "", Theme.fonts.body, Theme.colors.coins)
+	local price = line("Price", 4, "", Theme.fonts.body, Style.colors.coins)
 
-	local button = makeButton(frame, "Rebirth", Strings.rebirth, Theme.colors.disabled, 0, Theme.sizes.buyBtnHeightPx)
+	local button = makeButton(frame, "Rebirth", Strings.rebirth, Style.colors.disabled, 0, Theme.sizes.buyBtnHeightPx)
 	button.LayoutOrder = 5
 	button.Size = UDim2.new(1, 0, 0, Theme.sizes.buyBtnHeightPx)
 
@@ -390,51 +349,58 @@ local function buildUi()
 	topBar.Position = UDim2.new(0.5, 0, 0, Theme.sizes.paddingPx)
 	topBar.AutomaticSize = Enum.AutomaticSize.XY
 	topBar.Size = UDim2.fromOffset(0, Theme.sizes.topBarHeightPx)
-	topBar.BackgroundColor3 = Theme.colors.panel
-	topBar.BackgroundTransparency = Theme.sizes.panelTransparency
 	topBar.Parent = gui
-	addCorner(topBar, 0, Theme.sizes.panelCornerPx)
-	addStroke(topBar)
-
-	local topPad = Instance.new("UIPadding")
-	topPad.PaddingLeft = UDim.new(0, Theme.sizes.paddingPx)
-	topPad.PaddingRight = UDim.new(0, Theme.sizes.paddingPx)
-	topPad.PaddingTop = UDim.new(0, Theme.sizes.paddingPx)
-	topPad.PaddingBottom = UDim.new(0, Theme.sizes.paddingPx)
-	topPad.Parent = topBar
+	Style.panel(topBar, Theme.sizes.paddingPx)
 
 	local topLayout = Instance.new("UIListLayout")
 	topLayout.FillDirection = Enum.FillDirection.Horizontal
 	topLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	topLayout.Padding = UDim.new(0, Theme.sizes.gapPx * 2)
+	topLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	topLayout.Padding = UDim.new(0, Style.space.m)
 	topLayout.Parent = topBar
 
-	amberLabel = makeLabel(topBar, "AmberLabel", Strings.coins .. ": 0", Theme.fonts.title, Theme.sizes.titleTextPx, Theme.colors.coins)
-	bagLabel = makeLabel(topBar, "BagLabel", "Bag: 0", Theme.fonts.body, Theme.sizes.bodyTextPx, Theme.colors.text)
+	-- Amber bead: marks the coin count.
+	local bead = Instance.new("Frame")
+	bead.Name = "AmberBead"
+	bead.LayoutOrder = 1
+	bead.Size = UDim2.fromOffset(Style.space.m, Style.space.m)
+	bead.Rotation = 45
+	bead.BackgroundColor3 = Style.colors.coins
+	bead.BorderSizePixel = 0
+	bead.Parent = topBar
+	Style.corner(bead, Style.space.xs)
+
+	amberLabel = makeLabel(topBar, "AmberLabel", Strings.coins .. ": 0", Theme.fonts.title, Theme.sizes.titleTextPx, Style.colors.coins)
+	amberLabel.LayoutOrder = 2
+	bagLabel = makeLabel(topBar, "BagLabel", "Bag: 0", Theme.fonts.body, Theme.sizes.bodyTextPx, Style.colors.text)
+	bagLabel.LayoutOrder = 3
 
 	local sporeTrack = Instance.new("Frame")
 	sporeTrack.Name = "SporeTrack"
 	sporeTrack.Size = UDim2.fromOffset(Theme.sizes.sporeBarWidthPx, Theme.sizes.sporeBarHeightPx)
-	sporeTrack.BackgroundColor3 = Theme.colors.track
+	sporeTrack.LayoutOrder = 4
+	sporeTrack.BackgroundColor3 = Style.colors.track
 	sporeTrack.ClipsDescendants = true
 	sporeTrack.Parent = topBar
-	addCorner(sporeTrack, 0, Theme.sizes.panelCornerPx)
-	addStroke(sporeTrack)
+	Style.corner(sporeTrack)
+	Style.stroke(sporeTrack)
 
 	sporeFill = Instance.new("Frame")
 	sporeFill.Name = "SporeFill"
 	sporeFill.Size = UDim2.fromScale(1, 1)
-	sporeFill.BackgroundColor3 = Theme.colors.sporeSafe
+	sporeFill.BackgroundColor3 = Style.colors.sporeSafe
 	sporeFill.BorderSizePixel = 0
 	sporeFill.Parent = sporeTrack
+	Style.corner(sporeFill)
 
 	sporeLabel = Instance.new("TextLabel")
 	sporeLabel.Name = "SporeLabel"
 	sporeLabel.BackgroundTransparency = 1
 	sporeLabel.Size = UDim2.fromScale(1, 1)
-	sporeLabel.Font = Theme.fonts.body
+	Style.text(sporeLabel, "title")
 	sporeLabel.TextSize = Theme.sizes.bodyTextPx
-	sporeLabel.TextColor3 = Theme.colors.text
+	sporeLabel.TextStrokeColor3 = Style.colors.stroke
+	sporeLabel.TextStrokeTransparency = 0 -- the fill behind it changes colour
 	sporeLabel.Text = "OK Spore 25/25"
 	sporeLabel.ZIndex = 2
 	sporeLabel.Parent = sporeTrack
@@ -445,7 +411,7 @@ local function buildUi()
 		gui,
 		"RecallButton",
 		("%s\n-%d%%"):format(Strings.recall, feePct),
-		Theme.colors.sporeDanger,
+		Style.colors.danger,
 		Theme.sizes.recallSizePx,
 		Theme.sizes.recallSizePx
 	)
@@ -459,7 +425,7 @@ local function buildUi()
 		gui,
 		"UpgradesToggle",
 		"Upgrades",
-		Theme.colors.panel,
+		Style.colors.secondary,
 		Theme.sizes.upgradesToggleWidthPx,
 		Theme.sizes.minTouchPx
 	)
@@ -480,23 +446,13 @@ local function buildUi()
 	upgradesPanel = Instance.new("Frame")
 	upgradesPanel.Name = "UpgradesPanel"
 	upgradesPanel.AnchorPoint = Vector2.new(1, 0)
-	upgradesPanel.BackgroundColor3 = Theme.colors.panel
-	upgradesPanel.BackgroundTransparency = Theme.sizes.panelTransparency
 	upgradesPanel.Visible = false
 	upgradesPanel.Parent = gui
-	addCorner(upgradesPanel, 0, Theme.sizes.panelCornerPx)
-	addStroke(upgradesPanel)
+	Style.panel(upgradesPanel, Theme.sizes.paddingPx)
 	layoutUpgradesPanel()
 
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutUpgradesPanel)
 	topBar:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutUpgradesPanel)
-
-	local panelPad = Instance.new("UIPadding")
-	panelPad.PaddingLeft = UDim.new(0, Theme.sizes.paddingPx)
-	panelPad.PaddingRight = UDim.new(0, Theme.sizes.paddingPx)
-	panelPad.PaddingTop = UDim.new(0, Theme.sizes.paddingPx)
-	panelPad.PaddingBottom = UDim.new(0, Theme.sizes.paddingPx)
-	panelPad.Parent = upgradesPanel
 
 	local panelLayout = Instance.new("UIListLayout")
 	panelLayout.FillDirection = Enum.FillDirection.Vertical
@@ -511,11 +467,11 @@ local function buildUi()
 	header.Size = UDim2.new(1, 0, 0, Theme.sizes.closeSizePx)
 	header.Parent = upgradesPanel
 
-	local headerTitle = makeLabel(header, "Title", "Upgrades", Theme.fonts.title, Theme.sizes.titleTextPx, Theme.colors.text)
+	local headerTitle = makeLabel(header, "Title", "Upgrades", Theme.fonts.title, Theme.sizes.titleTextPx, Style.colors.text)
 	headerTitle.AnchorPoint = Vector2.new(0, 0.5)
 	headerTitle.Position = UDim2.fromScale(0, 0.5)
 
-	local closeBtn = makeButton(header, "CloseButton", "X", Theme.colors.close, Theme.sizes.closeSizePx, Theme.sizes.closeSizePx)
+	local closeBtn = makeButton(header, "CloseButton", "X", Style.colors.secondary, Theme.sizes.closeSizePx, Theme.sizes.closeSizePx)
 	closeBtn.AnchorPoint = Vector2.new(1, 0.5)
 	closeBtn.Position = UDim2.fromScale(1, 0.5)
 	closeBtn.Activated:Connect(function()
@@ -534,7 +490,7 @@ local function buildUi()
 	cardsScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	cardsScroll.ScrollingDirection = Enum.ScrollingDirection.Y
 	cardsScroll.ScrollBarThickness = Theme.sizes.scrollBarPx
-	cardsScroll.ScrollBarImageColor3 = Theme.colors.mutedText
+	cardsScroll.ScrollBarImageColor3 = Style.colors.mutedText
 	cardsScroll.ClipsDescendants = true
 	cardsScroll.Parent = upgradesPanel
 
@@ -555,16 +511,8 @@ local function buildUi()
 		cardFrame.Name = "Card_" .. card
 		cardFrame.AutomaticSize = Enum.AutomaticSize.Y
 		cardFrame.Size = UDim2.fromScale(1, 0)
-		cardFrame.BackgroundColor3 = Theme.colors.card
 		cardFrame.Parent = cardsScroll
-		addCorner(cardFrame, 0, Theme.sizes.panelCornerPx)
-
-		local cardPad = Instance.new("UIPadding")
-		cardPad.PaddingLeft = UDim.new(0, Theme.sizes.paddingPx)
-		cardPad.PaddingRight = UDim.new(0, Theme.sizes.paddingPx)
-		cardPad.PaddingTop = UDim.new(0, Theme.sizes.paddingPx)
-		cardPad.PaddingBottom = UDim.new(0, Theme.sizes.paddingPx)
-		cardPad.Parent = cardFrame
+		Style.card(cardFrame, Theme.sizes.paddingPx)
 
 		local cardLayout = Instance.new("UIListLayout")
 		cardLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -587,11 +535,11 @@ local function buildUi()
 		infoLayout.Padding = UDim.new(0, Theme.sizes.cardTextGapPx)
 		infoLayout.Parent = infoCol
 
-		local titleLbl = makeLabel(infoCol, "Title", CARD_LABELS[card], Theme.fonts.title, Theme.sizes.bodyTextPx, Theme.colors.text)
+		local titleLbl = makeLabel(infoCol, "Title", CARD_LABELS[card], Theme.fonts.title, Theme.sizes.bodyTextPx, Style.colors.text)
 		titleLbl.LayoutOrder = 1
 		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 
-		local priceLbl = makeLabel(infoCol, "Price", "0", Theme.fonts.body, Theme.sizes.bodyTextPx, Theme.colors.coins)
+		local priceLbl = makeLabel(infoCol, "Price", "0", Theme.fonts.body, Theme.sizes.bodyTextPx, Style.colors.coins)
 		priceLbl.LayoutOrder = 2
 		priceLbl.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -610,9 +558,9 @@ local function buildUi()
 		btnLayout.Padding = UDim.new(0, Theme.sizes.gapPx)
 		btnLayout.Parent = btnRow
 
-		local buyOne = makeButton(btnRow, "BuyOne", "Buy", Theme.colors.buy, Theme.sizes.buyOneWidthPx, Theme.sizes.buyBtnHeightPx)
+		local buyOne = makeButton(btnRow, "BuyOne", "Buy", Style.colors.primary, Theme.sizes.buyOneWidthPx, Theme.sizes.buyBtnHeightPx)
 		buyOne.LayoutOrder = 1
-		local buyMax = makeButton(btnRow, "BuyMax", "Buy Max", Theme.colors.buy, Theme.sizes.buyBtnWidthPx, Theme.sizes.buyBtnHeightPx)
+		local buyMax = makeButton(btnRow, "BuyMax", "Buy Max", Style.colors.primary, Theme.sizes.buyBtnWidthPx, Theme.sizes.buyBtnHeightPx)
 		buyMax.LayoutOrder = 2
 
 		buyOne.Activated:Connect(function()
@@ -688,6 +636,8 @@ function Hud.start()
 end
 
 function Hud.selfTest()
+	Style.selfTest()
+
 	-- Cheapest affordable on top; ties broken Blade, Lungs, Speed.
 	local sorted1 = Hud.sortCards({
 		Coins = 1000,

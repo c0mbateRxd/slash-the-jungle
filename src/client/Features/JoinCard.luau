@@ -9,6 +9,7 @@ local Strings = require(Shared:WaitForChild("Config"):WaitForChild("Strings"))
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Theme = require(Client:WaitForChild("Theme"))
+local Style = require(Client:WaitForChild("Style"))
 
 -- Card-only layout; the shared tokens live in Theme.
 local LAYOUT = {
@@ -22,12 +23,6 @@ local LAYOUT = {
 
 local JoinCard = {}
 local shown = false
-
-local function addCorner(parent)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, Theme.sizes.panelCornerPx)
-	corner.Parent = parent
-end
 
 local function addLabel(parent, text, size, color, font, y)
 	local label = Instance.new("TextLabel")
@@ -54,18 +49,16 @@ local function show(info)
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromOffset(LAYOUT.widthPx, LAYOUT.heightPx)
-	panel.BackgroundColor3 = Theme.colors.panel
-	panel.BackgroundTransparency = Theme.sizes.panelTransparency
 	panel.Parent = gui
-	addCorner(panel)
+	Style.panel(panel)
 
 	local hours = string.format("%." .. LAYOUT.hoursDecimals .. "f", info.hours)
-	addLabel(panel, Strings.dojo, LAYOUT.titleHeightPx, Theme.colors.text, Theme.fonts.title, Theme.sizes.paddingPx)
+	addLabel(panel, Strings.dojo, LAYOUT.titleHeightPx, Style.colors.text, Theme.fonts.title, Theme.sizes.paddingPx)
 	addLabel(
 		panel,
 		("While you were away (%s h): +%s %s"):format(hours, Format.short(info.coins), Strings.coins),
 		LAYOUT.bodyHeightPx,
-		Theme.colors.coins,
+		Style.colors.coins,
 		Theme.fonts.body,
 		LAYOUT.bodyOffsetPx
 	)
@@ -74,13 +67,10 @@ local function show(info)
 	collect.AnchorPoint = Vector2.new(0.5, 1)
 	collect.Position = UDim2.new(0.5, 0, 1, -Theme.sizes.paddingPx)
 	collect.Size = UDim2.fromOffset(LAYOUT.widthPx - 4 * Theme.sizes.paddingPx, Theme.sizes.buyBtnHeightPx)
-	collect.BackgroundColor3 = Theme.colors.buy
-	collect.Font = Theme.fonts.title
-	collect.TextSize = Theme.sizes.titleTextPx
-	collect.TextColor3 = Theme.colors.text
 	collect.Text = "Collect"
+	Style.button(collect, Style.colors.primary)
+	collect.TextSize = Theme.sizes.titleTextPx
 	collect.Parent = panel
-	addCorner(collect)
 
 	collect.Activated:Connect(function()
 		gui:Destroy()

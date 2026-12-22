@@ -10,6 +10,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Theme = require(Client:WaitForChild("Theme"))
+local Style = require(Client:WaitForChild("Style"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 
 local LAYOUT = {
@@ -85,25 +86,19 @@ end
 
 local function addCard(grid, hero, info, order)
 	local card = Instance.new("Frame")
-	card.BackgroundColor3 = Theme.colors.card
 	card.LayoutOrder = order
 	card.Parent = grid
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, Theme.sizes.panelCornerPx)
-	corner.Parent = card
-	local rarityColor = Theme.colors.rarity[Economy.odds[hero.rarity][1]] or Theme.colors.text
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = rarityColor
-	stroke.Thickness = Theme.sizes.strokePx
-	stroke.Parent = card
+	Style.card(card)
+	local rarityColor = Theme.colors.rarity[Economy.odds[hero.rarity][1]] or Style.colors.text
+	Style.stroke(card, rarityColor)
 
-	local skin = if info then Color3.fromHex(hero.palette.skin) else Theme.colors.track
-	local shirt = if info then Color3.fromHex(hero.palette.primary) else Theme.colors.track
+	local skin = if info then Color3.fromHex(hero.palette.skin) else Style.colors.track
+	local shirt = if info then Color3.fromHex(hero.palette.primary) else Style.colors.track
 	block(card, Theme.sizes.paddingPx, LAYOUT.headPx, LAYOUT.headPx, skin, 0.5)
 	block(card, Theme.sizes.paddingPx + LAYOUT.headPx, LAYOUT.bodyWidthPx, LAYOUT.bodyHeightPx, shirt, 0.2)
 
 	local y = Theme.sizes.paddingPx + LAYOUT.headPx + LAYOUT.bodyHeightPx
-	text(card, if info then hero.name else "???", y, 2, Theme.colors.text)
+	text(card, if info then hero.name else "???", y, 2, Style.colors.text)
 	y += 2 * Theme.sizes.titleTextPx
 	text(card, Strings.rarities[hero.rarity], y, 1, rarityColor)
 	if info then
@@ -114,7 +109,7 @@ local function addCard(grid, hero, info, order)
 		if info.stars > 0 then
 			table.insert(badges, "★" .. info.stars)
 		end
-		text(card, table.concat(badges, " "), y + Theme.sizes.titleTextPx, 1, Theme.colors.coins)
+		text(card, table.concat(badges, " "), y + Theme.sizes.titleTextPx, 1, Style.colors.coins)
 	end
 end
 

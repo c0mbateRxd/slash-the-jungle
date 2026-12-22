@@ -10,6 +10,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Theme = require(Client:WaitForChild("Theme"))
+local Style = require(Client:WaitForChild("Style"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 
 local LAYOUT = { buttonWidthPx = 128 }
@@ -168,7 +169,7 @@ local function build()
 	local loginRow
 	loginRow, loginLabel = row(list, nextOrder(), "")
 	loginLabel.Size = UDim2.new(1, -(LAYOUT.buttonWidthPx + Theme.sizes.gapPx), 1, 0)
-	claimButton = HubMenu.button(loginRow, "Claim", Theme.colors.buy, LAYOUT.buttonWidthPx)
+	claimButton = HubMenu.button(loginRow, "Claim", Style.colors.primary, LAYOUT.buttonWidthPx)
 	placeRight(claimButton, 1)
 	claimButton.Activated:Connect(function()
 		Remotes.get("Claim"):FireServer({ what = "login" })
@@ -180,22 +181,23 @@ local function build()
 	local codeRow = row(list, nextOrder(), "")
 	codeBox = Instance.new("TextBox")
 	codeBox.Size = UDim2.new(1, -(LAYOUT.buttonWidthPx + Theme.sizes.gapPx), 1, 0)
-	codeBox.BackgroundColor3 = Theme.colors.track
-	codeBox.Font = Theme.fonts.body
-	codeBox.TextSize = Theme.sizes.bodyTextPx
-	codeBox.TextColor3 = Theme.colors.text
-	codeBox.PlaceholderColor3 = Theme.colors.mutedText
+	codeBox.BackgroundColor3 = Style.colors.track
+	codeBox.BorderSizePixel = 0
+	Style.text(codeBox, "body")
+	Style.corner(codeBox)
+	Style.stroke(codeBox)
+	codeBox.PlaceholderColor3 = Style.colors.mutedText
 	codeBox.PlaceholderText = "Enter a code"
 	codeBox.Text = ""
 	codeBox.ClearTextOnFocus = false
 	codeBox.Parent = codeRow
-	local redeemButton = HubMenu.button(codeRow, "Redeem", Theme.colors.buy, LAYOUT.buttonWidthPx)
+	local redeemButton = HubMenu.button(codeRow, "Redeem", Style.colors.primary, LAYOUT.buttonWidthPx)
 	placeRight(redeemButton, 1)
 	redeemButton.Activated:Connect(redeem)
 
-	codeStatus = HubMenu.label(list, "", Theme.colors.coins)
+	codeStatus = HubMenu.label(list, "", Style.colors.coins)
 	codeStatus.LayoutOrder = nextOrder()
-	HubMenu.label(list, "Settings", Theme.colors.text, Theme.fonts.title).LayoutOrder = nextOrder()
+	HubMenu.label(list, "Settings", Style.colors.text, Theme.fonts.title).LayoutOrder = nextOrder()
 
 	for _, spec in ROWS do
 		local text, controls = spec[1], spec[2]
@@ -203,7 +205,7 @@ local function build()
 		label.Size = UDim2.new(1, -#controls * (LAYOUT.buttonWidthPx + Theme.sizes.gapPx), 1, 0)
 		for index, control in controls do
 			local key, values, format = control[1], control[2], control[3]
-			local button = HubMenu.button(frame, "", Theme.colors.card, LAYOUT.buttonWidthPx)
+			local button = HubMenu.button(frame, "", Style.colors.secondary, LAYOUT.buttonWidthPx)
 			placeRight(button, #controls - index + 1)
 			button.Activated:Connect(function()
 				local settings = ClientState.get().Settings
