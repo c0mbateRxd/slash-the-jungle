@@ -158,10 +158,11 @@ local function buildRig()
 		rig.rest[name] = joint.C0
 	end
 	local head = rig.parts.Head
-	for _, side in { -0.4, 0.4 } do
-		local eye = newPart(model, "Eye", V(0.3, 0.45, 0.1) * HEAD_K)
+	-- The rig faces its run direction (+-X), so the side camera sees the eye on its near side, not the front.
+	for _, side in { -1, 1 } do
+		local eye = newPart(model, "Eye", V(0.1, 0.5, 0.4) * HEAD_K)
 		eye.Color = TOKENS.eye
-		join("Weld", head, eye, CFrame.new(side * HEAD.X * 0.2, HEAD.Y * 0.05, -HEAD.Z / 2 - 0.02), CFrame.identity)
+		join("Weld", head, eye, CFrame.new(side * (HEAD.X / 2 + 0.02), HEAD.Y * 0.05, -HEAD.Z * 0.2), CFrame.identity)
 	end
 	for i = 1, MAX_HAIR do
 		local tuft = newPart(model, "Hair", V(1, 1, 1))
