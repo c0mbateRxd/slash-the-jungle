@@ -1,0 +1,16 @@
+first upgrade (s): median 23
+hold 1K    p10     1.9  median     3.0  p90     3.0 min   (reached by 30/30)
+hold 1M    p10     8.0  median     9.2  p90     9.8 min   (reached by 30/30)
+boss1_r0   p10     8.2  median     9.2  p90     9.2 min   (reached by 30/30)
+hold 1B    p10    16.4  median    20.3  p90    21.2 min   (reached by 30/30)
+boss2_r0   p10    45.3  median    61.6  p90    63.6 min   (reached by 30/30)
+rebirth1   p10    55.8  median    73.9  p90    76.6 min   (reached by 30/30)
+rebirth2   p10    85.9  median   111.4  p90   121.3 min   (reached by 30/30)
+hold 1T    p10    84.4  median   115.6  p90   134.5 min   (reached by 30/30)
+rebirth3   p10   120.5  median   143.1  p90   166.2 min   (reached by 30/30)
+rebirth5   p10   216.1  median   256.6  p90   295.7 min   (reached by 30/30)
+hold 1Qa   p10   276.8  median   323.1  p90   367.2 min   (reached by 30/30)
+offline Dojo income / previous day's active income: median 0.26, p90 0.50
+Auto-Delve income / active income, per second: median 0.01, p90 0.03
+unique heroes owned (median): 10.0
+squad bonus sum (median): 5.40

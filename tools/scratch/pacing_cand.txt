@@ -1,0 +1,35 @@
+== column HP (vine_hp0 x vine_hp_growth^d), coins per column, 1-based column i
+col  1  HP      60.0  coins     15.00  sim-s at Blade0   0.76
+col  2  HP      65.5  coins     16.76  sim-s at Blade0   0.83
+col  3  HP      71.4  coins     18.70  sim-s at Blade0   0.91
+col  5  HP      85.0  coins     23.19  sim-s at Blade0   1.08
+col 10  HP     131.4  coins     38.95  sim-s at Blade0   1.67
+col 15  HP     203.1  coins     63.99  sim-s at Blade0   2.58
+col 20  HP     313.9  coins    103.40  sim-s at Blade0   3.99
+col 25  HP     485.2  coins    164.93  sim-s at Blade0   6.16
+col 30  HP     750.0  coins    260.33  sim-s at Blade0   9.52
+
+== swing damage, rate, width (speed 0 = 2.0 swings/s)
+Blade  0: base dmg   30.00  expected (x crit)   31.50  swings/s 2.50  cut width 1  dmg/s per column   78.75
+Blade  5: base dmg   59.82  expected (x crit)   62.81  swings/s 2.50  cut width 2  dmg/s per column  157.02
+Blade 10: base dmg  119.27  expected (x crit)  125.24  swings/s 2.50  cut width 3  dmg/s per column  313.09
+
+== effective metres per second at column i (econ_sim model: width x dmg x swings/s / HP)
+Blade  0:  col1 1.312 m/s  col10 0.599 m/s  col20 0.251 m/s  col30 0.105 m/s
+Blade  5:  col1 5.234 m/s  col10 2.390 m/s  col20 1.000 m/s  col30 0.419 m/s
+Blade 10:  col1 15.655 m/s  col10 7.149 m/s  col20 2.992 m/s  col30 1.252 m/s
+
+== seconds to clear first 10 m and 30 m (sim model | discrete lane model) and coins from those columns
+Blade  0: sim 10 m    11.6 s  30 m    105.8 s | discrete 10 m    13.2 s (x=10 at     9.8)  30 m    111.1 s (x=30 at     92.8) | coins 10 m 254.8  30 m 2,736.2
+Blade  5: sim 10 m     2.9 s  30 m     26.5 s | discrete 10 m     4.0 s (x=10 at     2.9)  30 m     30.5 s (x=30 at     25.8) | coins 10 m 254.8  30 m 2,736.2
+Blade 10: sim 10 m     1.0 s  30 m      8.9 s | discrete 10 m     1.6 s (x=10 at     1.3)  30 m     10.8 s (x=30 at      9.8) | coins 10 m 254.8  30 m 2,736.2
+
+== Spore
+Spore cap at Lungs 0: 25 s; drain at d m: (1 + d/40) per s
+one delve from Blade 0, no squad (econ_sim.delve): reaches 13 m, 22.2 s incl. walk home
+
+== first affordable upgrade: cheapest card (Blade L0 = 90 coins); coins to afford it by columns cut in one run:
+  5 columns (94.5 coins) take 5.2 s to clear (discrete), then walk home 0.62 s to bank
+
+== econ_sim report (seeds 1-30, 10 h) first upgrade:
+  median first upgrade 22.9 s (p10 20.9, p90 22.9)
