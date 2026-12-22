@@ -16,7 +16,7 @@ Hex values are starting points **[TUNE]**; they go into `Config/Zones.luau`.
 | Zone | Ground and vines | Accent | Background |
 |---|---|---|---|
 | Hub | warm wood `#8B5A2B` and moss `#5E8C31` | gold `#FFC83D` | sunset sky `#FF9A5A → #6B4C9A` |
-| 1 Rootwild | leaf green `#3FA34D`, orange flowers `#FF8A1F` | yellow-orange `#FFB020` (warm palettes beat cool ones in the thumbnail A/B test) | dark green layers `#1F4D2B`, `#2E6B3A` |
+| 1 Rootwild | leaf green ground `#3FA34D`, bright grass vines `#8BD13A` (2026-12-23 polish: orange vines read as sticks), orange flowers `#FF8A1F` | yellow-orange `#FFB020` (warm palettes beat cool ones in the thumbnail A/B test) | dark green layers `#1F4D2B`, `#2E6B3A` |
 | 2 Thornmarsh | purple-teal marsh `#3C2F5C`, `#1F7A7A` | magenta thorns `#E0349B` | fog-blue layers `#4A6A8A`, `#7A93B0` |
 
 Each pooled vine column is a 3-Part cluster (stem, angled leaf or thorn, neon tip) that tilts and pops leaf chunks on a hit; behind the lane sit 2–3 parallax layers (canopy silhouettes, distant glowing roots, drifting spores) that scroll slower than the lane. Vines get brighter neon tips the deeper they are, so depth is visible without reading the number. Rarity colours and shapes come from [06](06-ux-hud-offers.md).

@@ -44,7 +44,7 @@ return {
 		name = "Rootwild",
 		colors = {
 			ground = "#3FA34D",
-			vines = "#FF8A1F",
+			vines = "#8BD13A", -- brighter than the ground so uncut grass reads at a glance; gold tips carry the accent
 			accent = "#FFB020",
 			skirt = "#5C3B24",
 		},

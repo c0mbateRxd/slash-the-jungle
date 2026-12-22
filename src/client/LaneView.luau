@@ -321,7 +321,8 @@ local function bladeBaseCf(col, blade, tilt)
 end
 
 local function bladeColor(colors, i)
-	return if i % 2 == 0 then colors.ground else colors.vines
+	-- Two shades of the vine colour; the zone ground colour made clumps read as orange sticks.
+	return if i % 2 == 0 then colors.vines:Lerp(Color3.new(), VINES.bladeShade) else colors.vines
 end
 
 local function rand(range)
@@ -416,7 +417,7 @@ local function positionCluster(slot, col, entry, isTilted, stubble)
 			local baseCf = bladeBaseCf(col, blade, tilt)
 			if needsAppearance then
 				p.Size = Vector3.new(VINES.bladeWidth, h, VINES.bladeDepth)
-				p.Material = Enum.Material.SmoothPlastic
+				p.Material = Enum.Material.Grass
 				p.Color = bladeColor(colors, i)
 			end
 			p.CFrame = baseCf * CFrame.new(0, h * 0.5, 0)

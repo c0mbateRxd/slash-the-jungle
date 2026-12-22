@@ -193,7 +193,8 @@ Theme.vines = {
 		{ x = 0.12, z = -0.15, lean = 0.12 },
 		{ x = 0.34, z = 0.65, lean = -0.24 },
 	},
-	bladeWidth = 0.5,
+	bladeWidth = 0.75,
+	bladeShade = 0.15, -- every other blade this much darker
 	bladeDepth = 0.3,
 	minHeight = 2,
 	maxHeight = 4.5,
