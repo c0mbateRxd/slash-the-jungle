@@ -72,3 +72,4 @@ game:BindToClose(function()
 		PlayerData.stop(player)
 	end
 end)
+require(script.Parent.Ftue)
