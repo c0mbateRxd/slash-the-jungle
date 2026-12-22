@@ -127,7 +127,7 @@ Theme.fx = {
 	orbPoolSize = 36,
 	orbArcDeg = 30,
 	orbArcCenterDeg = 90, -- straight up
-	columnFxHeightFrac = 0.6, -- of the vine stem height
+	columnFxHeightFrac = 0.6, -- of the tallest vine blade
 	orbArcRadiusStuds = 2.5,
 	orbAccelStudsS2 = 50,
 	orbBobS = 0.25,
@@ -143,6 +143,46 @@ Theme.fx = {
 	dmgBladeScaleMax = 0.4,
 	dmgMaxDistanceStuds = 60,
 	dmgGuiSize = UDim2.fromOffset(120, 36),
+}
+
+-- Vine clumps, sliced-off tops and the swing sweep; read by LaneView.
+Theme.vines = {
+	maxPooledParts = 200, -- clumps + stubble + debris + sweep
+	-- One entry per blade: x is a fraction of the column width, z in studs (all different, so faces never overlap).
+	blades = {
+		{ x = -0.33, z = -0.55, lean = 0.22 },
+		{ x = -0.11, z = 0.35, lean = -0.1 },
+		{ x = 0.12, z = -0.15, lean = 0.12 },
+		{ x = 0.34, z = 0.65, lean = -0.24 },
+	},
+	bladeWidth = 0.5,
+	bladeDepth = 0.3,
+	minHeight = 2,
+	maxHeight = 4.5,
+	heightSteps = 6,
+	regrowScale = 0.65,
+	tipSize = Vector3.new(0.4, 0.5, 0.4),
+	tipWhiten = 0.15,
+	tipDepthWhiten = 0.45, -- added across one zone
+	stubbleHeight = 0.4,
+	stubbleWidthFrac = 0.9, -- of the column width; the gap keeps neighbours from z-fighting
+	stubbleDepth = 1.6,
+	stubbleGroundBlend = 0.5,
+	debrisCount = 24,
+	debrisHeightFrac = 0.45, -- of the blade that is sliced off
+	debrisLifeS = NumberRange.new(0.4, 0.6),
+	debrisBackStudsS = NumberRange.new(4, 11),
+	debrisUpStudsS = NumberRange.new(12, 22),
+	debrisSpinRadS = NumberRange.new(8, 18),
+	debrisGravityStudsS2 = 70,
+	sweepS = 0.14,
+	sweepThickness = 0.25,
+	sweepDepth = 0.1,
+	sweepZ = 1.4, -- must stay under 2 (side camera)
+	sweepFromY = 4.2,
+	sweepToY = 0.8,
+	sweepAngleRad = 0.18,
+	sweepColor = Color3.fromHex("#FFFFFF"),
 }
 
 return Theme
