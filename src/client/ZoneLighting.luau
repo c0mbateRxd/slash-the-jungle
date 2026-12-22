@@ -9,6 +9,8 @@ local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local Economy = require(Config:WaitForChild("Economy"))
 local Zones = require(Config:WaitForChild("Zones"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local UserInputService = game:GetService("UserInputService")
 
 local STUDS_PER_M = Economy.units.studs_per_m
 local worldTheme = Theme.world
@@ -110,6 +112,28 @@ local function tweenToZone(zoneKey)
 	end
 end
 
+-- Low graphics (GDD 15 rule 6): no shadows, bloom or sun rays. "auto" means low on touch devices.
+local lowApplied = nil
+function ZoneLighting.isLow(lowGfx, preferredInput)
+	if lowGfx == true or lowGfx == false then
+		return lowGfx
+	end
+	return preferredInput == Enum.PreferredInput.Touch
+end
+
+local function applyQuality()
+	local state = ClientState.get()
+	local settings = state and state.Settings
+	local low = ZoneLighting.isLow(settings and settings.lowGfx, UserInputService.PreferredInput)
+	if low == lowApplied then
+		return
+	end
+	lowApplied = low
+	Lighting.GlobalShadows = not low and worldTheme.lighting.globalShadows
+	effects.bloom.Enabled = not low
+	effects.sunRays.Enabled = not low
+end
+
 function ZoneLighting.start()
 	if started then
 		return
@@ -139,10 +163,12 @@ function ZoneLighting.start()
 
 	currentZoneKey = "hub"
 	applyImmediate(currentZoneKey)
+	applyQuality()
 
 	task.spawn(function()
 		while started do
 			task.wait(POLL_S)
+			applyQuality()
 			local player = Players.LocalPlayer
 			local character = player and player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -158,6 +184,9 @@ function ZoneLighting.start()
 end
 
 function ZoneLighting.selfTest()
+	assert(ZoneLighting.isLow("auto", Enum.PreferredInput.Touch), "ZoneLighting.selfTest: auto is low on touch")
+	assert(not ZoneLighting.isLow("auto", Enum.PreferredInput.KeyboardAndMouse), "ZoneLighting.selfTest: auto is full on PC")
+	assert(ZoneLighting.isLow(true, Enum.PreferredInput.KeyboardAndMouse), "ZoneLighting.selfTest: on means low")
 	assert(POLL_S == 0.2 and TWEEN_S == 0.6, "ZoneLighting: expected 0.2s poll and 0.6s tween")
 	assert(worldTheme.atmoStartStuds == 30, "ZoneLighting: expected atmoStartStuds 30")
 	assert(zoneKeyForX(-20) == "hub", "ZoneLighting: negative X is hub")

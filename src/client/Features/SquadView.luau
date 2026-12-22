@@ -475,6 +475,7 @@ local function buildButton()
 	Input.bindTouchButton("Skill", button) -- Input fires the Ultimate remote on Skill
 end
 
+local lastButtonCharge, lastButtonUid = nil, nil
 local function updateButton()
 	local uid = state.Squad and state.Squad[1]
 	local root = rootOf(localPlayer)
@@ -486,6 +487,10 @@ local function updateButton()
 	local small = camera and math.min(camera.ViewportSize.X, camera.ViewportSize.Y) <= TOKENS.smallScreenPx
 	button.Position = if small then TOKENS.buttonPosSmall else TOKENS.buttonPosLarge
 	local charge = math.clamp(state.UltimateCharge or 0, 0, 1)
+	if charge == lastButtonCharge and uid == lastButtonUid then
+		return -- charge only changes on kills; skip the per-frame writes
+	end
+	lastButtonCharge, lastButtonUid = charge, uid
 	-- The fill is a rounded Frame; below a few percent it would draw as a sliver outside the circle.
 	fill.Size = UDim2.fromScale(1, charge)
 	fill.Visible = charge > 0.1

@@ -136,7 +136,10 @@ local function updateLocalSwing(blade, now)
 		swingStartAt = nil
 	end
 	local tilt = if swingStartAt then tiltAt((now - swingStartAt) / Theme.fx.swingDurationS) else 0
-	blade.grip.Transform = CFrame.Angles(0, 0, -tilt)
+	if tilt ~= blade.lastTilt then -- idle frames skip the joint write
+		blade.lastTilt = tilt
+		blade.grip.Transform = CFrame.Angles(0, 0, -tilt)
+	end
 
 	local state = ClientState.get()
 	local character = localPlayer.Character
