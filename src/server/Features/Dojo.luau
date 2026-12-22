@@ -8,6 +8,7 @@ local Formulas = require(Shared:WaitForChild("Formulas"))
 local Server = script.Parent.Parent
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local Telemetry = require(Server:WaitForChild("Telemetry"))
+local Lane = require(Server:WaitForChild("Lane"))
 
 -- shortcut: a local constant, not in Config, because the task's files exclude Economy.json; move it to Economy.json.
 local LAST_ONLINE_REFRESH_S = 60
@@ -76,6 +77,7 @@ local function onLoaded(player)
 	end
 
 	creditOffline(player, profile)
+	profile.Data.LastSessionBanked = 0 -- the next offline cap is built from this session's banks
 	profile.Data.LastOnline = math.floor(workspace:GetServerTimeNow())
 
 	task.spawn(function()
@@ -88,7 +90,23 @@ local function onLoaded(player)
 	end)
 end
 
+-- Offline cap = dojo_cap_last_session of what the last session banked (GDD 00 guardrail 7).
+function Dojo.capFor(sessionBanked)
+	return Formulas.round3(Economy.dojo_cap_last_session * sessionBanked)
+end
+
+local function onBank(player, amount)
+	local profile = PlayerData.get(player)
+	if not profile or type(amount) ~= "number" or amount <= 0 then
+		return
+	end
+	local data = profile.Data
+	data.LastSessionBanked = Formulas.round3(data.LastSessionBanked + amount)
+	data.DojoCapLeft = Dojo.capFor(data.LastSessionBanked)
+end
+
 function Dojo.selfTest()
+	assert(Dojo.capFor(2000) == 1000, "Dojo.selfTest: cap is half the session's banks")
 	assert(Dojo.payout(1, 3600, 1e9) == 3600, "Dojo.selfTest: 1 h away")
 	assert(Dojo.payout(1, 9 * 3600, 1e9) == 8 * 3600, "Dojo.selfTest: 9 h must cap at 8 h")
 	assert(Dojo.payout(1, 3600, 1000) == 1000, "Dojo.selfTest: payout must draw on DojoCapLeft")
@@ -97,6 +115,7 @@ end
 
 function Dojo.start()
 	PlayerData.onLoaded:Connect(onLoaded)
+	Lane.onBank:Connect(onBank)
 end
 
 return Dojo
