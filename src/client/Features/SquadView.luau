@@ -1,0 +1,491 @@
+-- Squad followers, other players' lead heroes, the Ultimate button and Ultimate effects (GDD 12, 17).
+-- Visual only: every number that matters stays on the server.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Economy = require(Config:WaitForChild("Economy"))
+local Heroes = require(Config:WaitForChild("Heroes"))
+local Strings = require(Config:WaitForChild("Strings"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
+local Client = script.Parent.Parent
+local Input = require(Client:WaitForChild("Input"))
+local Pools = require(Client:WaitForChild("Pools"))
+local Theme = require(Client:WaitForChild("Theme"))
+
+local ANIMATION_IDS = { Idle = 0, Run = 0, Slash = 0 } -- 0 = Motor6D fallback
+
+local TOKENS = {
+	rootY = 1.7, -- root height above the ground
+	followRate = 10,
+	snapStuds = 20, -- a longer jump is a teleport
+	runStudsS = 2,
+	turnStudsS = 0.5,
+	bobStuds = 0.12,
+	bobHz = 1.5,
+	strideHz = 3,
+	strideRad = 0.7,
+	slashRad = 2.4,
+	proxyCount = 12,
+	buttonPx = 72,
+	smallScreenPx = 500, -- Roblox's TouchGui uses a smaller Jump button up to this short side
+	buttonPosSmall = UDim2.new(1, -110, 1, -20),
+	buttonPosLarge = UDim2.new(1, -190, 1, -90),
+	effectPoolSize = 12,
+	sweepS = 0.35,
+	slashSize = Vector3.new(0.6, 7, 4),
+	slashTiltRad = math.rad(-25),
+	projectileSize = Vector3.new(2.5, 2.5, 2.5),
+	dashHeight = 1.5,
+	dashDepth = 1,
+	dashMinLength = 0.1,
+	fieldSize = Vector3.new(10, 10, 10),
+	fieldTransparency = 0.75,
+	plain = { primary = "#9AA0AE", secondary = "#555B69", accent = "#FFFFFF", skin = "#F2C9A0" },
+	eye = Color3.fromHex("#14141C"),
+}
+
+-- name = { size, joint position on the torso, joint position on the limb, colour key }
+local BODY = {
+	Torso = { Vector3.new(1.3, 1.3, 0.8), Vector3.zero, Vector3.zero, "primary" },
+	Head = { Vector3.new(2, 1.8, 1.8), Vector3.new(0, 0.65, 0), Vector3.new(0, -0.9, 0), "skin" },
+	LeftArm = { Vector3.new(0.45, 1.2, 0.5), Vector3.new(-0.9, 0.5, 0), Vector3.new(0, 0.45, 0), "primary" },
+	RightArm = { Vector3.new(0.45, 1.2, 0.5), Vector3.new(0.9, 0.5, 0), Vector3.new(0, 0.45, 0), "primary" },
+	LeftLeg = { Vector3.new(0.5, 1.05, 0.6), Vector3.new(-0.35, -0.65, 0), Vector3.new(0, 0.5, 0), "secondary" },
+	RightLeg = { Vector3.new(0.5, 1.05, 0.6), Vector3.new(0.35, -0.65, 0), Vector3.new(0, 0.5, 0), "secondary" },
+}
+
+-- Up to 3 tufts per style: { size, offset from the head centre }. The face is at -Z.
+local V = Vector3.new
+local HAIR = {
+	ponytail = { { V(2.2, 0.5, 2), V(0, 1, 0) }, { V(0.6, 1.6, 0.6), V(0, 0.3, 1.2) } },
+	bob = { { V(2.3, 0.6, 2.1), V(0, 1, 0) }, { V(0.4, 1.4, 1.6), V(-1.1, 0, 0.2) }, { V(0.4, 1.4, 1.6), V(1.1, 0, 0.2) } },
+	hood = { { V(2.3, 0.6, 2.2), V(0, 1, 0.1) }, { V(2.3, 1.9, 0.5), V(0, 0.1, 1.1) } },
+	spiky = { { V(0.6, 1.1, 0.6), V(-0.7, 1.2, 0) }, { V(0.6, 1.5, 0.6), V(0, 1.4, 0) }, { V(0.6, 1.1, 0.6), V(0.7, 1.2, 0) } },
+	cap = { { V(2.2, 0.5, 2), V(0, 1, 0) }, { V(1.4, 0.2, 0.8), V(0, 0.8, -1.2) } },
+	braid = { { V(2.2, 0.5, 2), V(0, 1, 0) }, { V(0.5, 1.2, 0.5), V(0, -0.1, 1.2) }, { V(0.4, 0.9, 0.4), V(0, -1.1, 1.2) } },
+	horns = { { V(2.2, 0.5, 2), V(0, 1, 0) }, { V(0.35, 0.9, 0.35), V(-0.7, 1.6, 0) }, { V(0.35, 0.9, 0.35), V(0.7, 1.6, 0) } },
+	crown = { { V(2.1, 0.4, 1.9), V(0, 1.05, 0) }, { V(0.4, 0.7, 0.4), V(-0.6, 1.5, 0) }, { V(0.4, 0.7, 0.4), V(0.6, 1.5, 0) } },
+}
+local MAX_HAIR = 3
+
+local SPACING = Economy.squad_spacing_studs
+local ATTACK_S = Economy.squad_visual_attack_s
+local MAX_SQUAD = Economy.squad_size + Economy.passes.extra_slot.squad_add
+local STUDS_PER_M = Economy.units.studs_per_m
+local SLASH_S = Theme.fx.swingDurationS
+-- Halfway between the personal lanes (z = 0) and the shared Mega-Pod lane.
+local PRIVATE_LANE_Z = Economy.megapod.lane_z_studs / 2
+
+local SquadView = {}
+
+local localPlayer = Players.LocalPlayer
+local state = nil
+local folder = nil
+local own = table.create(MAX_SQUAD)
+local proxies = {} -- [Player] = rig
+local leads = {} -- [Player] = { dir, x }
+local proxyPool = nil
+local effectPool = nil
+local effects = {}
+local button, fill, label
+
+local function newPart(model, name, size)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	p.Massless = true
+	p.Material = Enum.Material.SmoothPlastic
+	p.Parent = model
+	return p
+end
+
+local function join(className, part0, part1, c0, c1)
+	local joint = Instance.new(className)
+	joint.Name = part1.Name
+	joint.Part0 = part0
+	joint.Part1 = part1
+	joint.C0 = c0
+	joint.C1 = c1
+	joint.Parent = part0
+	return joint
+end
+
+local function buildRig()
+	local model = Instance.new("Model")
+	model.Name = "Hero"
+	local root = newPart(model, "HumanoidRootPart", V(1, 1, 1))
+	root.Transparency = 1
+	root.Anchored = true
+	root.CFrame = Pools.PARK_CF
+	model.PrimaryPart = root
+
+	local rig = { model = model, root = root, joints = {}, rest = {}, parts = {}, hair = {}, tracks = {} }
+	local torso = newPart(model, "Torso", BODY.Torso[1])
+	rig.parts.Torso = torso
+	rig.joints.Torso = join("Motor6D", root, torso, CFrame.identity, CFrame.identity)
+	for name, spec in BODY do
+		if name ~= "Torso" then
+			local part = newPart(model, name, spec[1])
+			rig.parts[name] = part
+			rig.joints[name] = join("Motor6D", torso, part, CFrame.new(spec[2]), CFrame.new(spec[3]))
+		end
+	end
+	for name, joint in rig.joints do
+		rig.rest[name] = joint.C0
+	end
+	local head = rig.parts.Head
+	for _, side in { -0.4, 0.4 } do
+		local eye = newPart(model, "Eye", V(0.3, 0.45, 0.1))
+		eye.Color = TOKENS.eye
+		join("Weld", head, eye, CFrame.new(side, 0, -0.91), CFrame.identity)
+	end
+	for i = 1, MAX_HAIR do
+		local tuft = newPart(model, "Hair", V(1, 1, 1))
+		rig.hair[i] = { part = tuft, weld = join("Weld", head, tuft, CFrame.identity, CFrame.identity) }
+	end
+
+	local controller = Instance.new("AnimationController")
+	local animator = Instance.new("Animator")
+	animator.Parent = controller
+	controller.Parent = model
+	model.Parent = folder
+
+	for name, id in ANIMATION_IDS do
+		if id > 0 then
+			local animation = Instance.new("Animation")
+			animation.AnimationId = "rbxassetid://" .. id
+			rig.tracks[name] = animator:LoadAnimation(animation)
+		end
+	end
+	return rig
+end
+
+local function park(rig)
+	rig.pos = nil
+	rig.root.CFrame = Pools.PARK_CF
+	for _, track in rig.tracks do
+		track:Stop(0)
+	end
+end
+
+local function dress(rig, heroId)
+	if rig.heroId == heroId then
+		return
+	end
+	rig.heroId = heroId
+	local hero = Heroes[heroId]
+	local palette = if hero then hero.palette else TOKENS.plain
+	for name, part in rig.parts do
+		part.Color = Color3.fromHex(palette[BODY[name][4]])
+	end
+	local style = HAIR[hero and hero.hair] or HAIR.cap
+	for i, tuft in rig.hair do
+		local spec = style[i]
+		tuft.part.Transparency = if spec then 0 else 1
+		if spec then
+			tuft.part.Size = spec[1]
+			tuft.part.Color = Color3.fromHex(palette.accent)
+			tuft.weld.C0 = CFrame.new(spec[2])
+		end
+	end
+end
+
+local function setPose(rig, name, pose)
+	rig.joints[name].C0 = rig.rest[name] * pose
+end
+
+local function animate(rig, running, attacking, now)
+	local slashing = attacking and rig.slashAt ~= nil and now - rig.slashAt < SLASH_S
+	if attacking and (rig.slashAt == nil or now - rig.slashAt >= ATTACK_S) then
+		rig.slashAt = now
+		if rig.tracks.Slash then
+			rig.tracks.Slash:Play()
+		end
+	end
+
+	local loop = if running then rig.tracks.Run else rig.tracks.Idle
+	local other = if running then rig.tracks.Idle else rig.tracks.Run
+	if loop and not loop.IsPlaying then
+		loop:Play()
+	end
+	if other and other.IsPlaying then
+		other:Stop()
+	end
+
+	if not loop then
+		local stride = if running then math.sin(now * TOKENS.strideHz * 2 * math.pi) * TOKENS.strideRad else 0
+		setPose(rig, "Torso", CFrame.new(0, math.sin(now * TOKENS.bobHz * 2 * math.pi) * TOKENS.bobStuds, 0))
+		setPose(rig, "LeftLeg", CFrame.Angles(stride, 0, 0))
+		setPose(rig, "RightLeg", CFrame.Angles(-stride, 0, 0))
+		setPose(rig, "LeftArm", CFrame.Angles(-stride, 0, 0))
+		if not rig.tracks.Slash then
+			local swing = if slashing then (1 - (now - rig.slashAt) / SLASH_S) * TOKENS.slashRad else stride
+			setPose(rig, "RightArm", CFrame.Angles(swing, 0, 0))
+		end
+	end
+end
+
+local function rootOf(player)
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+-- Which way the player last walked, so the line stays behind them when they stop.
+local function facing(player, root)
+	local lead = leads[player]
+	if not lead then
+		lead = { dir = 1 }
+		leads[player] = lead
+	end
+	local vx = root.AssemblyLinearVelocity.X
+	if math.abs(vx) > TOKENS.turnStudsS then
+		lead.dir = math.sign(vx)
+	end
+	return lead.dir
+end
+
+local function follow(rig, root, dir, slot, dt, now)
+	local target = V(root.Position.X - dir * SPACING * slot, TOKENS.rootY, root.Position.Z)
+	local pos = rig.pos
+	if not pos or (target - pos).Magnitude > TOKENS.snapStuds then
+		pos = target
+	end
+	local nextPos = pos:Lerp(target, 1 - math.exp(-TOKENS.followRate * dt))
+	rig.pos = nextPos
+	rig.root.CFrame = CFrame.lookAlong(nextPos, V(dir, 0, 0))
+	local running = dt > 0 and (nextPos - pos).Magnitude / dt > TOKENS.runStudsS
+	animate(rig, running, root.Position.X > 0 and not running, now)
+end
+
+local function othersHidden()
+	local settings = state.Settings
+	return settings ~= nil and (settings.hideOtherHeroes == true or settings.lowGfx == true)
+end
+
+local function heroIdByUid(uid)
+	for _, owned in state.Heroes or {} do
+		if owned.uid == uid then
+			return owned.heroId
+		end
+	end
+	return nil
+end
+
+local function releaseProxy(player)
+	local rig = proxies[player]
+	if rig then
+		proxies[player] = nil
+		proxyPool.release(rig)
+	end
+end
+
+local function updateRigs(dt, now)
+	local root = rootOf(localPlayer)
+	local dir = root and facing(localPlayer, root)
+	local squad = state.Squad or {}
+	for i = 1, MAX_SQUAD do
+		local rig = own[i]
+		if root and squad[i] ~= nil then
+			dress(rig, heroIdByUid(squad[i]))
+			follow(rig, root, dir, i, dt, now)
+		elseif rig.pos then
+			park(rig)
+		end
+	end
+
+	local hidden = othersHidden()
+	for _, player in Players:GetPlayers() do
+		if player ~= localPlayer then
+			local heroId = player:GetAttribute("LeadHeroId")
+			local other = rootOf(player)
+			-- Personal lanes are private (GDD 02); the Mega-Pod lane (z away from 0) is shared.
+			local private = other and other.Position.X > 0 and math.abs(other.Position.Z) < PRIVATE_LANE_Z
+			local rig = proxies[player]
+			if hidden or not heroId or not other or private then
+				releaseProxy(player)
+			else
+				rig = rig or proxyPool.acquire()
+				if rig then
+					proxies[player] = rig
+					dress(rig, heroId)
+					follow(rig, other, facing(player, other), 1, dt, now)
+				end
+			end
+		end
+	end
+end
+
+local function createEffect()
+	local part = newPart(folder, "UltimateEffect", V(1, 1, 1))
+	part.Anchored = true
+	part.Material = Enum.Material.Neon
+	return { part = part }
+end
+
+local function cast(player)
+	local hero = Heroes[player:GetAttribute("LeadHeroId") or ""]
+	local root = rootOf(player)
+	if not hero or not root or (player ~= localPlayer and (othersHidden() or root.Position.X > 0)) then
+		return
+	end
+	local effect = effectPool.acquire()
+	if not effect then
+		return
+	end
+	local template = Economy.ultimate.templates[hero.template]
+	effect.template = hero.template
+	effect.player = player
+	effect.origin = root.Position
+	effect.age = 0
+	effect.life = template.seconds or TOKENS.sweepS
+	local reach = template.range_m or (template.move_m and Formulas.ultimateMove(hero.id)) or 0
+	effect.reach = reach * STUDS_PER_M
+	effect.part.Shape = if hero.template == "slash" or hero.template == "dash"
+		then Enum.PartType.Block
+		else Enum.PartType.Ball
+	effect.part.Color = Color3.fromHex(hero.palette.accent)
+	effects[#effects + 1] = effect
+end
+
+local function updateEffects(dt)
+	for i = #effects, 1, -1 do
+		local e = effects[i]
+		e.age += dt
+		local t = e.age / e.life
+		if t >= 1 then
+			effects[i] = effects[#effects]
+			effects[#effects] = nil
+			effectPool.release(e)
+			continue
+		end
+		local part = e.part
+		part.Transparency = t
+		if e.template == "slash" then
+			part.Size = TOKENS.slashSize
+			part.CFrame = CFrame.new(e.origin + V(e.reach * t, 0, 0)) * CFrame.Angles(0, 0, TOKENS.slashTiltRad)
+		elseif e.template == "projectile" then
+			part.Size = TOKENS.projectileSize
+			part.CFrame = CFrame.new(e.origin + V(e.reach * t, 0, 0))
+		elseif e.template == "dash" then
+			part.Size = V(math.max(TOKENS.dashMinLength, e.reach * t), TOKENS.dashHeight, TOKENS.dashDepth)
+			part.CFrame = CFrame.new(e.origin + V(e.reach * t / 2, 0, 0))
+		else
+			local root = rootOf(e.player)
+			part.Size = TOKENS.fieldSize
+			part.Transparency = TOKENS.fieldTransparency
+			part.CFrame = CFrame.new(if root then root.Position else e.origin)
+		end
+	end
+end
+
+local function buildButton()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "UltimateHud"
+	gui.ResetOnSpawn = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+
+	button = Instance.new("TextButton")
+	button.Name = "Ultimate"
+	button.AnchorPoint = Vector2.new(1, 1)
+	button.Size = UDim2.fromOffset(TOKENS.buttonPx, TOKENS.buttonPx)
+	button.BackgroundColor3 = Theme.colors.panel
+	button.AutoButtonColor = false
+	button.Text = ""
+	button.Visible = false
+	button.Parent = gui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = button
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = Theme.sizes.strokePx
+	stroke.Color = Theme.colors.stroke
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = button
+
+	fill = Instance.new("Frame")
+	fill.BackgroundColor3 = Theme.colors.buy
+	fill.AnchorPoint = Vector2.new(0, 1)
+	fill.Position = UDim2.fromScale(0, 1)
+	fill.Parent = button
+	corner:Clone().Parent = fill
+
+	label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.ZIndex = 2
+	label.Font = Theme.fonts.title
+	label.TextSize = Theme.sizes.bodyTextPx
+	label.TextColor3 = Theme.colors.text
+	label.TextStrokeTransparency = 0
+	label.TextWrapped = true
+	label.Parent = button
+
+	gui.Parent = localPlayer:WaitForChild("PlayerGui")
+	Input.bindTouchButton("Skill", button) -- Input fires the Ultimate remote on Skill
+end
+
+local function updateButton()
+	local uid = state.Squad and state.Squad[1]
+	local root = rootOf(localPlayer)
+	button.Visible = uid ~= nil and root ~= nil and root.Position.X > 0
+	if not button.Visible then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	local small = camera and math.min(camera.ViewportSize.X, camera.ViewportSize.Y) <= TOKENS.smallScreenPx
+	button.Position = if small then TOKENS.buttonPosSmall else TOKENS.buttonPosLarge
+	local charge = math.clamp(state.UltimateCharge or 0, 0, 1)
+	-- The fill is a rounded Frame; below a few percent it would draw as a sliver outside the circle.
+	fill.Size = UDim2.fromScale(1, charge)
+	fill.Visible = charge > 0.1
+	label.Text = if charge >= 1
+		then Strings.ultimates[heroIdByUid(uid)] or "Ultimate"
+		else ("%d%%"):format(math.floor(charge * 100))
+end
+
+local function watch(player)
+	player:GetAttributeChangedSignal("UltimateCastAt"):Connect(function()
+		cast(player)
+	end)
+end
+
+function SquadView.start(clientState)
+	state = clientState
+	folder = Instance.new("Folder")
+	folder.Name = "Squad"
+	folder.Parent = Workspace
+	for i = 1, MAX_SQUAD do
+		own[i] = buildRig()
+	end
+	proxyPool = Pools.new(TOKENS.proxyCount, buildRig, park)
+	effectPool = Pools.new(TOKENS.effectPoolSize, createEffect, function(e)
+		e.part.CFrame = Pools.PARK_CF
+	end)
+	buildButton()
+
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		releaseProxy(player)
+		leads[player] = nil
+	end)
+
+	RunService.Heartbeat:Connect(function(dt)
+		updateRigs(dt, os.clock())
+		updateEffects(dt)
+		updateButton()
+	end)
+end
+
+return SquadView
