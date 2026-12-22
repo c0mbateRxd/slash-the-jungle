@@ -18,9 +18,6 @@ local LiveOps = require(Server:WaitForChild("LiveOps"))
 local Telemetry = require(Server:WaitForChild("Telemetry"))
 
 local SECONDS_PER_DAY = 86400
-local STREAK_DAYS = 7
-local CODE_MAX_LEN = 32
-local PLAYTIME_POLL_S = 1
 
 local VOLUME_KEYS = { musicVol = true, sfxVol = true }
 local BOOLEAN_KEYS = { hideOtherHeroes = true, dmgNumbers = true, showAnnounce = true }
@@ -50,7 +47,8 @@ local function allow(session, key, perSecond)
 end
 
 local function feature(name)
-	local module = script.Parent:FindFirstChild(name)
+	-- The design puts Summon in the Server folder; task-added systems live in Features.
+	local module = script.Parent:FindFirstChild(name) or Server:FindFirstChild(name)
 	return if module then require(module) else nil
 end
 
@@ -62,7 +60,7 @@ local function nextStreak(streak, lastClaimUtc, nowUtc)
 		return nil
 	end
 	if lastClaimUtc > 0 and today == last + 1 then
-		return streak % STREAK_DAYS + 1
+		return streak % Economy.login.streak_days + 1
 	end
 	return 1
 end
@@ -79,7 +77,7 @@ local function claimLogin(player, session)
 	local gems = Economy.login.day_gems
 	local heroResult = nil
 	local patch = {}
-	if day == STREAK_DAYS then
+	if day == Economy.login.streak_days then
 		if data.LoginDay7HeroClaimed then
 			gems = Economy.login.day7_after_gems
 		else
@@ -117,7 +115,7 @@ end
 
 -- Pure apart from data: grants a code once per account.
 local function redeem(data, code, codes, nowUtc)
-	if type(code) ~= "string" or #code > CODE_MAX_LEN then
+	if type(code) ~= "string" or #code > Economy.limits.code_max_len then
 		return { ok = false, gems = 0, err = "invalid" }
 	end
 	local key = string.upper((string.match(code, "^%s*(.-)%s*$")))
@@ -431,7 +429,7 @@ function Meta.start()
 
 	task.spawn(function()
 		while true do
-			local dt = task.wait(PLAYTIME_POLL_S)
+			local dt = task.wait()
 			for player, session in sessions do
 				if session.profile:IsActive() then
 					tickPlaytime(player, session, dt)
