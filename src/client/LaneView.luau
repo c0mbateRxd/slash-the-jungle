@@ -48,32 +48,13 @@ local TILT_DURATION_S = 0.12
 local TILT_ANGLE_RAD = -0.22
 local ENTRY_POOL_SIZE = 512
 local BARRIER_SIZE = Vector3.new(1, 50, 16)
-local STEM_SIZE = Vector3.new(1.1, 7, 1.1)
-local LEAF_SIZE = Vector3.new(1.8, 0.45, 1.2)
-local TIP_SIZE = Vector3.new(0.75, 0.9, 0.75)
-local REGROW_SCALE = 0.65
+local VINES = Theme.vines
+local CLUMP_PARTS = #VINES.blades + 1 -- blades and the tip
+local VINE_POOL_SIZE = VINES.maxPooledParts - VINES.debrisCount - 1 -- 1 = sweep
 local WHITE = Color3.new(1, 1, 1)
-local WAVE_POOL_SIZE = 8
-local HANGING_POOL_SIZE = 8
-local POD_POOL_SIZE = 8
-local WAVE_SIZE = Vector3.new(2, THORN_HEIGHT_STUDS, 4)
-local WAVE_WARN_SIZE = Vector3.new(1.5, 0.4, 4)
-local HANGING_SIZE = Vector3.new(HANGING_HALF_WIDTH_M * 2 * STUDS_PER_M, 5, 3)
-local POD_SIZE = Vector3.new(2.4, 2.4, 2.4)
-local WAVE_COLOR = Color3.fromHex("#FF3755")
-local WAVE_WARN_COLOR = Color3.fromHex("#FF821E")
-local HANGING_COLOR = Color3.fromHex("#FF821E")
-local POD_COLOR = Color3.fromHex("#3CE1FF")
-
--- Boss pieces: offset from the wall face (studs, +x is behind the wall), size, zone color.
-local BOSS_PIECES = {
-	{ offset = Vector3.new(3, 5, 0), size = Vector3.new(6, 10, 4), color = "vines" },
-	{ offset = Vector3.new(2.5, 12, 0), size = Vector3.new(5, 4, 4), color = "ground" },
-	{ offset = Vector3.new(1, 15, 0), size = Vector3.new(1, 3, 1), color = "accent" },
-	{ offset = Vector3.new(4, 15, 0), size = Vector3.new(1, 3, 1), color = "accent" },
-	{ offset = Vector3.new(0.5, 8, -2), size = Vector3.new(2, 7, 1.5), color = "ground" },
-}
-local WEAK_SIZE = Vector3.new(1.6, 1.6, 1.6)
+local LOOK = Theme.hazardsLook
+local WARN_SIZE = LOOK.warnSize
+local SHADOW_SIZE = Vector3.new(HANGING_HALF_WIDTH_M * 2 * STUDS_PER_M, LOOK.shadowHeight, LOOK.shadowDepth)
 
 local ZONE_COLORS = {}
 for z = 1, MAX_ZONES do
@@ -91,7 +72,7 @@ local LaneView = {}
 local bossKillEvent = Instance.new("BindableEvent")
 LaneView.onBossKill = bossKillEvent.Event
 
-local bossParts = table.create(#BOSS_PIECES)
+local bossGroup = nil
 local weakPart = nil
 local shownBossZone = 0
 local shownWeakOpen = nil
@@ -121,6 +102,11 @@ local combatParams = {
 }
 
 local partPool = nil
+local debris = table.create(VINES.debrisCount)
+local nextDebris = 1
+local sweepPart = nil
+local sweepT = VINES.sweepS
+local sweepX = 0
 local wavePool = nil
 local warnPool = nil
 local hangingPool = nil
@@ -178,7 +164,7 @@ local function createVinePart(index)
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Material = Enum.Material.SmoothPlastic
-	p.Size = STEM_SIZE
+	p.Size = VINES.tipSize
 	p.CFrame = Pools.PARK_CF
 	p.Parent = vineFolder
 	return p
@@ -200,6 +186,39 @@ local function createDecorPart(name, size, material, color)
 	p.CFrame = Pools.PARK_CF
 	p.Parent = vineFolder
 	return p
+end
+
+-- A group is one pooled prop made of several Parts (pieces from Theme.hazardsLook).
+local function createGroup(name, pieces)
+	local group = { parts = table.create(#pieces), offsets = table.create(#pieces) }
+	for i, piece in pieces do
+		local color = if type(piece.color) == "string" then WHITE else piece.color
+		local material = if piece.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		local p = createDecorPart(name .. "_" .. i, piece.size, material, color)
+		if piece.ball then
+			p.Shape = Enum.PartType.Ball
+			p.Size = piece.size
+		end
+		local a = piece.angles
+		group.parts[i] = p
+		group.offsets[i] = CFrame.new(piece.pos) * CFrame.Angles(a.X, a.Y, a.Z)
+	end
+	return group
+end
+
+local function placeGroup(group, origin)
+	for i, p in group.parts do
+		p.CFrame = origin * group.offsets[i]
+	end
+end
+
+local function parkGroup(group)
+	for _, p in group.parts do
+		p.CFrame = Pools.PARK_CF
+	end
+	if group.shadow then
+		group.shadow.CFrame = Pools.PARK_CF
+	end
 end
 
 local function podXAt(index)
@@ -241,15 +260,12 @@ local function clearHazardsAndPods()
 end
 
 local function releaseSlot(slot)
-	if slot.stem then
-		partPool.release(slot.stem)
-		partPool.release(slot.leaf)
-		partPool.release(slot.tip)
-		slot.stem = nil
-		slot.leaf = nil
-		slot.tip = nil
+	for i = #slot.parts, 1, -1 do
+		partPool.release(slot.parts[i])
+		slot.parts[i] = nil
 	end
 	slot.col = 0
+	slot.stubble = false
 	slot.regrown = false
 	slot.tilted = false
 end
@@ -293,87 +309,179 @@ local function getEffectiveZoneCleared()
 	return zc
 end
 
-local function positionCluster(slot, col, entry, isTilted)
-	local stem = slot.stem
-	local leaf = slot.leaf
-	local tip = slot.tip
-	if not stem then
-		return
+local function bladeHeight(col, i, regrown)
+	local step = (col * 7 + i * 5) % VINES.heightSteps
+	local h = VINES.minHeight + (VINES.maxHeight - VINES.minHeight) * step / (VINES.heightSteps - 1)
+	return if regrown then h * VINES.regrowScale else h
+end
+
+local function bladeBaseCf(col, blade, tilt)
+	local x = (col - 0.5 + blade.x) * STUDS_PER_M
+	return CFrame.new(x, GROUND_Y, blade.z) * CFrame.Angles(0, 0, blade.lean + tilt)
+end
+
+local function bladeColor(colors, i)
+	return if i % 2 == 0 then colors.ground else colors.vines
+end
+
+local function rand(range)
+	return range.Min + math.random() * (range.Max - range.Min)
+end
+
+-- Throws the sliced top of every blade. The ring overwrites the oldest piece when all are in the air.
+local function sliceTops(col, regrown)
+	local colors = ZONE_COLORS[Formulas.zoneAt(col)] or ZONE_COLORS[1]
+	for i, blade in VINES.blades do
+		local d = debris[nextDebris]
+		if not d then
+			return
+		end
+		nextDebris = nextDebris % #debris + 1
+
+		local h = bladeHeight(col, i, regrown)
+		local cut = h * VINES.debrisHeightFrac
+		local pos = (bladeBaseCf(col, blade, 0) * CFrame.new(0, h - cut * 0.5, 0)).Position
+		d.x, d.y, d.z = pos.X, pos.Y, pos.Z
+		d.vx = -rand(VINES.debrisBackStudsS)
+		d.vy = rand(VINES.debrisUpStudsS)
+		d.spin = rand(VINES.debrisSpinRadS)
+		d.angle = blade.lean
+		d.life = rand(VINES.debrisLifeS)
+		d.part.Size = Vector3.new(VINES.bladeWidth, cut, VINES.bladeDepth)
+		d.part.Color = bladeColor(colors, i)
+		d.part.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, d.angle)
+	end
+end
+
+local function startSweep(leftM, widthM)
+	sweepT = 0
+	sweepX = (leftM + widthM * 0.5) * STUDS_PER_M
+	sweepPart.Size = Vector3.new(widthM * STUDS_PER_M, VINES.sweepThickness, VINES.sweepDepth)
+end
+
+local function updateEffects(dt)
+	for _, d in debris do
+		if d.life > 0 then
+			d.life -= dt
+			if d.life <= 0 then
+				d.part.CFrame = Pools.PARK_CF
+			else
+				d.vy -= VINES.debrisGravityStudsS2 * dt
+				d.x += d.vx * dt
+				d.y += d.vy * dt
+				d.angle += d.spin * dt
+				d.part.CFrame = CFrame.new(d.x, d.y, d.z) * CFrame.Angles(0, 0, d.angle)
+			end
+		end
 	end
 
+	if sweepT < VINES.sweepS then
+		sweepT += dt
+		if sweepT >= VINES.sweepS then
+			sweepPart.CFrame = Pools.PARK_CF
+		else
+			local a = sweepT / VINES.sweepS
+			local y = VINES.sweepFromY + (VINES.sweepToY - VINES.sweepFromY) * a
+			sweepPart.Transparency = a
+			sweepPart.CFrame = CFrame.new(sweepX, GROUND_Y + y, VINES.sweepZ)
+				* CFrame.Angles(0, 0, VINES.sweepAngleRad * (1 - 2 * a))
+		end
+	end
+end
+
+local function positionCluster(slot, col, entry, isTilted, stubble)
 	local regrown = entry ~= nil and entry.regrown == true
-	local needsAppearance = slot.col ~= col or slot.regrown ~= regrown
+	local needsAppearance = slot.col ~= col or slot.regrown ~= regrown or slot.stubble ~= stubble
 	local needsPose = needsAppearance or isTilted or slot.tilted
 
-	if not needsAppearance and not needsPose then
+	if not needsPose then
 		return
 	end
 
-	local scale = if regrown then REGROW_SCALE else 1
-	local hVar = ((col * 7) % 5) * 0.35
-	local stemH = (STEM_SIZE.Y + hVar) * scale
+	local parts = slot.parts
+	local colors = ZONE_COLORS[Formulas.zoneAt(col)] or ZONE_COLORS[1]
 
-	if needsAppearance then
-		local zone = Formulas.zoneAt(col)
-		local colors = ZONE_COLORS[zone] or ZONE_COLORS[1]
-		local depthFrac = ((col - 1) % ZONE_LENGTH_M) / ZONE_LENGTH_M
-
-		stem.Size = Vector3.new(STEM_SIZE.X, stemH, STEM_SIZE.Z)
-		stem.Material = Enum.Material.SmoothPlastic
-		stem.Color = colors.vines
-
-		leaf.Size = LEAF_SIZE
-		leaf.Material = Enum.Material.SmoothPlastic
-		leaf.Color = colors.ground
-
-		tip.Size = TIP_SIZE
-		tip.Material = Enum.Material.Neon
-		tip.Color = colors.accent:Lerp(WHITE, 0.15 + 0.45 * depthFrac)
-
-		slot.col = col
-		slot.regrown = regrown
-	end
-
-	if needsPose then
-		local centerX = (col - 0.5) * STUDS_PER_M
+	if stubble then
+		local p = parts[1]
+		p.Size = Vector3.new(STUDS_PER_M * VINES.stubbleWidthFrac, VINES.stubbleHeight, VINES.stubbleDepth)
+		p.Material = Enum.Material.SmoothPlastic
+		p.Color = colors.vines:Lerp(colors.ground, VINES.stubbleGroundBlend)
+		p.CFrame = CFrame.new((col - 0.5) * STUDS_PER_M, GROUND_Y + VINES.stubbleHeight * 0.5, 0)
+	else
 		local tilt = if isTilted then TILT_ANGLE_RAD else 0
-		local baseCf = CFrame.new(centerX, GROUND_Y, 0) * CFrame.Angles(0, 0, tilt)
-		local leafSide = if col % 2 == 0 then 1 else -1
+		local tallest, tallestCf = 0, nil
+		for i, blade in VINES.blades do
+			local p = parts[i]
+			local h = bladeHeight(col, i, regrown)
+			local baseCf = bladeBaseCf(col, blade, tilt)
+			if needsAppearance then
+				p.Size = Vector3.new(VINES.bladeWidth, h, VINES.bladeDepth)
+				p.Material = Enum.Material.SmoothPlastic
+				p.Color = bladeColor(colors, i)
+			end
+			p.CFrame = baseCf * CFrame.new(0, h * 0.5, 0)
+			if h > tallest then
+				tallest, tallestCf = h, baseCf
+			end
+		end
 
-		stem.CFrame = baseCf * CFrame.new(0, stemH * 0.5, 0)
-		leaf.CFrame = baseCf * CFrame.new(leafSide * 0.65, stemH * 0.72, 0) * CFrame.Angles(0, 0, leafSide * 0.45)
-		tip.CFrame = baseCf * CFrame.new(0, stemH + TIP_SIZE.Y * 0.35, 0)
-		slot.tilted = isTilted
+		local tip = parts[CLUMP_PARTS]
+		if needsAppearance then
+			local depthFrac = ((col - 1) % ZONE_LENGTH_M) / ZONE_LENGTH_M
+			tip.Size = VINES.tipSize
+			tip.Material = Enum.Material.Neon
+			tip.Color = colors.accent:Lerp(WHITE, VINES.tipWhiten + VINES.tipDepthWhiten * depthFrac)
+		end
+		tip.CFrame = tallestCf * CFrame.new(0, tallest + VINES.tipSize.Y * 0.5, 0)
 	end
+
+	slot.col = col
+	slot.stubble = stubble
+	slot.regrown = regrown
+	slot.tilted = isTilted
 end
 
 local function updateWindow(playerX, serverNow, now)
 	local minCol = math.max(1, math.floor(playerX) - 10)
 	local maxCol = minCol + WINDOW_M - 1
 
-	for col = minCol, maxCol do
-		local slotIdx = ((col - 1) % WINDOW_M) + 1
-		local slot = slots[slotIdx]
-		if slot.col ~= 0 and slot.col ~= col then
+	-- Free the columns that left the window first, so their parts can be reused this frame.
+	for _, slot in slots do
+		if slot.col ~= 0 and (slot.col < minCol or slot.col > maxCol) then
 			releaseSlot(slot)
 		end
+	end
 
+	for col = minCol, maxCol do
+		local slot = slots[((col - 1) % WINDOW_M) + 1]
 		local entry = refreshColumnRegrowth(col, serverNow)
 		local showTilt = entry ~= nil and entry.tiltUntil > 0 and now < entry.tiltUntil
-		if entry == nil or not entry.dead or showTilt then
-			if not slot.stem then
-				slot.stem = partPool.acquire()
-				slot.leaf = partPool.acquire()
-				slot.tip = partPool.acquire()
-				slot.col = 0
-				slot.regrown = false
-				slot.tilted = false
+		local stubble = entry ~= nil and entry.dead and not showTilt
+		local need = if stubble then 1 else CLUMP_PARTS
+
+		if #slot.parts ~= need then
+			-- A standing clump we are still showing just died: slice it.
+			if stubble and slot.col == col then
+				sliceTops(col, slot.regrown)
 			end
-			if slot.stem then
-				positionCluster(slot, col, entry, showTilt)
-			end
-		elseif slot.stem then
 			releaseSlot(slot)
+			-- Out of parts: take them from the farthest (off-screen) columns, never from a nearer one.
+			local far = maxCol
+			while partPool.available() < need and far > col do
+				local other = slots[((far - 1) % WINDOW_M) + 1]
+				if other.col == far then
+					releaseSlot(other)
+				end
+				far -= 1
+			end
+			if partPool.available() >= need then
+				for i = 1, need do
+					slot.parts[i] = partPool.acquire()
+				end
+			end
+		end
+		if #slot.parts > 0 then
+			positionCluster(slot, col, entry, showTilt, stubble)
 		end
 	end
 end
@@ -428,14 +536,16 @@ local function updateBoss(serverNow)
 	if zone ~= shownBossZone then
 		shownBossZone = zone
 		shownWeakOpen = nil
-		for i, piece in BOSS_PIECES do
-			local part = bossParts[i]
-			if zone == 0 then
-				part.CFrame = Pools.PARK_CF
-			else
-				part.Color = ZONE_COLORS[zone][piece.color]
-				part.CFrame = CFrame.new(Vector3.new(wallX, GROUND_Y, 0) + piece.offset)
+		weakPart.CFrame = Pools.PARK_CF
+		if zone == 0 then
+			parkGroup(bossGroup)
+		else
+			for i, piece in LOOK.boss do
+				if type(piece.color) == "string" then
+					bossGroup.parts[i].Color = ZONE_COLORS[zone][piece.color]
+				end
 			end
+			placeGroup(bossGroup, CFrame.new(wallX, GROUND_Y, 0))
 		end
 	end
 
@@ -455,6 +565,9 @@ local function updateBoss(serverNow)
 		weakPart.Color = if open then WHITE else ZONE_COLORS[zone].accent
 		weakPart.CFrame = CFrame.new(wallX, GROUND_Y + WEAK_HEIGHT_STUDS, 0)
 	end
+	local amp = if open then LOOK.bulbPulseOpen else LOOK.bulbPulseClosed
+	local d = LOOK.bulbDiameter * (1 + amp * math.sin(serverNow * LOOK.bulbPulseRadS))
+	weakPart.Size = Vector3.new(d, d, d)
 end
 
 local function findHeroByUid(heroes, uid)
@@ -514,7 +627,7 @@ local function syncCombatParams(serverNow)
 end
 
 local function columnFxPos(idx)
-	return Vector3.new((idx - 0.5) * STUDS_PER_M, GROUND_Y + STEM_SIZE.Y * Theme.fx.columnFxHeightFrac, 0)
+	return Vector3.new((idx - 0.5) * STUDS_PER_M, GROUND_Y + VINES.maxHeight * Theme.fx.columnFxHeightFrac, 0)
 end
 
 local function bossFxPos(zone)
@@ -523,6 +636,15 @@ end
 
 local function zoneColor(zone)
 	return (ZONE_COLORS[zone] or ZONE_COLORS[1]).vines
+end
+
+local function bossDeathBurst(zone)
+	local colors = ZONE_COLORS[zone] or ZONE_COLORS[1]
+	local foot = Vector3.new(zone * ZONE_LENGTH_M * STUDS_PER_M, GROUND_Y, 0)
+	for i, offset in LOOK.deathBursts do
+		Fx.burst(foot + offset, if i % 2 == 0 then colors.accent else colors.vines, true)
+	end
+	Fx.impact("slam")
 end
 
 local function predictSwing(frontIndex, serverNow, now, autoOn)
@@ -667,6 +789,9 @@ local function applyDeltaItem(delta, serverNow, now)
 	if frac <= 0 then
 		entry.dead = true
 		if idx < 0 then
+			if not wasDead then
+				bossDeathBurst(-idx)
+			end
 			bossKillEvent:Fire(-idx)
 		end
 		if idx > 0 then
@@ -715,7 +840,7 @@ local function onHazard(payload)
 	})
 end
 
-local function updateWaves(serverNow)
+local function updateWaves(playerX, serverNow)
 	if not wavePool or not warnPool then
 		return
 	end
@@ -726,7 +851,9 @@ local function updateWaves(serverNow)
 				w.warnPart = warnPool.acquire()
 			end
 			if w.warnPart then
-				w.warnPart.CFrame = CFrame.new(w.spawnX * STUDS_PER_M, GROUND_Y + WAVE_WARN_SIZE.Y * 0.5, 0)
+				local lit = math.floor(serverNow * LOOK.warnFlashHz) % 2 == 0
+				w.warnPart.Transparency = if lit then 0 else LOOK.warnDimTransparency
+				w.warnPart.CFrame = CFrame.new(w.spawnX * STUDS_PER_M, GROUND_Y + WARN_SIZE.Y * 0.5, 0)
 			end
 		else
 			if w.warnPart then
@@ -741,11 +868,20 @@ local function updateWaves(serverNow)
 				end
 				table.remove(activeWaves, i)
 			else
-				if not w.wavePart then
-					w.wavePart = wavePool.acquire()
-				end
-				if w.wavePart then
-					w.wavePart.CFrame = CFrame.new(w.x * STUDS_PER_M, GROUND_Y + THORN_HEIGHT_STUDS * 0.5, 0)
+				if w.x < playerX - LOOK.waveCullBehindM then
+					wavePool.release(w.wavePart)
+					w.wavePart = nil
+				else
+					if not w.wavePart then
+						w.wavePart = wavePool.acquire()
+					end
+					if w.wavePart then
+						-- Rolling without slipping, moving -x.
+						local radius = THORN_HEIGHT_STUDS * 0.5
+						local angle = (w.spawnX - w.x) * STUDS_PER_M / radius
+						local center = CFrame.new(w.x * STUDS_PER_M, GROUND_Y + radius, 0)
+						placeGroup(w.wavePart, center * CFrame.Angles(0, 0, angle))
+					end
 				end
 			end
 		end
@@ -774,11 +910,15 @@ local function updateHangings(playerX)
 			p = hangingPool.acquire()
 			if p then
 				activeHangings[n] = p
+				local x = hangingXAt(n) * STUDS_PER_M
+				p.shadow.CFrame = CFrame.new(x, GROUND_Y + SHADOW_SIZE.Y * 0.5, 0)
 			end
 		end
 		if p then
 			local hx = hangingXAt(n)
-			p.CFrame = CFrame.new(hx * STUDS_PER_M, GROUND_Y + HANGING_HEIGHT_STUDS + HANGING_SIZE.Y * 0.5, 0)
+			local sway = math.sin(os.clock() * LOOK.hangingSwayRadS + n) * LOOK.hangingSwayRad
+			local pivot = CFrame.new(hx * STUDS_PER_M, GROUND_Y + HANGING_HEIGHT_STUDS + LOOK.hangingPivotY, 0)
+			placeGroup(p, pivot * CFrame.Angles(0, 0, sway) * CFrame.new(0, -LOOK.hangingPivotY, 0))
 		end
 	end
 end
@@ -799,7 +939,7 @@ local function updatePods(playerX, serverX, isAirborne, now)
 		end
 	end
 
-	local bob = math.sin(now * 3) * 0.35
+	local bob = math.sin(now * LOOK.gemBobRadS) * LOOK.gemBobStuds
 	for k = firstK, lastK do
 		if not collectedPods[k] then
 			local p = activePods[k]
@@ -811,8 +951,8 @@ local function updatePods(playerX, serverX, isAirborne, now)
 			end
 			if p then
 				local px = podXAt(k)
-				p.CFrame = CFrame.new(px * STUDS_PER_M, GROUND_Y + POD_HEIGHT_STUDS + POD_SIZE.Y * 0.5 + bob, 0)
-					* CFrame.Angles(0, now * 1.5, math.rad(45))
+				local center = CFrame.new(px * STUDS_PER_M, GROUND_Y + POD_HEIGHT_STUDS + LOOK.gemCenterY + bob, 0)
+				placeGroup(p, center * CFrame.Angles(0, now * LOOK.gemSpinRadS, 0))
 			end
 		end
 	end
@@ -823,6 +963,8 @@ local function updatePods(playerX, serverX, isAirborne, now)
 			local px = podXAt(nearestK)
 			if math.abs(px - playerX) <= POD_REACH_M then
 				collectedPods[nearestK] = true
+				local center = Vector3.new(px * STUDS_PER_M, GROUND_Y + POD_HEIGHT_STUDS + LOOK.gemCenterY, 0)
+				Fx.burst(center, LOOK.gemColor, true)
 				if activePods[nearestK] then
 					podPool.release(activePods[nearestK])
 					activePods[nearestK] = nil
@@ -833,7 +975,8 @@ local function updatePods(playerX, serverX, isAirborne, now)
 	end
 end
 
-local function onHeartbeat()
+local function onHeartbeat(dt)
+	updateEffects(dt)
 	local now = os.clock()
 	local serverNow = Workspace:GetServerTimeNow()
 
@@ -892,7 +1035,7 @@ local function onHeartbeat()
 	updateWindow(playerX, serverNow, now)
 	updateBarrier(playerX, serverNow)
 	updateBoss(serverNow)
-	updateWaves(serverNow)
+	updateWaves(playerX, serverNow)
 	updateHangings(playerX)
 	updatePods(playerX, serverX, isAirborne, now)
 
@@ -907,6 +1050,9 @@ local function onHeartbeat()
 			local target = findSwingTarget(playerX, rootPart, humanoid, serverNow, autoOn)
 			if target then
 				lastSwingAt = now
+				local width = Formulas.cutWidth((upgrades and upgrades.blade) or 0)
+				-- A boss swing sweeps the ground just in front of its wall.
+				startSweep(if target < 0 then -target * ZONE_LENGTH_M - width else target - 1, width)
 				if target < 0 then
 					Fx.impact("cut")
 					Fx.sound("boss_hit") -- silent until Config/Sounds gets a boss_hit asset
@@ -941,25 +1087,34 @@ function LaneView.start(state)
 	end
 
 	if not partPool then
-		partPool = Pools.new(WINDOW_M * 3, createVinePart, Pools.parkPart)
+		partPool = Pools.new(VINE_POOL_SIZE, createVinePart, Pools.parkPart)
 		for i = 1, WINDOW_M do
-			slots[i] = { col = 0, stem = nil, leaf = nil, tip = nil, regrown = false, tilted = false }
+			slots[i] = { col = 0, parts = table.create(CLUMP_PARTS), stubble = false, regrown = false, tilted = false }
 		end
+		for i = 1, VINES.debrisCount do
+			local part = createDecorPart("VineDebris" .. tostring(i), VINES.tipSize, Enum.Material.SmoothPlastic, WHITE)
+			debris[i] = { part = part, life = 0, x = 0, y = 0, z = 0, vx = 0, vy = 0, angle = 0, spin = 0 }
+		end
+		sweepPart = createDecorPart("VineSweep", VINES.tipSize, Enum.Material.Neon, VINES.sweepColor)
 	end
 
 	if not wavePool then
-		wavePool = Pools.new(WAVE_POOL_SIZE, function(i)
-			return createDecorPart("ThornWave" .. tostring(i), WAVE_SIZE, Enum.Material.Neon, WAVE_COLOR)
+		wavePool = Pools.new(LOOK.wavePool, function(i)
+			return createGroup("ThornWave" .. tostring(i), LOOK.wave)
+		end, parkGroup)
+		warnPool = Pools.new(LOOK.wavePool, function(i)
+			return createDecorPart("ThornWarn" .. tostring(i), WARN_SIZE, Enum.Material.Neon, LOOK.warnColor)
 		end, Pools.parkPart)
-		warnPool = Pools.new(WAVE_POOL_SIZE, function(i)
-			return createDecorPart("ThornWarn" .. tostring(i), WAVE_WARN_SIZE, Enum.Material.Neon, WAVE_WARN_COLOR)
-		end, Pools.parkPart)
-		hangingPool = Pools.new(HANGING_POOL_SIZE, function(i)
-			return createDecorPart("HangingThorn" .. tostring(i), HANGING_SIZE, Enum.Material.Neon, HANGING_COLOR)
-		end, Pools.parkPart)
-		podPool = Pools.new(POD_POOL_SIZE, function(i)
-			return createDecorPart("GemPod" .. tostring(i), POD_SIZE, Enum.Material.Neon, POD_COLOR)
-		end, Pools.parkPart)
+		hangingPool = Pools.new(LOOK.hangingPool, function(i)
+			local group = createGroup("HangingThorn" .. tostring(i), LOOK.hanging)
+			local name = "ThornShadow" .. tostring(i)
+			group.shadow = createDecorPart(name, SHADOW_SIZE, Enum.Material.SmoothPlastic, LOOK.shadowColor)
+			group.shadow.Transparency = LOOK.shadowTransparency
+			return group
+		end, parkGroup)
+		podPool = Pools.new(LOOK.gemPool, function(i)
+			return createGroup("GemPod" .. tostring(i), LOOK.gem)
+		end, parkGroup)
 	end
 
 	if not barrierPart then
@@ -977,10 +1132,9 @@ function LaneView.start(state)
 	end
 
 	if not weakPart then
-		for i, piece in BOSS_PIECES do
-			bossParts[i] = createDecorPart("Boss" .. tostring(i), piece.size, Enum.Material.SmoothPlastic, WHITE)
-		end
-		weakPart = createDecorPart("BossWeakPoint", WEAK_SIZE, Enum.Material.Neon, WHITE)
+		bossGroup = createGroup("Boss", LOOK.boss)
+		local d = LOOK.bulbDiameter
+		weakPart = createDecorPart("BossWeakPoint", Vector3.new(d, d, d), Enum.Material.Neon, WHITE)
 		weakPart.Shape = Enum.PartType.Ball
 	end
 
@@ -998,6 +1152,17 @@ function LaneView.selfTest()
 		assert(ZONE_COLORS[z] ~= nil, "LaneView.selfTest: missing zone colors for " .. tostring(z))
 	end
 	assert(type(LaneView.start) == "function", "LaneView.selfTest: missing start")
+	assert(#LOOK.boss + 1 <= LOOK.bossMaxParts, "LaneView.selfTest: boss part budget")
+	for _, pieces in { LOOK.wave, LOOK.hanging, LOOK.gem, LOOK.boss } do
+		for _, piece in pieces do
+			assert(math.abs(piece.pos.Z) + piece.size.Z * 0.5 <= 2, "LaneView.selfTest: prop in front of the lane")
+		end
+	end
+	assert(VINE_POOL_SIZE + VINES.debrisCount + 1 <= VINES.maxPooledParts, "LaneView.selfTest: part budget")
+	for col = 1, VINES.heightSteps do
+		local h = bladeHeight(col, 1, false)
+		assert(h >= VINES.minHeight and h <= VINES.maxHeight, "LaneView.selfTest: blade height range")
+	end
 	assert(isWeakOpen(100, 101) and not isWeakOpen(100, 103), "LaneView.selfTest: weak point window")
 	assert(podXAt(1) == 10 and podXAt(2) == 25, "LaneView.selfTest: pod positions")
 	assert(hangingXAt(0) == 112 and hangingXAt(1) == 132, "LaneView.selfTest: hanging thorn positions")

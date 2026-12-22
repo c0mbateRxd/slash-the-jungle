@@ -16,6 +16,7 @@ local SummonOdds = require(Shared:WaitForChild("SummonOdds"))
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Theme = require(Client:WaitForChild("Theme"))
+local Style = require(Client:WaitForChild("Style"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 
 local LAYOUT = {
@@ -108,11 +109,11 @@ local function renderOdds(state)
 		line(("%s %s"):format(Strings.rarities[rarity], SummonPanel.percent(chance)), Theme.colors.rarity[name], Theme.fonts.title)
 		for _, id in ids do
 			if Heroes[id].rarity == rarity then
-				line(("   %s %s"):format(Heroes[id].name, SummonPanel.percent(shares[id])), Theme.colors.mutedText)
+				line(("   %s %s"):format(Heroes[id].name, SummonPanel.percent(shares[id])), Style.colors.mutedText)
 			end
 		end
 	end
-	line("Odds are rounded.", Theme.colors.mutedText)
+	line("Odds are rounded.", Style.colors.mutedText)
 end
 
 local function refreshButtons(state)
@@ -122,7 +123,7 @@ local function refreshButtons(state)
 		-- Fail closed: Crystals are hidden unless the server said the player is not restricted.
 		entry.button.Visible = entry.currency.key ~= "crystals" or state.restricted == false
 		local affordable = (state[entry.currency.stateKey] or 0) >= Economy.summon_cost * entry.count
-		HubMenu.setEnabled(entry.button, affordable and not busy, Theme.colors.buy)
+		HubMenu.setEnabled(entry.button, affordable and not busy, Style.colors.primary)
 	end
 end
 
@@ -170,21 +171,12 @@ local function addCard(parent, result, animate)
 	end
 
 	local card = Instance.new("TextLabel")
-	card.BackgroundColor3 = Theme.colors.card
-	card.Font = Theme.fonts.body
-	card.TextSize = Theme.sizes.bodyTextPx
-	card.TextColor3 = Theme.colors.text
+	Style.text(card, "body")
 	card.TextWrapped = true
 	card.Text = table.concat(lines, "\n")
 	card.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, Theme.sizes.panelCornerPx)
-	corner.Parent = card
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Theme.colors.rarity[row[1]] or Theme.colors.text
-	stroke.Thickness = Theme.sizes.strokePx
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = card
+	Style.card(card)
+	Style.stroke(card, Theme.colors.rarity[row[1]] or Style.colors.text)
 
 	if animate then
 		local scale = Instance.new("UIScale")
@@ -220,7 +212,7 @@ local function showNextReveal()
 			addCard(list, result, not skipAll and result.rarity >= skipBelow)
 		end
 
-		local ok = HubMenu.button(frame, "OK", Theme.colors.buy, LAYOUT.buttonColumnPx, height)
+		local ok = HubMenu.button(frame, "OK", Style.colors.primary, LAYOUT.buttonColumnPx, height)
 		ok.AnchorPoint = Vector2.new(0.5, 1)
 		ok.Position = UDim2.fromScale(0.5, 1)
 		ok.Activated:Connect(function()
@@ -246,7 +238,7 @@ local function build()
 	for row, currency in CURRENCIES do
 		for col, count in COUNTS do
 			local text = ("×%d\n%d %s"):format(count, Economy.summon_cost * count, currency.name)
-			local button = HubMenu.button(column, text, Theme.colors.buy, LAYOUT.buttonWidthPx, Theme.sizes.minTouchPx)
+			local button = HubMenu.button(column, text, Style.colors.primary, LAYOUT.buttonWidthPx, Theme.sizes.minTouchPx)
 			button.Position = UDim2.fromOffset((col - 1) * (LAYOUT.buttonWidthPx + Theme.sizes.gapPx), (row - 1) * rowStep)
 			button.Activated:Connect(function()
 				if button.Active then
@@ -257,7 +249,7 @@ local function build()
 		end
 	end
 
-	status = HubMenu.label(column, "", Theme.colors.coins)
+	status = HubMenu.label(column, "", Style.colors.coins)
 	status.Position = UDim2.fromOffset(0, #CURRENCIES * rowStep)
 end
 

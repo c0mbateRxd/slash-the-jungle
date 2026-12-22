@@ -30,7 +30,11 @@ local function show(player)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local button = Instance.new("TextButton")
-	button.Position = UDim2.fromOffset(Theme.sizes.paddingPx, Theme.sizes.topBarHeightPx + 2 * Theme.sizes.gapPx)
+	-- Below the Auto chip (Autopilot sits at topBar + 2 * padding), so the two never share a tap target.
+	button.Position = UDim2.fromOffset(
+		Theme.sizes.paddingPx,
+		Theme.sizes.topBarHeightPx + 2 * Theme.sizes.paddingPx + Theme.sizes.minTouchPx + Theme.sizes.gapPx
+	)
 	button.Size = UDim2.fromOffset(LAYOUT.widthPx, Theme.sizes.minTouchPx)
 	button.BackgroundColor3 = Theme.colors.buy
 	button.Font = Theme.fonts.title

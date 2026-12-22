@@ -125,15 +125,46 @@ Theme.fx = {
 	anchorSize = Vector3.new(0.2, 0.2, 0.2),
 	orbsPerKill = 3,
 	orbPoolSize = 36,
-	orbArcDeg = 30,
-	orbArcCenterDeg = 90, -- straight up
-	columnFxHeightFrac = 0.6, -- of the vine stem height
-	orbArcRadiusStuds = 2.5,
-	orbAccelStudsS2 = 50,
-	orbBobS = 0.25,
-	orbBobStuds = 0.4,
-	orbReachStuds = 1.5,
-	orbSize = Vector3.new(0.6, 0.6, 0.6),
+	columnFxHeightFrac = 0.6, -- of the tallest vine blade
+	-- Coins fly on screen, from the cut column to the HUD coin counter.
+	coinPx = 18,
+	coinStrokePx = 2,
+	coinFlightS = NumberRange.new(0.35, 0.5),
+	coinArcPx = 90, -- height of the arc above the straight path
+	coinSpreadPx = 60, -- sideways spread between coins of one kill
+	coinsPerS = 8, -- above this, kills merge into one bigger coin
+	coinBatchScale = 1.6,
+	bankCoins = 16,
+	bankStaggerS = 0.02,
+	bankArcPx = 160,
+	bankSpreadPx = 260,
+	bankRollS = 0.8,
+	-- Upgrade purchase: sparkle burst and card punch.
+	sparklePoolSize = 24,
+	sparklesPerBuy = 12,
+	sparklePx = 10,
+	sparkleS = 0.45,
+	sparkleDistancePx = NumberRange.new(40, 90),
+	cardPunchS = 0.25,
+	cardPunchScale = 0.08,
+	-- Boss hit: a small white flash on the weak point and a low shake.
+	bossShakeStuds = 0.45,
+	bossShakeS = 0.1,
+	bossFlashS = 0.08,
+	bossFlashStuds = 2,
+	bossFlashZ = 1, -- front face at z = 2, the side camera limit
+	bossFlashTransparency = 0.25,
+	-- Coins: arc control point for the bezier (0.25 = 25% from start toward HUD).
+	coinArcControl = 0.25,
+	-- Bank payout: arc spread multiplier range.
+	bankArcSpreadMin = 0.4,
+	bankArcSpreadMax = 1,
+	-- Sparkle: diamond rotation.
+	sparkleRotation = 45,
+	-- Low Spore: red screen edges, slow pulse (static under reduced motion).
+	vignetteDepthScale = 0.16,
+	vignettePulseHz = 1,
+	vignetteTransparency = NumberRange.new(0.45, 0.75),
 	dmgPoolSize = 24,
 	dmgTextPx = 18,
 	dmgFloatStudsS = 1.5,
@@ -142,7 +173,198 @@ Theme.fx = {
 	dmgBladeScale = 0.04, -- per Blade level
 	dmgBladeScaleMax = 0.4,
 	dmgMaxDistanceStuds = 60,
-	dmgGuiSize = UDim2.fromOffset(120, 36),
+	dmgGuiSize = UDim2.fromOffset(180, 64),
+	dmgPopFrom = 0.4,
+	dmgPopPeak = 1.3,
+	critPopPeak = 1.6,
+	dmgPopInS = 0.08,
+	dmgPopOutS = 0.1,
+	dmgFadeStartS = 0.35,
+	critFlashS = 0.12,
+}
+
+-- Vine clumps, sliced-off tops and the swing sweep; read by LaneView.
+Theme.vines = {
+	maxPooledParts = 200, -- clumps + stubble + debris + sweep
+	-- One entry per blade: x is a fraction of the column width, z in studs (all different, so faces never overlap).
+	blades = {
+		{ x = -0.33, z = -0.55, lean = 0.22 },
+		{ x = -0.11, z = 0.35, lean = -0.1 },
+		{ x = 0.12, z = -0.15, lean = 0.12 },
+		{ x = 0.34, z = 0.65, lean = -0.24 },
+	},
+	bladeWidth = 0.5,
+	bladeDepth = 0.3,
+	minHeight = 2,
+	maxHeight = 4.5,
+	heightSteps = 6,
+	regrowScale = 0.65,
+	tipSize = Vector3.new(0.4, 0.5, 0.4),
+	tipWhiten = 0.15,
+	tipDepthWhiten = 0.45, -- added across one zone
+	stubbleHeight = 0.4,
+	stubbleWidthFrac = 0.9, -- of the column width; the gap keeps neighbours from z-fighting
+	stubbleDepth = 1.6,
+	stubbleGroundBlend = 0.5,
+	debrisCount = 24,
+	debrisHeightFrac = 0.45, -- of the blade that is sliced off
+	debrisLifeS = NumberRange.new(0.4, 0.6),
+	debrisBackStudsS = NumberRange.new(4, 11),
+	debrisUpStudsS = NumberRange.new(12, 22),
+	debrisSpinRadS = NumberRange.new(8, 18),
+	debrisGravityStudsS2 = 70,
+	sweepS = 0.14,
+	sweepThickness = 0.25,
+	sweepDepth = 0.1,
+	sweepZ = 1.4, -- must stay under 2 (side camera)
+	sweepFromY = 4.2,
+	sweepToY = 0.8,
+	sweepAngleRad = 0.18,
+	sweepColor = Color3.fromHex("#FFFFFF"),
+}
+
+-- Hazards, Gem pods and the zone boss (studs, radians); read by LaneView.
+-- A piece is one Part relative to its group's origin. color: a Color3, or a zone palette key (boss only).
+-- Everything stays within |z| <= 2: the side camera sits at +z.
+local function box(x, y, z, sx, sy, sz, color, rz)
+	return { pos = Vector3.new(x, y, z), size = Vector3.new(sx, sy, sz), color = color, angles = Vector3.new(0, 0, rz or 0) }
+end
+
+local function neon(piece)
+	piece.neon = true
+	return piece
+end
+
+local function ball(x, y, z, d, color)
+	local piece = box(x, y, z, d, d, d, color)
+	piece.ball = true
+	return piece
+end
+
+local CRIMSON = Color3.fromHex("#FF3755")
+local DARK_CRIMSON = Color3.fromHex("#8A0F2B")
+local AMBER = Color3.fromHex("#FF821E")
+local STEM = Color3.fromHex("#4A2E1A")
+local GEM = Color3.fromHex("#3CE1FF")
+local GEM_SPARK = Color3.fromHex("#B5F3FF")
+local TOOTH = Color3.fromHex("#F4EFD8")
+local MOUTH = Color3.fromHex("#5A0A1E")
+local PUPIL = Color3.fromHex("#14060A")
+
+-- Thorn wave: origin is the middle of the rolling ball (half of thorn_height_studs above ground).
+local wave = {
+	ball(0, 0, 0, 1.7, DARK_CRIMSON),
+	ball(0.45, 0.3, 0.6, 0.9, CRIMSON),
+	ball(-0.4, -0.35, -0.6, 0.9, CRIMSON),
+}
+for i = 1, 8 do
+	local a = i * math.pi / 4
+	local z = if i % 2 == 0 then 0.45 else -0.45
+	table.insert(wave, neon(box(-math.sin(a) * 0.75, math.cos(a) * 0.75, z, 0.35, 1, 0.35, CRIMSON, a)))
+end
+
+-- Hanging thorn: origin is the lowest tip (hanging_height_studs).
+local hanging = {
+	box(0, 8, 0, 0.5, 12, 0.5, STEM),
+	ball(0, 2.1, 0, 2.2, AMBER),
+	neon(box(0, 0.7, 0.3, 0.45, 1.4, 0.45, AMBER)),
+	neon(box(-1.1, 1.2, -0.3, 0.45, 1.6, 0.45, AMBER, -0.75)),
+	neon(box(1.1, 1.2, -0.35, 0.45, 1.6, 0.45, AMBER, 0.75)),
+	neon(box(-1.6, 2.3, 0.35, 0.4, 1.5, 0.4, AMBER, 1.55)),
+	neon(box(1.6, 2.3, 0.4, 0.4, 1.5, 0.4, AMBER, -1.55)),
+	neon(box(-0.7, 5, 0.1, 0.3, 1.2, 0.3, AMBER, 1.1)),
+	neon(box(0.7, 6.5, -0.1, 0.3, 1.2, 0.3, AMBER, -1.1)),
+}
+
+-- Gem pod: origin is the gem's middle.
+local gem = {
+	neon(box(0, 0, 0, 1.5, 1.5, 1.5, GEM)),
+	neon(box(1.6, 0.5, 0, 0.3, 0.3, 0.3, GEM_SPARK, 0.8)),
+	neon(box(-0.8, -0.2, 1.4, 0.3, 0.3, 0.3, GEM_SPARK, 0.8)),
+	neon(box(-0.8, 0.9, -1.4, 0.3, 0.3, 0.3, GEM_SPARK, 0.8)),
+}
+gem[1].angles = Vector3.new(math.rad(45), 0, math.rad(35))
+
+-- Zone boss plant: origin is the foot of the boss wall face; +x is behind the wall, so it faces -x.
+local boss = {
+	-- roots
+	box(1, 0.7, 1.2, 0.9, 3, 0.8, "vines", 1.25),
+	box(6, 0.7, 1.1, 0.9, 3, 0.8, "vines", -1.25),
+	box(2.5, 0.5, -1.3, 0.9, 3.4, 0.8, "vines", 1.4),
+	box(5, 0.5, -1.4, 0.9, 3.4, 0.8, "vines", -1.4),
+	-- body, belly, bulb collar, neck, head, jaw, mouth
+	box(3.5, 4, 0, 5, 7, 3.6, "ground"),
+	box(1, 3.8, 0, 0.9, 4.6, 3, "vines"),
+	box(0.7, 4, 0, 0.45, 2.4, 2.4, "accent"),
+	box(3.5, 8, 0, 2.8, 2.5, 2.8, "vines"),
+	box(3.2, 12.2, 0, 6, 3.5, 3.7, "ground"),
+	box(3, 8.7, 0, 5.6, 1.6, 3.4, "ground"),
+	box(3.8, 9.9, 0, 3.6, 1.6, 3.1, MOUTH),
+	-- eyes, pupils, angry brows
+	ball(1.7, 12.6, 1.35, 1.1, TOOTH),
+	ball(3.6, 12.6, 1.35, 1.1, TOOTH),
+	ball(1.45, 12.55, 1.75, 0.5, PUPIL),
+	ball(3.35, 12.55, 1.75, 0.5, PUPIL),
+	box(1.7, 13.4, 1.88, 1.5, 0.35, 0.2, PUPIL, -0.35),
+	box(3.6, 13.4, 1.9, 1.5, 0.35, 0.2, PUPIL, 0.35),
+	-- leaf crown
+	box(1, 14.4, -0.9, 0.9, 2.8, 0.4, "vines", 0.9),
+	box(2, 15, 0.4, 0.9, 2.8, 0.4, "accent", 0.45),
+	box(3.2, 15.4, -0.4, 0.9, 3, 0.4, "vines", 0),
+	box(4.4, 15, 0.8, 0.9, 2.8, 0.4, "accent", -0.45),
+	box(5.5, 14.4, -0.1, 0.9, 2.8, 0.4, "vines", -0.9),
+	box(2.6, 14.5, -1.4, 0.9, 2.4, 0.4, "accent", 0.2),
+	box(4, 14.5, 1.4, 0.9, 2.4, 0.4, "vines", -0.25),
+	-- vine arms and claws
+	box(0.8, 5.5, 1.5, 0.6, 4, 0.6, "vines", 0.9),
+	neon(ball(-0.8, 6.8, 1.5, 0.9, "accent")),
+	box(6, 5.5, -1.5, 0.6, 4, 0.6, "vines", -0.8),
+	neon(ball(7.4, 6.9, -1.5, 0.9, "accent")),
+}
+-- teeth: four upper (hanging from the head) and four lower (on the jaw)
+for i = 0, 3 do
+	table.insert(boss, box(0.7 + i * 1.1, 10.35, 1.83, 0.5, 0.5, 0.2, TOOTH, math.pi / 4))
+	table.insert(boss, box(1.2 + i * 1.1, 9.55, 1.76, 0.5, 0.5, 0.2, TOOTH, math.pi / 4))
+end
+
+Theme.hazardsLook = {
+	wave = wave,
+	wavePool = 4,
+	waveCullBehindM = 20, -- waves this far behind the player are off screen and give their parts back
+	warnSize = Vector3.new(6, 0.4, 3.8),
+	warnColor = CRIMSON,
+	warnFlashHz = 8,
+	warnDimTransparency = 0.7,
+	hanging = hanging,
+	hangingPool = 4,
+	hangingSwayRad = 0.05,
+	hangingSwayRadS = 2,
+	hangingPivotY = 14,
+	shadowHeight = 0.1,
+	shadowDepth = 3.6,
+	shadowColor = Color3.fromHex("#12070A"),
+	shadowTransparency = 0.35,
+	gem = gem,
+	gemColor = GEM,
+	gemPool = 5,
+	gemCenterY = 1.2, -- above pods.height_studs
+	gemBobStuds = 0.35,
+	gemBobRadS = 2,
+	gemSpinRadS = 1.2,
+	boss = boss,
+	bossMaxParts = 40, -- pieces plus the weak-point bulb
+	bulbDiameter = 1.6,
+	bulbPulseRadS = 9,
+	bulbPulseOpen = 0.25, -- size fraction
+	bulbPulseClosed = 0.08,
+	deathBursts = {
+		Vector3.new(1, 4, 0),
+		Vector3.new(4, 2, 0),
+		Vector3.new(4, 7, 0),
+		Vector3.new(1, 10, 0),
+		Vector3.new(5, 12, 0),
+		Vector3.new(2, 14, 0),
+	},
 }
 
 return Theme

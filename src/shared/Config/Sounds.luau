@@ -14,7 +14,7 @@ Sounds.DUCK_UP_S = 1.0
 
 Sounds.entries = {
 	vine_cut = {
-		ids = { 0, 0, 0, 0 },
+		ids = { 9114576499, 9114576507, 9114576499, 9114576507 }, -- Giant Leaves 7/8 (ProSoundEffects, Roblox licensed library)
 		bus = "SFX",
 		volume = 0.7,
 		pitchVar = Sounds.VARIATION_PITCH,

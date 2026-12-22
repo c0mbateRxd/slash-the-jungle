@@ -13,6 +13,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Theme = require(Client:WaitForChild("Theme"))
+local Style = require(Client:WaitForChild("Style"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 local SummonPanel = require(script.Parent:WaitForChild("SummonPanel"))
 
@@ -114,11 +115,11 @@ local function renderList(state, owned)
 	local dojo = HubMenu.label(
 		list,
 		("%s: %d heroes · %s %s an hour"):format(Strings.dojo, #idle, Format.short(perHour), Strings.coins),
-		Theme.colors.coins
+		Style.colors.coins
 	)
 	dojo.LayoutOrder = 0
 	if #owned == 0 then
-		local empty = HubMenu.label(list, "No heroes yet. Summon one from the menu.", Theme.colors.mutedText)
+		local empty = HubMenu.label(list, "No heroes yet. Summon one from the menu.", Style.colors.mutedText)
 		empty.LayoutOrder = 1
 		return
 	end
@@ -161,7 +162,7 @@ local function renderList(state, owned)
 				math.floor(row.bonus * 100 + 0.5),
 				traitName(row.trait)
 			),
-			if slot then Theme.colors.buy else Theme.colors.card,
+			if slot then Style.colors.primary else Style.colors.card,
 			0,
 			Theme.sizes.recallSizePx
 		)
@@ -171,7 +172,7 @@ local function renderList(state, owned)
 			Remotes.get("SetSquad"):FireServer(SquadPanel.toggle(squad, row.uid, size, bonusOf))
 		end)
 
-		local lead = HubMenu.button(frame, "Make lead", Theme.colors.panel, side, Theme.sizes.recallSizePx)
+		local lead = HubMenu.button(frame, "Make lead", Style.colors.secondary, side, Theme.sizes.recallSizePx)
 		lead.Position = UDim2.new(1, -(2 * side + gap), 0, 0)
 		lead.Visible = slot ~= nil and slot > 1
 		lead.Activated:Connect(function()
@@ -181,7 +182,7 @@ local function renderList(state, owned)
 			Remotes.get("SetSquad"):FireServer(uids)
 		end)
 
-		local trait = HubMenu.button(frame, "Trait", Theme.colors.panel, side, Theme.sizes.recallSizePx)
+		local trait = HubMenu.button(frame, "Trait", Style.colors.secondary, side, Theme.sizes.recallSizePx)
 		trait.Position = UDim2.new(1, -side, 0, 0)
 		trait.Activated:Connect(function()
 			traitUid = row.uid
@@ -230,28 +231,28 @@ local function renderTrait(state, row)
 
 	local pending = state.PendingTrait
 	if pending and pending.uid == row.uid then
-		add(HubMenu.label(column, "Rolled: " .. traitName(pending.trait), Theme.colors.coins, Theme.fonts.title))
+		add(HubMenu.label(column, "Rolled: " .. traitName(pending.trait), Style.colors.coins, Theme.fonts.title))
 		for _, choice in { { "Use " .. traitName(pending.trait), true }, { "Keep " .. traitName(row.trait), false } } do
-			local confirm = button(choice[1], if choice[2] then Theme.colors.buy else Theme.colors.panel)
+			local confirm = button(choice[1], if choice[2] then Style.colors.primary else Style.colors.secondary)
 			confirm.Activated:Connect(function()
-				HubMenu.setEnabled(confirm, false, Theme.colors.buy)
+				HubMenu.setEnabled(confirm, false, Style.colors.primary)
 				Remotes.get("ConfirmTrait"):FireServer(choice[2])
 				task.delay(LAYOUT.retryS, render) -- a refusal sends no reply
 			end)
 		end
 	else
-		local roll = button("Roll (1 scroll)", Theme.colors.buy)
+		local roll = button("Roll (1 scroll)", Style.colors.primary)
 		-- A pending roll on another hero blocks a new one (GDD 03).
-		HubMenu.setEnabled(roll, scrolls > 0 and not pending, Theme.colors.buy)
+		HubMenu.setEnabled(roll, scrolls > 0 and not pending, Style.colors.primary)
 		roll.Activated:Connect(function()
 			if roll.Active then
-				HubMenu.setEnabled(roll, false, Theme.colors.buy)
+				HubMenu.setEnabled(roll, false, Style.colors.primary)
 				Remotes.get("RollTrait"):FireServer(row.uid)
 				task.delay(LAYOUT.retryS, render) -- a refusal sends no reply
 			end
 		end)
 		if pending then
-			local resolve = button("Finish the waiting roll", Theme.colors.panel)
+			local resolve = button("Finish the waiting roll", Style.colors.secondary)
 			resolve.Activated:Connect(function()
 				traitUid = pending.uid
 				render()
@@ -259,7 +260,7 @@ local function renderTrait(state, row)
 		end
 	end
 
-	button("Back", Theme.colors.panel).Activated:Connect(function()
+	button("Back", Style.colors.secondary).Activated:Connect(function()
 		traitUid = nil
 		render()
 	end)

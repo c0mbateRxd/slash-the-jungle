@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Theme = require(Client:WaitForChild("Theme"))
+local Style = require(Client:WaitForChild("Style"))
 
 local LAYOUT = {
 	menuWidthPx = 80, -- four buttons end left of the Upgrades panel at 705 px
@@ -23,12 +24,6 @@ local gui, menu, openWindow
 local entries = {}
 local registered = 0
 
-local function addCorner(parent)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, Theme.sizes.panelCornerPx)
-	corner.Parent = parent
-end
-
 function HubMenu.label(parent, text, color, font)
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
@@ -36,7 +31,7 @@ function HubMenu.label(parent, text, color, font)
 	label.Size = UDim2.fromScale(1, 0)
 	label.Font = font or Theme.fonts.body
 	label.TextSize = Theme.sizes.bodyTextPx
-	label.TextColor3 = color or Theme.colors.text
+	label.TextColor3 = color or Style.colors.text
 	label.TextWrapped = true
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Text = text
@@ -47,27 +42,14 @@ end
 function HubMenu.button(parent, text, color, width, height)
 	local button = Instance.new("TextButton")
 	button.Size = UDim2.fromOffset(width, math.max(Theme.sizes.minTouchPx, height or 0))
-	button.BackgroundColor3 = color
-	button.Font = Theme.fonts.title
-	button.TextSize = Theme.sizes.bodyTextPx
-	button.TextColor3 = Theme.colors.text
+	Style.button(button, color)
 	button.TextWrapped = true
 	button.Text = text
 	button.Parent = parent
-	addCorner(button)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Theme.colors.stroke
-	stroke.Thickness = Theme.sizes.strokePx
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = button
 	return button
 end
 
-function HubMenu.setEnabled(button, enabled, color)
-	button.Active = enabled
-	button.AutoButtonColor = enabled
-	button.BackgroundColor3 = if enabled then color else Theme.colors.disabled
-end
+HubMenu.setEnabled = Style.setEnabled
 
 -- A vertical scrolling list.
 function HubMenu.scroll(parent, size, position)
@@ -80,6 +62,7 @@ function HubMenu.scroll(parent, size, position)
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
 	scroll.ScrollBarThickness = Theme.sizes.scrollBarPx
+	scroll.ScrollBarImageColor3 = Style.colors.mutedText
 	scroll.Parent = parent
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -119,20 +102,12 @@ function HubMenu.panel(parent)
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
 	frame.Size = UDim2.new(1, -margin, 1, -margin)
-	frame.BackgroundColor3 = Theme.colors.panel
-	frame.BackgroundTransparency = Theme.sizes.panelTransparency
 	frame.Active = true -- taps must not fall through to the Upgrades panel behind
 	frame.Parent = parent
-	addCorner(frame)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(LAYOUT.windowMaxWidthPx, LAYOUT.windowMaxHeightPx)
 	limit.Parent = frame
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, Theme.sizes.paddingPx)
-	pad.PaddingRight = UDim.new(0, Theme.sizes.paddingPx)
-	pad.PaddingTop = UDim.new(0, Theme.sizes.paddingPx)
-	pad.PaddingBottom = UDim.new(0, Theme.sizes.paddingPx)
-	pad.Parent = frame
+	Style.panel(frame, Theme.sizes.paddingPx)
 	return frame
 end
 
@@ -181,12 +156,12 @@ function HubMenu.window(title)
 	frame.Visible = false
 
 	local close = Theme.sizes.closeSizePx
-	local heading = HubMenu.label(frame, title, Theme.colors.text, Theme.fonts.title)
+	local heading = HubMenu.label(frame, title, Style.colors.text, Theme.fonts.title)
 	heading.AutomaticSize = Enum.AutomaticSize.None
 	heading.Size = UDim2.new(1, -(close + Theme.sizes.gapPx), 0, close)
 	heading.TextSize = Theme.sizes.titleTextPx
 
-	local closeButton = HubMenu.button(frame, "X", Theme.colors.close, close, close)
+	local closeButton = HubMenu.button(frame, "X", Style.colors.secondary, close, close)
 	closeButton.AnchorPoint = Vector2.new(1, 0)
 	closeButton.Position = UDim2.fromScale(1, 0)
 
@@ -220,17 +195,17 @@ function HubMenu.register(name, label, openFn)
 		return
 	end
 	registered += 1
-	local button = HubMenu.button(menu, label, Theme.colors.panel, LAYOUT.menuWidthPx, Theme.sizes.minTouchPx)
+	local button = HubMenu.button(menu, label, Style.colors.secondary, LAYOUT.menuWidthPx, Theme.sizes.minTouchPx)
 	button.LayoutOrder = ORDER[name] or 100 + registered
 
 	local dot = Instance.new("Frame")
 	dot.AnchorPoint = Vector2.new(0.5, 0.5)
 	dot.Position = UDim2.fromScale(1, 0)
 	dot.Size = UDim2.fromOffset(LAYOUT.dotPx, LAYOUT.dotPx)
-	dot.BackgroundColor3 = Theme.colors.sporeDanger
+	dot.BackgroundColor3 = Style.colors.sporeDanger
 	dot.Visible = false
 	dot.Parent = button
-	addCorner(dot)
+	Style.corner(dot, LAYOUT.dotPx // 2)
 
 	entries[name] = { dot = dot }
 	button.Activated:Connect(function()

@@ -1,0 +1,7 @@
+# Meta role=coder size=small
+# Goal
+Make the squad hero rigs in src/client/Features/SquadView.luau look like distinct chibi characters instead of blocks: big head, small body, colour per hero from src/shared/Config/Heroes.luau, simple face (two eye parts), one signature accessory per rarity (hat, horns, crown, halo, flame), rarity glow (Neon rim) for Epic+; idle bob and attack lunge already exist: keep them. <= 20 Parts per rig, CastShadow false. Visual only: never change damage, HP, coins, server logic or Economy.json values. Art direction: docs/gdd/12-art-style.md and docs/gdd/16-map-world.md (saturated toy-like low-poly Parts + Neon, zone palettes in src/shared/Config/Zones.luau, no meshes or Blender), mobile budgets docs/gdd/15-optimization.md (lane Parts <= 500, <= 40 active emitters, CastShadow false on small parts, no Instance.new in per-frame code). Side camera at +z looking at z = 0: never put anything between lane and camera (z > 2). Read CLAUDE.md, docs/LESSONS.md and .conductor/project.md rules first. Touch only your # Files.
+# Files
+src/client/Features/SquadView.luau
+# Check
+rojo build -o build.rbxlx; if ($LASTEXITCODE -ne 0) { exit 1 }; selene src; if ($LASTEXITCODE -ne 0) { exit 1 }; python tools/econ_sim.py --test; if ($LASTEXITCODE -ne 0) { exit 1 }
