@@ -17,7 +17,7 @@ local Lane = require(Server:WaitForChild("Lane"))
 local LiveOps = require(Server:WaitForChild("LiveOps"))
 local Telemetry = require(Server:WaitForChild("Telemetry"))
 
-local SECONDS_PER_DAY = 86400
+local SECONDS_PER_DAY = Economy.seconds_per_day
 
 local VOLUME_KEYS = { musicVol = true, sfxVol = true }
 local BOOLEAN_KEYS = { hideOtherHeroes = true, dmgNumbers = true, showAnnounce = true }
@@ -334,9 +334,13 @@ local function onKeepLoot(player, payload)
 	end
 end
 
+local autoFeature = nil -- resolved once on first use (lookups every frame were wasteful)
 local function isAutoOn(player)
 	-- shortcut: assumes the M5 AutoDelve feature exports isOn(player); until it does, nobody is on Auto.
-	local auto = feature("AutoDelve")
+	if autoFeature == nil then
+		autoFeature = feature("AutoDelve") or false
+	end
+	local auto = autoFeature or nil
 	return auto ~= nil and auto.isOn ~= nil and auto.isOn(player)
 end
 
@@ -353,7 +357,7 @@ local function tickPlaytime(player, session, dt)
 	end
 	session.activeS -= Economy.playtime_gems_tick_s
 	local data = session.profile.Data
-	local gems = Economy.gems_per_min * Economy.playtime_gems_tick_s / 60
+	local gems = Economy.gems_per_min * Economy.playtime_gems_tick_s / Economy.seconds_per_minute
 	if data.Passes.vip and not PlayerData.isRestricted(player) then
 		gems *= Economy.passes.vip.gem_mult
 	end
