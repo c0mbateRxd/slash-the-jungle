@@ -17,6 +17,7 @@ local Server = script.Parent
 local DataSchema = require(Server:WaitForChild("Data"):WaitForChild("DataSchema"))
 local Telemetry = require(Server:WaitForChild("Telemetry"))
 local Lane = require(Server:WaitForChild("Lane"))
+local Combat = require(Server:WaitForChild("Combat"))
 local EconomyModule = require(Server:WaitForChild("Economy"))
 
 assert(Zones.hub ~= nil, "SelfTest: Zones.hub missing")
@@ -30,6 +31,7 @@ Format.selfTest()
 DataSchema.selfTest()
 Telemetry.selfTest()
 Lane.selfTest()
+Combat.selfTest()
 EconomyModule.selfTest()
 
 -- Feature modules (Server/Features and the shared ones they own) expose selfTest() when they have pure logic.

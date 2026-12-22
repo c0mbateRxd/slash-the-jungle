@@ -65,6 +65,10 @@ local HANGING_TRIGGER_ROOT_STUDS = Economy.hazards.hanging_trigger_root_studs
 local HANGING_SPORE_LOSS_S = Economy.hazards.hanging_spore_loss_s
 local GROUND_Y = Economy.hazards.ground_y_studs
 local BOSS_THORN_PAUSE_M = Economy.boss.thorn_pause_m
+local BOSS_LEAVE_M = Economy.boss.leave_m
+local WEAK_OPEN_S = Economy.boss.weak_open_s
+local WEAK_CYCLE_S = Economy.boss.weak_cycle_s
+local WEAK_MULT = Economy.boss_weakpoint_mult
 local ZONE_LENGTH_M = Economy.zone_length_m
 local MAX_ZONES = #Economy.zones
 
@@ -75,15 +79,12 @@ local POD_GEMS_BASE = Economy.pods.gems_base
 local POD_GEMS_PER_20M = Economy.pods.gems_per_20m
 local POD_GEMS_MAX = Economy.pods.gems_max
 
--- In M1 bosses are not active yet; nothing passes the zone 1 boss position (100 m).
-local M1_MAX_X = Economy.zone_length_m
-local M1_MAX_COL = Economy.zone_length_m
-
 local RING_CAP = 128
 
 local onBankEvent = Instance.new("BindableEvent")
 local onLaneEnterEvent = Instance.new("BindableEvent")
 local onOutOfSporeEvent = Instance.new("BindableEvent")
+local onBossKillEvent = Instance.new("BindableEvent")
 local onHubReturnEvent = Instance.new("BindableEvent")
 local onMegaPodLeaveEvent = Instance.new("BindableEvent")
 
@@ -91,6 +92,7 @@ local Lane = {}
 Lane.onBank = onBankEvent.Event
 Lane.onLaneEnter = onLaneEnterEvent.Event
 Lane.onOutOfSpore = onOutOfSporeEvent.Event
+Lane.onBossKill = onBossKillEvent.Event
 Lane.onHubReturn = onHubReturnEvent.Event
 Lane.onMegaPodLeave = onMegaPodLeaveEvent.Event
 
@@ -193,6 +195,28 @@ local function consumeTokenFromBucket(bucket, swingsPerSec, bucketSeconds, now)
 	return true
 end
 
+local function getBossWallX(zonesCleared)
+	if zonesCleared < MAX_ZONES then
+		return (zonesCleared + 1) * ZONE_LENGTH_M
+	end
+	return math.huge
+end
+
+local function isBossIndexValid(rawIndex, zonesCleared, recentMinX, recentMaxX, totalReachM)
+	if not isFiniteNumber(rawIndex) or rawIndex ~= math.floor(rawIndex) or rawIndex >= 0 then
+		return false
+	end
+	if zonesCleared >= MAX_ZONES then
+		return false
+	end
+	local targetZone = zonesCleared + 1
+	if rawIndex ~= -targetZone then
+		return false
+	end
+	local bossX = targetZone * ZONE_LENGTH_M
+	return bossX >= recentMinX - totalReachM and bossX <= recentMaxX + totalReachM
+end
+
 local function isIndexInCutWindow(index, recentMinX, recentMaxX, totalReachM, maxCol)
 	if not isFiniteNumber(index) or index ~= math.floor(index) then
 		return false
@@ -219,6 +243,12 @@ local function isColumnAlive(state, col, now)
 	syncColumnRegrowth(state, col, now)
 	local hp = state.hp[col]
 	return hp == nil or hp > 0
+end
+
+-- GDD 02 boss rule: in reach, and the zone's last column is dead. Every damage source goes through this.
+local function isBossOpen(state, zone, now)
+	local bossX = zone * ZONE_LENGTH_M
+	return state.recentMaxX >= bossX - TOTAL_REACH_M and not isColumnAlive(state, bossX, now)
 end
 
 local function findFirstLivingColumn(state, startCol, maxCol, now)
@@ -334,7 +364,7 @@ local function stepServerX(state, reportedX, dt, now, maxCol)
 		end
 	end
 
-	return math.clamp(nextX, HUB_MIN_X, M1_MAX_X)
+	return math.clamp(nextX, HUB_MIN_X, maxCol)
 end
 
 local function getSporeCap(profile)
@@ -504,6 +534,9 @@ local function resetLaneRun(state, profile, now)
 	state.nextWaveWarnAt = 0
 	state.lastAirborne = 0
 	state.dashGraceUntil = 0
+	state.bossHp = 0
+	state.weakStartUtc = 0
+	state.lastWeakWindow = -1
 	state.spore = getSporeCap(profile)
 	state.lastDeltaFlush = now
 end
@@ -535,6 +568,7 @@ local function completeBank(player, state, profile, reason, amountOverride)
 	local wasFirstBank = false
 	local patch = {
 		bag = 0,
+		weakStartUtc = 0,
 	}
 
 	if amount > 0 then
@@ -592,6 +626,7 @@ local function outOfSpore(player)
 	local patch = {
 		bag = 0,
 		spore = state.spore,
+		weakStartUtc = 0,
 	}
 	local hasKeepLoot = bagAmount > 0
 	if hasKeepLoot then
@@ -704,7 +739,7 @@ end
 
 local function advanceFrontier(state, now)
 	local nextCol = state.frontierCol
-	while nextCol <= M1_MAX_COL and not isColumnAlive(state, nextCol, now) do
+	while not isColumnAlive(state, nextCol, now) do
 		nextCol += 1
 	end
 	state.frontierCol = nextCol
@@ -810,6 +845,9 @@ function Lane.initPlayer(player)
 		podsCollected = {},
 		lastAirborne = 0,
 		dashGraceUntil = 0,
+		bossHp = 0,
+		weakStartUtc = 0,
+		lastWeakWindow = -1,
 		batchWindowStart = now,
 		batchCount = 0,
 		kickWindowStart = now,
@@ -886,6 +924,7 @@ function Lane.getInitState(player)
 	return {
 		spore = if state then state.spore else Economy.spore_base_s,
 		bag = if state then state.bag else 0,
+		weakStartUtc = if state then state.weakStartUtc else 0,
 		autoDelve = "off",
 		inMegaPod = false,
 	}
@@ -904,6 +943,30 @@ end
 function Lane.getServerX(player)
 	local state = playerStates[player]
 	return if state then state.serverX else SPAWN_X_M
+end
+
+function Lane.isInLane(player)
+	local state = playerStates[player]
+	return state ~= nil and state.inLane == true
+end
+
+function Lane.isInMegaPod(player)
+	local state = playerStates[player]
+	return state ~= nil and state.inMegaPod == true
+end
+
+function Lane.computeSwingDamage(player)
+	local profile = PlayerData.get(player)
+	if not profile then
+		return 0
+	end
+	return Formulas.swingDamage({
+		bladeL = profile.Data.Upgrades.blade or 0,
+		zonesCleared = profile.Data.ZoneCleared or 0,
+		squad = getSquadHeroes(profile),
+		rebirths = profile.Data.Rebirths or 0,
+		fieldMult = 1,
+	})
 end
 
 function Lane.getLastActiveUtc(player)
@@ -940,6 +1003,159 @@ function Lane.consumeSwingToken(player)
 	return consumeTokenFromBucket(state.bucket, swingsPerSec, BUCKET_S, getNow())
 end
 
+local function damageColumn(state, col, dmg, isCrit, now, yieldMult, restrictedVip, coins2x, rebirths, friends)
+	if not isColumnAlive(state, col, now) then
+		return false
+	end
+	local wasRegrown = state.regrown[col] == true
+	local fullHp = Formulas.columnHp(col)
+	local maxHp = if wasRegrown then REGROW_HP * fullHp else fullHp
+	if state.hp[col] == nil then
+		state.hp[col] = fullHp
+	end
+
+	state.hp[col] -= dmg
+	state.lastActiveUtc = now
+
+	if state.hp[col] <= 0 then
+		state.hp[col] = 0
+		state.regrown[col] = nil
+		local regrowAt = now + REGROW_S
+		state.regrowAt[col] = regrowAt
+		advanceFrontier(state, now)
+
+		local paid = Formulas.coinsPaid(col, {
+			regrown = wasRegrown,
+			rebirths = rebirths,
+			coins2x = coins2x,
+			friends = friends,
+			yieldMult = yieldMult,
+			autoDelve = false,
+			restrictedVip = restrictedVip,
+		})
+		state.bag += paid
+
+		table.insert(state.deltaQueue, {
+			index = col,
+			hpFraction = 0,
+			dmg = dmg,
+			crit = isCrit,
+			regrowAt = regrowAt,
+		})
+		return true
+	end
+
+	table.insert(state.deltaQueue, {
+		index = col,
+		hpFraction = state.hp[col] / maxHp,
+		dmg = dmg,
+		crit = isCrit,
+	})
+	return false
+end
+
+function Lane.damageColumns(player, firstCol, lastCol, dmg, isCrit)
+	local state = playerStates[player]
+	local profile = PlayerData.get(player)
+	if not state or not profile or not state.inLane or state.spore <= 0 then
+		return
+	end
+	local now = getNow()
+	local yieldMult = LiveOps.current().yieldMult
+	local restrictedVip = profile.Data.Passes.vip == true and PlayerData.isRestricted(player)
+	local coins2x = profile.Data.Passes.coins2x == true
+	local rebirths = profile.Data.Rebirths or 0
+	local friends = friendCounts[player] or 0
+	local bagChanged = false
+	for col = math.max(1, firstCol), lastCol do
+		if damageColumn(state, col, dmg, isCrit == true, now, yieldMult, restrictedVip, coins2x, rebirths, friends) then
+			bagChanged = true
+		end
+	end
+	if bagChanged then
+		PlayerData.pushState(player, { bag = state.bag })
+	end
+end
+
+-- True on the first Slam of an open weak-point window; also returns the window to remember.
+function Lane.weakHit(weakStartUtc, now, lastWindow)
+	local elapsed = math.max(0, now - weakStartUtc)
+	local windowIdx = math.floor(elapsed / WEAK_CYCLE_S)
+	if weakStartUtc > 0 and elapsed % WEAK_CYCLE_S < WEAK_OPEN_S and lastWindow ~= windowIdx then
+		return true, windowIdx
+	end
+	return false, lastWindow
+end
+
+function Lane.damageBoss(player, dmg, opts)
+	local state = playerStates[player]
+	local profile = PlayerData.get(player)
+	if not state or not profile or not state.inLane or state.spore <= 0 then
+		return false
+	end
+	local zonesCleared = profile.Data.ZoneCleared or 0
+	if zonesCleared >= MAX_ZONES then
+		return false
+	end
+
+	local zone = zonesCleared + 1
+	local now = getNow()
+	if not isBossOpen(state, zone, now) then
+		return false
+	end
+	local maxHp = Formulas.bossHp(zone)
+
+	if state.bossHp <= 0 then
+		state.bossHp = maxHp
+		state.weakStartUtc = now
+		state.lastWeakWindow = -1
+		PlayerData.pushState(player, { weakStartUtc = now })
+	end
+
+	local hitDmg = dmg
+	if opts and opts.isSlam then
+		local isWeak, window = Lane.weakHit(state.weakStartUtc, now, state.lastWeakWindow)
+		if isWeak then
+			state.lastWeakWindow = window
+			hitDmg *= WEAK_MULT
+		end
+	end
+
+	local width = if opts and opts.useCutWidth == false then 1 else Formulas.cutWidth(profile.Data.Upgrades.blade or 0)
+	local totalDmg = hitDmg * width
+	local isCrit = opts ~= nil and opts.isCrit == true
+
+	state.bossHp = math.max(0, state.bossHp - totalDmg)
+	state.lastActiveUtc = now
+
+	if state.bossHp <= 0 then
+		state.bossHp = 0
+		state.weakStartUtc = 0
+		state.lastWeakWindow = -1
+		profile.Data.ZoneCleared = zone
+		table.insert(state.deltaQueue, {
+			index = -zone,
+			hpFraction = 0,
+			dmg = totalDmg,
+			crit = isCrit,
+		})
+		flushLaneDelta(player, state, now, true)
+		PlayerData.pushState(player, {
+			weakStartUtc = 0,
+			ZoneCleared = zone,
+		})
+		onBossKillEvent:Fire(player, zone)
+	else
+		table.insert(state.deltaQueue, {
+			index = -zone,
+			hpFraction = state.bossHp / maxHp,
+			dmg = totalDmg,
+			crit = isCrit,
+		})
+	end
+	return true
+end
+
 function Lane.onCutBatch(player, frontIndices)
 	local state = playerStates[player]
 	local profile = PlayerData.get(player)
@@ -962,11 +1178,13 @@ function Lane.onCutBatch(player, frontIndices)
 		return
 	end
 
+	local zonesCleared = profile.Data.ZoneCleared or 0
+	local maxCol = getBossWallX(zonesCleared)
 	local bladeL = profile.Data.Upgrades.blade or 0
 	local width = Formulas.cutWidth(bladeL)
 	local baseDmg = Formulas.swingDamage({
 		bladeL = bladeL,
-		zonesCleared = profile.Data.ZoneCleared or 0,
+		zonesCleared = zonesCleared,
 		squad = getSquadHeroes(profile),
 		rebirths = profile.Data.Rebirths or 0,
 		fieldMult = 1,
@@ -988,24 +1206,45 @@ function Lane.onCutBatch(player, frontIndices)
 		end
 
 		local rawIndex = frontIndices[entryIdx]
-		if not isFiniteNumber(rawIndex) or rawIndex ~= math.floor(rawIndex) then
+		if not isFiniteNumber(rawIndex) or rawIndex ~= math.floor(rawIndex) or rawIndex == 0 then
 			continue
 		end
-		if rawIndex <= 0 then
-			-- Index 0 and negative boss indices (M2+) are dropped in M1.
+
+		-- Rewrite dead boss-boundary column to the boss index before running the boss rule (GDD 02).
+		if zonesCleared < MAX_ZONES then
+			local nextZone = zonesCleared + 1
+			local bossCol = nextZone * ZONE_LENGTH_M
+			if rawIndex == bossCol and not isColumnAlive(state, bossCol, now) then
+				rawIndex = -nextZone
+			end
+		end
+
+		if rawIndex < 0 then
+			-- Fresh ZoneCleared: an earlier entry in this batch may have killed the boss.
+			local cleared = profile.Data.ZoneCleared or 0
+			if not isBossIndexValid(rawIndex, cleared, state.recentMinX, state.recentMaxX, TOTAL_REACH_M) then
+				logCutReject(player, state, "boss_rule", now)
+				continue
+			end
+			local isCrit = rng:NextNumber() < CRIT_CHANCE
+			local dmg = if isCrit then baseDmg * CRIT_MULT else baseDmg
+			if not Lane.damageBoss(player, dmg, { isCrit = isCrit, useCutWidth = true }) then
+				logCutReject(player, state, "boss_rule", now)
+			end
 			continue
 		end
+
 		if rawIndex > state.recentMaxX + KICK_SLACK_M then
 			hasKickViolation = true
 		end
-		if not isIndexInCutWindow(rawIndex, state.recentMinX, state.recentMaxX, TOTAL_REACH_M, M1_MAX_COL) then
+		if not isIndexInCutWindow(rawIndex, state.recentMinX, state.recentMaxX, TOTAL_REACH_M, maxCol) then
 			logCutReject(player, state, "beyond_reach", now)
 			continue
 		end
 
 		local targetIndex = rawIndex
 		if not isColumnAlive(state, targetIndex, now) then
-			local maxAdvance = math.min(M1_MAX_COL, math.floor(state.serverX + REACH_M))
+			local maxAdvance = math.min(maxCol, math.floor(state.serverX + REACH_M))
 			targetIndex = findFirstLivingColumn(state, targetIndex + 1, maxAdvance, now)
 			if not targetIndex then
 				continue
@@ -1017,54 +1256,11 @@ function Lane.onCutBatch(player, frontIndices)
 
 		for offset = 0, width - 1 do
 			local col = targetIndex + offset
-			if col > M1_MAX_COL then
+			if col > maxCol then
 				break
 			end
-			if isColumnAlive(state, col, now) then
-				local wasRegrown = state.regrown[col] == true
-				local fullHp = Formulas.columnHp(col)
-				local maxHp = if wasRegrown then REGROW_HP * fullHp else fullHp
-				if state.hp[col] == nil then
-					state.hp[col] = fullHp
-				end
-
-				state.hp[col] -= dmg
-				state.lastActiveUtc = now
-
-				if state.hp[col] <= 0 then
-					state.hp[col] = 0
-					state.regrown[col] = nil
-					local regrowAt = now + REGROW_S
-					state.regrowAt[col] = regrowAt
-					advanceFrontier(state, now)
-
-					local paid = Formulas.coinsPaid(col, {
-						regrown = wasRegrown,
-						rebirths = rebirths,
-						coins2x = coins2x,
-						friends = friends,
-						yieldMult = yieldMult,
-						autoDelve = false,
-						restrictedVip = restrictedVip,
-					})
-					state.bag += paid
-					bagChanged = true
-
-					table.insert(state.deltaQueue, {
-						index = col,
-						hpFraction = 0,
-						dmg = dmg,
-						crit = isCrit,
-						regrowAt = regrowAt,
-					})
-				else
-					table.insert(state.deltaQueue, {
-						index = col,
-						hpFraction = state.hp[col] / maxHp,
-						dmg = dmg,
-						crit = isCrit,
-					})
-				end
+			if damageColumn(state, col, dmg, isCrit, now, yieldMult, restrictedVip, coins2x, rebirths, friends) then
+				bagChanged = true
 			end
 		end
 	end
@@ -1162,6 +1358,8 @@ local function stepPlayer(player, state, dt, now)
 		return
 	end
 
+	local zonesCleared = profile.Data.ZoneCleared or 0
+	local maxCol = getBossWallX(zonesCleared)
 	local prevServerX = state.serverX
 	local rootY = STANDING_ROOT_Y
 	local rootPart = state.rootPart
@@ -1173,7 +1371,7 @@ local function stepPlayer(player, state, dt, now)
 		else
 			rootY = pos.Y
 			local rawX = pos.X / STUDS_PER_M
-			if stepReportedX(state, rawX, dt, now, M1_MAX_COL) then
+			if stepReportedX(state, rawX, dt, now, maxCol) then
 				local cf = rootPart.CFrame
 				local rot = cf.Rotation
 				rootPart.AssemblyLinearVelocity = Vector3.zero
@@ -1221,7 +1419,17 @@ local function stepPlayer(player, state, dt, now)
 		local drain = Formulas.sporeDrain(state.serverX, drainMult)
 		state.spore = math.max(0, state.spore - drain * dt)
 
-		local zonesCleared = profile.Data.ZoneCleared or 0
+		if state.bossHp > 0 and zonesCleared < MAX_ZONES then
+			local bossX = (zonesCleared + 1) * ZONE_LENGTH_M
+			if state.serverX < bossX - BOSS_LEAVE_M then
+				state.bossHp = 0
+				state.weakStartUtc = 0
+				state.lastWeakWindow = -1
+				table.insert(state.deltaQueue, { index = -(zonesCleared + 1), hpFraction = 1 })
+				PlayerData.pushState(player, { weakStartUtc = 0 })
+			end
+		end
+
 		if state.serverX >= THORN_START_M and not isNearLivingBoss(state.serverX, zonesCleared) then
 			if state.nextWaveWarnAt == 0 then
 				state.nextWaveWarnAt = now + rng:NextNumber(THORN_INTERVAL_MIN, THORN_INTERVAL_MAX)
@@ -1297,14 +1505,26 @@ function Lane.selfTest()
 	assert(minX == 10 and maxX == 14, "ring should include both samples within 0.5 s")
 	minX, maxX = recordPosition(ring, 0.6, 12, LAG_WINDOW_S)
 	assert(minX == 12 and maxX == 14, "ring should evict t=0 sample after 0.5 s")
-	assert(isIndexInCutWindow(9, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "minX - 3 m allowed")
-	assert(not isIndexInCutWindow(8, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "below minX - 3 m rejected")
-	assert(isIndexInCutWindow(17, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "maxX + 3 m allowed")
-	assert(not isIndexInCutWindow(24, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "10 m beyond maxX rejected")
-	assert(not isIndexInCutWindow(0, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "index 0 rejected")
-	assert(not isIndexInCutWindow(-1, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "negative index rejected")
-	assert(not isIndexInCutWindow(101, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "past zone 1 boss rejected")
-	assert(not isIndexInCutWindow(0 / 0, minX, maxX, TOTAL_REACH_M, M1_MAX_COL), "NaN rejected")
+	assert(isIndexInCutWindow(9, minX, maxX, TOTAL_REACH_M, ZONE_LENGTH_M), "minX - 3 m allowed")
+	assert(not isIndexInCutWindow(8, minX, maxX, TOTAL_REACH_M, ZONE_LENGTH_M), "below minX - 3 m rejected")
+	assert(isIndexInCutWindow(17, minX, maxX, TOTAL_REACH_M, ZONE_LENGTH_M), "maxX + 3 m allowed")
+	assert(not isIndexInCutWindow(24, minX, maxX, TOTAL_REACH_M, ZONE_LENGTH_M), "10 m beyond maxX rejected")
+	assert(not isIndexInCutWindow(0, minX, maxX, TOTAL_REACH_M, ZONE_LENGTH_M), "index 0 rejected")
+	assert(not isIndexInCutWindow(-1, minX, maxX, TOTAL_REACH_M, ZONE_LENGTH_M), "negative index rejected")
+	assert(not isIndexInCutWindow(101, minX, maxX, TOTAL_REACH_M, ZONE_LENGTH_M), "past zone 1 boss rejected")
+	assert(not isIndexInCutWindow(0 / 0, minX, maxX, TOTAL_REACH_M, ZONE_LENGTH_M), "NaN rejected")
+	assert(isBossIndexValid(-1, 0, 98, 100, TOTAL_REACH_M), "zone 1 boss index valid in reach")
+	assert(not isBossIndexValid(-2, 0, 98, 100, TOTAL_REACH_M), "wrong zone boss index rejected")
+	assert(not isBossIndexValid(-1, 2, 98, 100, TOTAL_REACH_M), "boss index rejected after all zones cleared")
+	assert(not isBossIndexValid(-1, 0, 50, 55, TOTAL_REACH_M), "out-of-reach boss index rejected")
+
+	assert(not isBossIndexValid(-1, 1, 98, 100, TOTAL_REACH_M), "killed boss index rejected for the rest of a batch")
+	local bossState = { hp = {}, regrowAt = {}, regrown = {}, recentMaxX = ZONE_LENGTH_M }
+	assert(not isBossOpen(bossState, 1, 0), "living boundary column must shield the boss")
+	bossState.hp[ZONE_LENGTH_M] = 0
+	assert(isBossOpen(bossState, 1, 0), "dead boundary column opens the boss")
+	bossState.recentMaxX = ZONE_LENGTH_M - TOTAL_REACH_M - 1
+	assert(not isBossOpen(bossState, 1, 0), "out-of-reach player cannot damage the boss")
 
 	-- Lazy regrowth timing (once after 20 s, at 0.25 HP, never resets again on later hits).
 	local colState = {
@@ -1323,7 +1543,7 @@ function Lane.selfTest()
 	assert(not syncColumnRegrowth(colState, 5, 150), "regrown column must not reset HP again")
 	assert(math.abs(colState.hp[5] - (expectedRegrowHp - 10)) < 1e-9, "damage on regrown column must persist")
 
-	-- Forward movement clamp (uncut vine blocks past +2 m, M1 boss wall at 100 m).
+	-- Forward movement clamp (uncut vine blocks past +2 m, boss wall at 100 m * (zonesCleared + 1), open past all zones).
 	local moveState = {
 		hp = {},
 		regrowAt = {},
@@ -1331,7 +1551,7 @@ function Lane.selfTest()
 		frontierCol = 1,
 		serverX = 0,
 	}
-	local moved = stepServerX(moveState, 50, 1, 0, M1_MAX_COL)
+	local moved = stepServerX(moveState, 50, 1, 0, ZONE_LENGTH_M)
 	assert(moved <= REACH_M + 1e-9, "uncut column 1 must block forward walk past 2 m")
 	moveState.serverX = 99
 	moveState.frontierCol = 101
@@ -1339,7 +1559,8 @@ function Lane.selfTest()
 		moveState.hp[c] = 0
 		moveState.regrowAt[c] = 999
 	end
-	assert(stepServerX(moveState, 120, 1, 0, M1_MAX_COL) == M1_MAX_X, "M1 must stop at x = 100 m")
+	assert(stepServerX(moveState, 120, 1, 0, ZONE_LENGTH_M) == ZONE_LENGTH_M, "zone 1 boss must stop at x = 100 m")
+	assert(stepServerX(moveState, 250, 1, 0, getBossWallX(MAX_ZONES)) > ZONE_LENGTH_M, "open lane after all zones cleared")
 
 	-- Teleport grace keeps stale > 0 position from pulling serverX back into the lane.
 	local tpState = {
@@ -1352,11 +1573,11 @@ function Lane.selfTest()
 		teleportStartedAt = 10,
 		teleportGraceUntil = 10 + TELEPORT_GRACE_MAX_S,
 	}
-	assert(not stepReportedX(tpState, SPAWN_X_M, 0.016, 10.016, M1_MAX_COL), "frame 1 should not snap")
+	assert(not stepReportedX(tpState, SPAWN_X_M, 0.016, 10.016, ZONE_LENGTH_M), "frame 1 should not snap")
 	assert(tpState.teleportGraceUntil > 0, "server spawn CFrame must not cancel teleport grace on frame 1")
-	assert(not stepReportedX(tpState, 50, 0.1, 10.1, M1_MAX_COL), "stale lane position ignored in grace")
+	assert(not stepReportedX(tpState, 50, 0.1, 10.1, ZONE_LENGTH_M), "stale lane position ignored in grace")
 	assert(tpState.serverX == SPAWN_X_M, "stale lane position must not move serverX")
-	assert(not stepReportedX(tpState, SPAWN_X_M, 0.1, 10.6, M1_MAX_COL), "arrival after lag window")
+	assert(not stepReportedX(tpState, SPAWN_X_M, 0.1, 10.6, ZONE_LENGTH_M), "arrival after lag window")
 	assert(tpState.teleportGraceUntil == 0, "grace should clear after arrival past lag window")
 
 	-- Recall eligibility (< 30% Spore) and 25% fee.

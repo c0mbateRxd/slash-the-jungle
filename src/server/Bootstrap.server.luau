@@ -14,6 +14,7 @@ require(Server:WaitForChild("DevPerf")).start()
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local LiveOps = require(Server:WaitForChild("LiveOps"))
 local Lane = require(Server:WaitForChild("Lane"))
+require(Server:WaitForChild("Combat"))
 local MegaPod = require(Server:WaitForChild("MegaPod"))
 local Economy = require(Server:WaitForChild("Economy"))
 

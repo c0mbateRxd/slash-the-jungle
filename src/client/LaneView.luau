@@ -36,6 +36,9 @@ local POD_SPACING_M = Economy.pods.spacing_m
 local POD_HEIGHT_STUDS = Economy.pods.height_studs
 local POD_REACH_M = Economy.units.pod_reach_m
 local MAX_ZONES = #Economy.zones
+local WEAK_OPEN_S = Economy.boss.weak_open_s
+local WEAK_CYCLE_S = Economy.boss.weak_cycle_s
+local WEAK_HEIGHT_STUDS = Economy.boss.weak_height_studs
 local MAX_SQUAD = Economy.squad_size + (Economy.passes.extra_slot.squad_add or 1)
 
 -- shortcut: visual-only constants live here until Theme.luau exists; move them there in M2 (GDD 09).
@@ -60,6 +63,16 @@ local WAVE_WARN_COLOR = Color3.fromHex("#FF821E")
 local HANGING_COLOR = Color3.fromHex("#FF821E")
 local POD_COLOR = Color3.fromHex("#3CE1FF")
 
+-- Boss pieces: offset from the wall face (studs, +x is behind the wall), size, zone color.
+local BOSS_PIECES = {
+	{ offset = Vector3.new(3, 5, 0), size = Vector3.new(6, 10, 4), color = "vines" },
+	{ offset = Vector3.new(2.5, 12, 0), size = Vector3.new(5, 4, 4), color = "ground" },
+	{ offset = Vector3.new(1, 15, 0), size = Vector3.new(1, 3, 1), color = "accent" },
+	{ offset = Vector3.new(4, 15, 0), size = Vector3.new(1, 3, 1), color = "accent" },
+	{ offset = Vector3.new(0.5, 8, -2), size = Vector3.new(2, 7, 1.5), color = "ground" },
+}
+local WEAK_SIZE = Vector3.new(1.6, 1.6, 1.6)
+
 local ZONE_COLORS = {}
 for z = 1, MAX_ZONES do
 	local zCfg = Zones[z]
@@ -71,6 +84,15 @@ for z = 1, MAX_ZONES do
 end
 
 local LaneView = {}
+
+-- Fires (zone) when the server confirms a boss kill; the toast listens here.
+local bossKillEvent = Instance.new("BindableEvent")
+LaneView.onBossKill = bossKillEvent.Event
+
+local bossParts = table.create(#BOSS_PIECES)
+local weakPart = nil
+local shownBossZone = 0
+local shownWeakOpen = nil
 
 local clientState = nil
 local columnState = {}
@@ -391,6 +413,48 @@ local function updateBarrier(playerX, serverNow)
 	end
 end
 
+local function isWeakOpen(weakStartUtc, serverNow)
+	return math.max(0, serverNow - weakStartUtc) % WEAK_CYCLE_S < WEAK_OPEN_S
+end
+
+-- Shows the next living boss (0 = none) and its weak point.
+local function updateBoss(serverNow)
+	local zoneCleared = getEffectiveZoneCleared()
+	local zone = if zoneCleared < MAX_ZONES then zoneCleared + 1 else 0
+	local wallX = zone * ZONE_LENGTH_M * STUDS_PER_M
+
+	if zone ~= shownBossZone then
+		shownBossZone = zone
+		shownWeakOpen = nil
+		for i, piece in BOSS_PIECES do
+			local part = bossParts[i]
+			if zone == 0 then
+				part.CFrame = Pools.PARK_CF
+			else
+				part.Color = ZONE_COLORS[zone][piece.color]
+				part.CFrame = CFrame.new(Vector3.new(wallX, GROUND_Y, 0) + piece.offset)
+			end
+		end
+	end
+
+	local weakStartUtc = (clientState and clientState.weakStartUtc) or 0
+	if zone == 0 or weakStartUtc <= 0 then
+		if shownWeakOpen ~= nil then
+			shownWeakOpen = nil
+			weakPart.CFrame = Pools.PARK_CF
+		end
+		return
+	end
+
+	local open = isWeakOpen(weakStartUtc, serverNow)
+	if open ~= shownWeakOpen then
+		shownWeakOpen = open
+		weakPart.Material = if open then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		weakPart.Color = if open then WHITE else ZONE_COLORS[zone].accent
+		weakPart.CFrame = CFrame.new(wallX, GROUND_Y + WEAK_HEIGHT_STUDS, 0)
+	end
+end
+
 local function findHeroByUid(heroes, uid)
 	for i = 1, #heroes do
 		local h = heroes[i]
@@ -448,31 +512,13 @@ local function syncCombatParams(serverNow)
 end
 
 local function predictSwing(frontIndex, serverNow, now, autoOn)
-	if frontIndex == 0 then
+	-- Boss entries (negative) are server-only: a wrong predicted kill would stop swings at a living boss.
+	if frontIndex <= 0 then
 		return
 	end
 	syncCombatParams(serverNow)
 	local dmg = Formulas.swingDamage(combatParams)
 	local width = Formulas.cutWidth(combatParams.bladeL)
-
-	if frontIndex < 0 then
-		local zone = -frontIndex
-		local entry = columnState[frontIndex]
-		if entry == nil then
-			entry = acquireEntry()
-			columnState[frontIndex] = entry
-		end
-		if entry.dead then
-			return
-		end
-		local maxHp = Formulas.bossHp(zone)
-		local newHp = math.max(0, maxHp * entry.hpFraction - dmg * width)
-		entry.hpFraction = newHp / maxHp
-		if entry.hpFraction <= 0 then
-			entry.dead = true
-		end
-		return
-	end
 
 	local maxCol = math.huge
 	if combatParams.zonesCleared < MAX_ZONES then
@@ -581,6 +627,9 @@ local function applyDeltaItem(delta, serverNow, now)
 	entry.hpFraction = frac
 	if frac <= 0 then
 		entry.dead = true
+		if idx < 0 then
+			bossKillEvent:Fire(-idx)
+		end
 		if idx > 0 then
 			entry.regrowAt = delta.regrowAt or (serverNow + REGROW_S)
 			if not wasDead and entry.tiltUntil == 0 then
@@ -803,6 +852,7 @@ local function onHeartbeat()
 
 	updateWindow(playerX, serverNow, now)
 	updateBarrier(playerX, serverNow)
+	updateBoss(serverNow)
 	updateWaves(serverNow)
 	updateHangings(playerX)
 	updatePods(playerX, serverX, isAirborne, now)
@@ -881,6 +931,14 @@ function LaneView.start(state)
 		barrierPart.Parent = Workspace
 	end
 
+	if not weakPart then
+		for i, piece in BOSS_PIECES do
+			bossParts[i] = createDecorPart("Boss" .. tostring(i), piece.size, Enum.Material.SmoothPlastic, WHITE)
+		end
+		weakPart = createDecorPart("BossWeakPoint", WEAK_SIZE, Enum.Material.Neon, WHITE)
+		weakPart.Shape = Enum.PartType.Ball
+	end
+
 	cutBatchRemote = Remotes.get("CutBatch")
 	collectPodRemote = Remotes.get("CollectPod")
 	Remotes.get("LaneDelta").OnClientEvent:Connect(onLaneDelta)
@@ -894,6 +952,7 @@ function LaneView.selfTest()
 		assert(ZONE_COLORS[z] ~= nil, "LaneView.selfTest: missing zone colors for " .. tostring(z))
 	end
 	assert(type(LaneView.start) == "function", "LaneView.selfTest: missing start")
+	assert(isWeakOpen(100, 101) and not isWeakOpen(100, 103), "LaneView.selfTest: weak point window")
 	assert(podXAt(1) == 10 and podXAt(2) == 25, "LaneView.selfTest: pod positions")
 	assert(hangingXAt(0) == 112 and hangingXAt(1) == 132, "LaneView.selfTest: hanging thorn positions")
 
