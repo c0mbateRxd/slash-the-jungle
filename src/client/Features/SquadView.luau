@@ -19,7 +19,8 @@ local Theme = require(Client:WaitForChild("Theme"))
 local ANIMATION_IDS = { Idle = 0, Run = 0, Slash = 0 } -- 0 = Motor6D fallback
 
 local TOKENS = {
-	rootY = 1.7, -- root height above the ground
+	rootY = 1.4, -- root height above the ground (feet sit at -rootY)
+	rimRarity = 2, -- Epic: first rarity index with the neon rim
 	followRate = 10,
 	snapStuds = 20, -- a longer jump is a teleport
 	runStudsS = 2,
@@ -48,14 +49,18 @@ local TOKENS = {
 	eye = Color3.fromHex("#14141C"),
 }
 
+-- Chibi proportions: the head is big, the body small. Hair, accessories and eyes scale with HEAD_K.
+local HEAD_K = 1.25
+local HEAD = Vector3.new(2, 1.8, 1.8) * HEAD_K
+
 -- name = { size, joint position on the torso, joint position on the limb, colour key }
 local BODY = {
-	Torso = { Vector3.new(1.3, 1.3, 0.8), Vector3.zero, Vector3.zero, "primary" },
-	Head = { Vector3.new(2, 1.8, 1.8), Vector3.new(0, 0.65, 0), Vector3.new(0, -0.9, 0), "skin" },
-	LeftArm = { Vector3.new(0.45, 1.2, 0.5), Vector3.new(-0.9, 0.5, 0), Vector3.new(0, 0.45, 0), "primary" },
-	RightArm = { Vector3.new(0.45, 1.2, 0.5), Vector3.new(0.9, 0.5, 0), Vector3.new(0, 0.45, 0), "primary" },
-	LeftLeg = { Vector3.new(0.5, 1.05, 0.6), Vector3.new(-0.35, -0.65, 0), Vector3.new(0, 0.5, 0), "secondary" },
-	RightLeg = { Vector3.new(0.5, 1.05, 0.6), Vector3.new(0.35, -0.65, 0), Vector3.new(0, 0.5, 0), "secondary" },
+	Torso = { Vector3.new(1.1, 1, 0.8), Vector3.zero, Vector3.zero, "primary" },
+	Head = { HEAD, Vector3.new(0, 0.5, 0), Vector3.new(0, -HEAD.Y / 2, 0), "skin" },
+	LeftArm = { Vector3.new(0.4, 1, 0.45), Vector3.new(-0.75, 0.4, 0), Vector3.new(0, 0.4, 0), "primary" },
+	RightArm = { Vector3.new(0.4, 1, 0.45), Vector3.new(0.75, 0.4, 0), Vector3.new(0, 0.4, 0), "primary" },
+	LeftLeg = { Vector3.new(0.45, 0.9, 0.5), Vector3.new(-0.3, -0.5, 0), Vector3.new(0, 0.45, 0), "secondary" },
+	RightLeg = { Vector3.new(0.45, 0.9, 0.5), Vector3.new(0.3, -0.5, 0), Vector3.new(0, 0.45, 0), "secondary" },
 }
 
 -- Up to 3 tufts per style: { size, offset from the head centre }. The face is at -Z.
@@ -71,6 +76,17 @@ local HAIR = {
 	crown = { { V(2.1, 0.4, 1.9), V(0, 1.05, 0) }, { V(0.4, 0.7, 0.4), V(-0.6, 1.5, 0) }, { V(0.4, 0.7, 0.4), V(0.6, 1.5, 0) } },
 }
 local MAX_HAIR = 3
+-- One signature accessory per rarity index (Rare, Epic, Legendary, Mythic, Secret), same shape rules as HAIR.
+-- disc = true makes a flat cylinder (halo). Sizes and offsets are at base scale; dress() applies HEAD_K.
+local ACCESSORY = {
+	[1] = { { V(1.9, 0.25, 1.9), V(0, 1, 0) } }, -- hat
+	[2] = { { V(0.35, 0.9, 0.35), V(-0.7, 1.2, 0) }, { V(0.35, 0.9, 0.35), V(0.7, 1.2, 0) } }, -- horns
+	[3] = { { V(2, 0.35, 2), V(0, 0.95, 0) }, { V(0.4, 0.5, 0.4), V(0, 1.25, 0) } }, -- crown
+	[4] = { { V(0.1, 1.9, 1.9), V(0, 1.3, 0), true } }, -- halo
+	[5] = { { V(0.4, 0.8, 0.4), V(-0.5, 1.1, 0) }, { V(0.4, 1, 0.4), V(0, 1.2, 0) }, { V(0.4, 0.8, 0.4), V(0.5, 1.1, 0) } }, -- flame
+}
+local MAX_ACC = 3
+local DISC = CFrame.Angles(0, 0, math.rad(90)) -- turns a Cylinder's axis from X to Y (flat)
 
 local SPACING = Economy.squad_spacing_studs
 local ATTACK_S = Economy.squad_visual_attack_s
@@ -143,14 +159,24 @@ local function buildRig()
 	end
 	local head = rig.parts.Head
 	for _, side in { -0.4, 0.4 } do
-		local eye = newPart(model, "Eye", V(0.3, 0.45, 0.1))
+		local eye = newPart(model, "Eye", V(0.3, 0.45, 0.1) * HEAD_K)
 		eye.Color = TOKENS.eye
-		join("Weld", head, eye, CFrame.new(side, 0, -0.91), CFrame.identity)
+		join("Weld", head, eye, CFrame.new(side * HEAD.X * 0.2, HEAD.Y * 0.05, -HEAD.Z / 2 - 0.02), CFrame.identity)
 	end
 	for i = 1, MAX_HAIR do
 		local tuft = newPart(model, "Hair", V(1, 1, 1))
 		rig.hair[i] = { part = tuft, weld = join("Weld", head, tuft, CFrame.identity, CFrame.identity) }
 	end
+	rig.acc = {}
+	for i = 1, MAX_ACC do
+		local piece = newPart(model, "Accessory", V(1, 1, 1))
+		rig.acc[i] = { part = piece, weld = join("Weld", head, piece, CFrame.identity, CFrame.identity) }
+	end
+	rig.rim = newPart(model, "Rim", V(0.1, 2.2, 2.2))
+	rig.rim.Shape = Enum.PartType.Cylinder
+	rig.rim.Material = Enum.Material.Neon
+	rig.rim.Transparency = 1
+	join("Weld", root, rig.rim, CFrame.new(0, -TOKENS.rootY, 0) * DISC, CFrame.identity)
 
 	local controller = Instance.new("AnimationController")
 	local animator = Instance.new("Animator")
@@ -191,11 +217,26 @@ local function dress(rig, heroId)
 		local spec = style[i]
 		tuft.part.Transparency = if spec then 0 else 1
 		if spec then
-			tuft.part.Size = spec[1]
+			tuft.part.Size = spec[1] * HEAD_K
 			tuft.part.Color = Color3.fromHex(palette.accent)
-			tuft.weld.C0 = CFrame.new(spec[2])
+			tuft.weld.C0 = CFrame.new(spec[2] * HEAD_K)
 		end
 	end
+	-- One signature accessory per rarity; Epic and up also get the neon rim under the feet.
+	local rarity = if hero then hero.rarity else 0
+	local accessory = ACCESSORY[rarity] or {}
+	for i, piece in rig.acc do
+		local spec = accessory[i]
+		piece.part.Transparency = if spec then 0 else 1
+		if spec then
+			piece.part.Size = spec[1] * HEAD_K
+			piece.part.Shape = if spec[3] then Enum.PartType.Cylinder else Enum.PartType.Block
+			piece.part.Color = Color3.fromHex(palette.accent)
+			piece.weld.C0 = CFrame.new(spec[2] * HEAD_K) * (if spec[3] then DISC else CFrame.identity)
+		end
+	end
+	rig.rim.Transparency = if rarity >= TOKENS.rimRarity then 0 else 1
+	rig.rim.Color = Color3.fromHex(palette.accent)
 end
 
 local function setPose(rig, name, pose)
