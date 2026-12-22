@@ -65,7 +65,7 @@ local function creditOffline(player, profile)
 
 	local hours = Dojo.creditSeconds(elapsedS) / SECONDS_PER_HOUR
 	data.DojoCapLeft -= payout
-	data.Coins = Formulas.round3(data.Coins + payout)
+	data.Coins += payout -- payout is already round3; rounding the sum up would mint
 	PlayerData.pushState(player, { Coins = data.Coins, dojoJoin = { coins = payout, hours = hours } })
 	Telemetry.log(player, "dojo_claim", hours)
 end
@@ -101,7 +101,7 @@ local function onBank(player, amount)
 		return
 	end
 	local data = profile.Data
-	data.LastSessionBanked = Formulas.round3(data.LastSessionBanked + amount)
+	data.LastSessionBanked += amount
 	data.DojoCapLeft = Dojo.capFor(data.LastSessionBanked)
 end
 
