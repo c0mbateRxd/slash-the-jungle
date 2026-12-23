@@ -13,6 +13,7 @@ local Pools = require(script.Parent.Pools)
 local Fx = require(script.Parent.Fx)
 local Audio = require(script.Parent.Audio)
 local Theme = require(script.Parent.Theme)
+local PetsView = require(script.Parent:WaitForChild("Features"):WaitForChild("PetsView"))
 
 local heroesModule = Shared.Config:FindFirstChild("Heroes")
 local HeroesConfig = if heroesModule then require(heroesModule) else nil
@@ -216,18 +217,51 @@ local function createGroup(name, pieces)
 end
 
 local function placeGroup(group, origin)
+	if group.model then
+		group.model:PivotTo(origin * group.modelOffset)
+	end
 	for i, p in group.parts do
 		p.CFrame = origin * group.offsets[i]
 	end
 end
 
 local function parkGroup(group)
+	if group.model then
+		group.model:PivotTo(Pools.PARK_CF)
+	end
 	for _, p in group.parts do
 		p.CFrame = Pools.PARK_CF
 	end
 	if group.shadow then
 		group.shadow.CFrame = Pools.PARK_CF
 	end
+end
+
+-- Gem pods use the crystal mesh plus the spark bits; the neon cube only if the mesh is missing. Yields.
+local function createPodPool()
+	local assets = ReplicatedStorage:WaitForChild("Assets", LOOK.gemAssetWaitS)
+	local pickups = assets and assets:WaitForChild("Pickups", LOOK.gemAssetWaitS)
+	local template = pickups and pickups:WaitForChild("GemPod", LOOK.gemAssetWaitS)
+	local pieces = if template then { table.unpack(LOOK.gem, 2) } else LOOK.gem
+	podPool = Pools.new(LOOK.gemPool, function(i)
+		local group = createGroup("GemPod" .. tostring(i), pieces)
+		if template then
+			local model = template:Clone()
+			for _, part in model:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Anchored = true
+					part.CanCollide = false
+					part.CanTouch = false
+					part.CanQuery = false
+					part.CastShadow = false
+				end
+			end
+			model.Parent = vineFolder
+			group.model = model
+			group.modelOffset = LOOK.gemMeshOffset
+		end
+		return group
+	end, parkGroup)
 end
 
 local function podXAt(index)
@@ -671,6 +705,8 @@ local function syncCombatParams(serverNow)
 		fieldMult = clientState.fieldMult
 	end
 	combatParams.fieldMult = fieldMult
+	-- Same buff as server Pets.buffs; without it a Ferocity pet leaves predicted health behind the server.
+	combatParams.petDamage = PetsView.buffs(clientState or {}).dmg
 
 	table.clear(activeSquad)
 	local squadUids = clientState and clientState.Squad
@@ -1200,9 +1236,7 @@ function LaneView.start(state)
 			group.shadow.Transparency = LOOK.shadowTransparency
 			return group
 		end, parkGroup)
-		podPool = Pools.new(LOOK.gemPool, function(i)
-			return createGroup("GemPod" .. tostring(i), LOOK.gem)
-		end, parkGroup)
+		task.spawn(createPodPool)
 	end
 
 	if not barrierPart then
@@ -1282,9 +1316,14 @@ function LaneView.selfTest()
 			Heroes = { { uid = 1, heroId = "kaida_emberfang", rarity = 2, shiny = false, stars = 0, trait = false } },
 			fieldUntil = 100,
 			fieldMult = 2,
+			Pets = { { uid = 1, petId = "tiger", tier = 1 } },
+			EquippedPets = { 1 },
 		}
 		syncCombatParams(50)
 		assert(combatParams.fieldMult == 2, "LaneView.selfTest: active fieldMult mismatch")
+		local petDmg = Formulas.petBuffs({ { archetype = "ferocity", rarity = 1 } }).dmg
+		assert(petDmg > 0 and combatParams.petDamage == petDmg, "LaneView.selfTest: pet damage not predicted")
+		clientState.Pets = nil -- the kill math below is petless
 		syncCombatParams(150)
 		assert(combatParams.fieldMult == 1, "LaneView.selfTest: expired fieldMult mismatch")
 		if not HeroesConfig then
