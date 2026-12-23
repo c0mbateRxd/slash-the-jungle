@@ -1,0 +1,47 @@
+# Launch checklist
+
+Server systems added for launch: `SoftShutdown`, `Badges`, `Features/Playtime`. Numbers live in `Economy.json` under `launch` (all **[TUNE]**).
+
+## Placeholders to fill before launch
+
+| Placeholder | Where | Value now |
+|---|---|---|
+| Group id for the group chest | `src/shared/Config/Events.luau` `groupId` | 0 (chest disabled) |
+| 10 badge ids | `src/shared/Config/Badges.luau` | all 0 (awards skipped) |
+| Game pass and developer product ids | `src/shared/Config/Products.luau` | check for 0 / missing entries |
+| `BanningEnabled` | `Economy.json` `anticheat` block (see `Security/Enforcement`) | Studio dry-run only; confirm the live value |
+| Maturity questionnaire | Creator Hub, experience settings | not done |
+| Regional pricing | Creator Hub, monetization | not done |
+| Thumbnails and icon | Creator Hub | not done |
+| `dev_perf.place_id` | `Economy.json` | confirm it is the live place |
+
+## Badges that need call sites
+
+`Badges.award(player, key)` is wired for: `first_boss`, `zone2_boss` (Lane.onBossKill) and, by a 10 s poll of saved data, `first_delve`, `depth_150`, `first_rebirth`, `first_pet`, `full_plots`, `session_60m`.
+
+The lead must add calls (Lane, Summon and Combat were not edited):
+
+- `first_mythic`: in Summon, when a hero of Mythic rarity is granted: `Badges.award(player, "first_mythic")`.
+- `first_secret`: same place, for a Secret rarity hero.
+
+## Client work still open
+
+- `SoftShutdown` remote (server to client, one string): show a full-screen overlay with that text.
+- `ClaimPlaytime(index 1..6)` and `ClaimGroupChest()` remotes: UI to fire them. State keys pushed: `PlaytimeActiveS`, `PlaytimeClaimed` (`day` plus `"1".."6"`), `GroupChestClaimed`, and the reward currencies.
+
+## Soft shutdown
+
+- Runs only on published servers. `Bootstrap` calls `SoftShutdown.onClose()` first in `BindToClose`, then releases profiles as before.
+- A reserved server that is not private (`PrivateServerOwnerId == 0`) sends arrivals carrying the `softShutdown` teleport flag back to a public server after `return_delay_s`.
+- `PlayerData` no longer kicks on session end while `ProfileStore.IsClosing`, so the teleport is not cut off.
+- Test only in a published place with two or more players (Studio cannot teleport). Not tested here.
+
+## RTBF (right to be forgotten)
+
+- Profile key stays `u_<UserId>`; `PlayerData` calls `profile:AddUserId(player.UserId)` (ProfileStore's `SetUserIds`).
+- `Leaderboards` OrderedDataStore keys are `u_<UserId>` for both boards. OrderedDataStore has no user-id tagging, so a deletion request means `RemoveAsync("u_<UserId>")` on `BestDepth` and `Rebirths`.
+- Nothing else is keyed by name or a random id.
+
+## Schema
+
+`SCHEMA_VERSION` is 3: adds `GroupChestClaimed` and `PlaytimeClaimed`. Reconcile fills both; no migration step.

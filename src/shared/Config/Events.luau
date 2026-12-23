@@ -11,4 +11,5 @@ return {
 		{ code = "SLASH", gems = 100, expiresUtc = 0 },
 	},
 	notes = { version = 0, text = "" },
+	groupId = 0, -- Roblox group for the one-time chest; 0 = disabled
 }

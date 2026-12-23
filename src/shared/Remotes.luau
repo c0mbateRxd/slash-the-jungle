@@ -42,6 +42,8 @@ local REMOTES = {
 	BuyPet = "RemoteEvent",
 	EquipPet = "RemoteEvent",
 	RerollPet = "RemoteEvent",
+	ClaimPlaytime = "RemoteEvent",
+	ClaimGroupChest = "RemoteEvent",
 
 	-- server -> client
 	LaneDelta = "RemoteEvent",
@@ -54,6 +56,7 @@ local REMOTES = {
 
 	-- client -> server, owner-only QA panel (AdminQA.luau)
 	AdminCommand = "RemoteEvent",
+	SoftShutdown = "RemoteEvent", -- text: shown by the client overlay while the server migrates players
 }
 
 local Remotes = {}

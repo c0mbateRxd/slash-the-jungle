@@ -19,6 +19,8 @@ local MegaPod = require(Server:WaitForChild("MegaPod"))
 local Economy = require(Server:WaitForChild("Economy"))
 local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("RemoteGuard"))
 local Enforcement = require(Server:WaitForChild("Security"):WaitForChild("Enforcement"))
+local SoftShutdown = require(Server:WaitForChild("SoftShutdown"))
+local Badges = require(Server:WaitForChild("Badges"))
 
 local PLAYERS_GROUP = "Players"
 if not PhysicsService:IsCollisionGroupRegistered(PLAYERS_GROUP) then
@@ -77,14 +79,17 @@ Players.PlayerRemoving:Connect(function(player)
 	PlayerData.stop(player)
 end)
 
--- ProfileStore handles saving active sessions on shutdown.
+-- Soft shutdown moves players out first; the loop below then releases profiles as usual.
 game:BindToClose(function()
+	SoftShutdown.onClose()
 	for _, player in Players:GetPlayers() do
 		Lane.removePlayer(player)
 		PlayerData.stop(player)
 	end
 end)
 require(script.Parent.Ftue)
+SoftShutdown.start()
+Badges.start()
 
 -- Feature modules (M3+): every ModuleScript in Server/Features is required in name order and its start() called.
 -- New systems add a file there instead of editing this script (parallel tasks would conflict here).

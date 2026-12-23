@@ -5,12 +5,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local Economy = require(Config:WaitForChild("Economy"))
 
-local SCHEMA_VERSION = 2
+local SCHEMA_VERSION = 3
 
 local DataSchema = {}
 
 DataSchema.SCHEMA_VERSION = SCHEMA_VERSION
-DataSchema.MIGRATIONS = {} -- 1 to 2 only adds keys, which Reconcile fills
+DataSchema.MIGRATIONS = {} -- 1 to 3 only add keys, which Reconcile fills
 
 DataSchema.TEMPLATE = {
 	-- Currencies
@@ -114,6 +114,8 @@ DataSchema.TEMPLATE = {
 		showAnnounce = true,
 		notesSeen = 0,
 	},
+	GroupChestClaimed = false,
+	PlaytimeClaimed = {}, -- { day = utc day, ["1"] = true, ... }; resets when the day changes
 	LastOnline = 0,
 	LastSessionBanked = 0,
 	DojoCapLeft = 0,
@@ -173,10 +175,12 @@ local EXPECTED_KEYS = {
 	"Pets",
 	"EquippedPets",
 	"NextPetUid",
+	"GroupChestClaimed",
+	"PlaytimeClaimed",
 }
 
 function DataSchema.selfTest()
-	assert(DataSchema.SCHEMA_VERSION == 2, "DataSchema.selfTest: SCHEMA_VERSION must be 2")
+	assert(DataSchema.SCHEMA_VERSION == 3, "DataSchema.selfTest: SCHEMA_VERSION must be 3")
 	for _, key in EXPECTED_KEYS do
 		assert(DataSchema.TEMPLATE[key] ~= nil, ("DataSchema.selfTest: missing template key '%s'"):format(key))
 	end
