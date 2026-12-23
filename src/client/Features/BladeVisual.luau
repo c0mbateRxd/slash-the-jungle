@@ -10,6 +10,7 @@ local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Client = script.Parent.Parent -- Features/ sits inside Client
 local ClientState = require(Client:WaitForChild("ClientState"))
+local Audio = require(Client:WaitForChild("Audio"))
 local LaneView = require(Client:WaitForChild("LaneView"))
 local Pools = require(Client:WaitForChild("Pools"))
 local Theme = require(Client:WaitForChild("Theme"))
@@ -233,6 +234,7 @@ function BladeVisual.start()
 	-- Swing only when LaneView really swings at a column or boss, not on a timer.
 	LaneView.onSwing:Connect(function()
 		swingStartAt = os.clock()
+		Audio.play("katana_swing")
 	end)
 
 	local function watch(player)

@@ -11,6 +11,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
+local Audio = require(Client:WaitForChild("Audio"))
 local Theme = require(Client:WaitForChild("Theme"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 
@@ -163,6 +164,7 @@ local function fill(slot)
 		HubMenu.setEnabled(button, canBuy, Theme.colors.buy)
 		button.Activated:Connect(function()
 			if canBuy then
+				Audio.play("plot_unlock")
 				remoteFire("UnlockPlot", slot)
 				window.close()
 			end
@@ -178,6 +180,7 @@ local function fill(slot)
 		local button = HubMenu.button(list, text, color, 0, LAYOUT.rowPx)
 		button.Size = UDim2.new(1, 0, 0, LAYOUT.rowPx)
 		button.Activated:Connect(function()
+			Audio.play("plot_place")
 			remoteFire("PlaceHero", slot, uid)
 			window.close()
 		end)

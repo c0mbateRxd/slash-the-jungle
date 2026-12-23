@@ -11,6 +11,9 @@ Sounds.ANNOUNCE_COOLDOWN_S = 10
 Sounds.DUCK_DB = -10
 Sounds.DUCK_DOWN_S = 0.1
 Sounds.DUCK_UP_S = 1.0
+Sounds.MUSIC_FADE_S = 1.5
+Sounds.MUSIC_POLL_S = 0.5
+Sounds.MUSIC_LANE_MIN_X = 0 -- root X above this plays the lane track, at or below it the hub track
 
 Sounds.entries = {
 	vine_cut = {
@@ -44,8 +47,52 @@ Sounds.entries = {
 	ambient_jungle = {
 		ids = { 9112801967 }, -- PSE Jungle Ambience 2 (day, loop); Music bus so Legendary+ reveals duck it
 		bus = "Music",
-		volume = 0.35,
+		volume = 0.2,
 		loop = true,
+	},
+	music_hub = {
+		ids = { 1842361611 }, -- APM Carry The Torch
+		bus = "Music",
+		volume = 0.3,
+		loop = true,
+	},
+	music_lane = {
+		ids = { 1839885070 }, -- APM Scoreline
+		bus = "Music",
+		volume = 0.3,
+		loop = true,
+	},
+	music_boss = {
+		ids = { 9039422511 }, -- APM Deliverance (not started yet: the client has no boss-fight signal)
+		bus = "Music",
+		volume = 0.3,
+		loop = true,
+	},
+	katana_swing = {
+		ids = { 5789211405 },
+		bus = "SFX",
+		volume = 0.6,
+		pitchVar = Sounds.VARIATION_PITCH,
+	},
+	pet_equip = {
+		ids = { 86074928120719 },
+		bus = "UI",
+		volume = 0.8,
+	},
+	pet_reroll = {
+		ids = { 94077390731779 },
+		bus = "UI",
+		volume = 0.8,
+	},
+	plot_unlock = {
+		ids = { 124113820339492 },
+		bus = "UI",
+		volume = 0.85,
+	},
+	plot_place = {
+		ids = { 106984966606682 },
+		bus = "UI",
+		volume = 0.8,
 	},
 	spore_low = {
 		ids = { 15675085146 },
