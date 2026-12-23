@@ -41,6 +41,12 @@ Sounds.entries = {
 		bus = "UI",
 		volume = 0.85,
 	},
+	ambient_jungle = {
+		ids = { 9112801967 }, -- PSE Jungle Ambience 2 (day, loop); Music bus so Legendary+ reveals duck it
+		bus = "Music",
+		volume = 0.35,
+		loop = true,
+	},
 	spore_low = {
 		ids = { 15675085146 },
 		bus = "SFX",

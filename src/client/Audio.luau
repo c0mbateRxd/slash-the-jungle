@@ -118,6 +118,7 @@ function Audio.start()
 		end
 		pools[name] = { voices = voices, cursor = 1 }
 	end
+	Audio.play("ambient_jungle") -- the always-on bed; ducked by duckMusic cues
 end
 
 -- Plays a named sound from its pre-warmed 4-voice pool. Skips placeholder asset id 0 (logged once).
