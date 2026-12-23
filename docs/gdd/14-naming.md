@@ -1,5 +1,8 @@
 # 14 · Naming system
 
+> **Author override 2026-12-23:** heroes are full-size anime-parody units (recognizable archetypes, spinoff names, config-driven). See [docs/designs/anime-roster.md](../designs/anime-roster.md). Any original-character, no-anime or chibi rule below is superseded.
+
+
 Decided 2026-12-18 from [the Roblox naming survey](../research/naming/roblox-survey.md) of 22 top games and [the fantasy naming systems research](../research/naming/fantasy-systems.md).
 
 ## The rule: two registers, plain words for money

@@ -1,5 +1,8 @@
 # 11 · Risks and Rejected Alternatives
 
+> **Author override 2026-12-23:** heroes are full-size anime-parody units (recognizable archetypes, spinoff names, config-driven). See [docs/designs/anime-roster.md](../designs/anime-roster.md). Any original-character, no-anime or chibi rule below is superseded.
+
+
 Part of the [GDD master](00-master.md). Mistakes made while designing are logged in [docs/LESSONS.md](../LESSONS.md).
 
 ## Top risks (ranked by the chance × damage of each)

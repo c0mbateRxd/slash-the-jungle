@@ -10,11 +10,11 @@ Read this before planning or building. Add a line whenever a mistake costs a rer
 - Design every feature against Roblox's June 2026 ranking signals: bounce under 60 s and 61–180 s, play days, playtime (capped at 60 min a day), co-play days, spend days.
 - Keep 2 custom combat buttons plus Jump on mobile. A new action must reuse Jump or Skill, or replace something.
 - Show offers at the moment of need (out of Spore with a full bag, just missed a pity milestone), not on a timer.
-- Heroes are original archetypes: a trope, colours and an attack style. Search every hero name for collisions before shipping.
+- ~~Heroes are original archetypes.~~ Superseded 2026-12-23: anime-parody roster (docs/designs/anime-roster.md); names stay in config.
 
 ## Project don'ts
 
-- Don't copy, rename or lightly redraw real anime characters or their named techniques. This is fixed; don't reopen it.
+- ~~Don't copy anime characters.~~ Revoked by the author 2026-12-23 (see the 2026-12-23 row below). Still: build our own models, never copy another Roblox game's assets.
 - Don't fake near-misses on paid summons. The reveal escalates only to the rarity actually rolled.
 - Don't show odds that can exceed 100% or go negative: luck is normalised (`odds()` in the simulator, `SummonOdds.luau` in the game).
 - Don't add a reset loop (Rebirth or similar) without a rising cost.
@@ -94,3 +94,4 @@ Read this before planning or building. Add a line whenever a mistake costs a rer
 | 2026-12-23 | Don't add a server check on client-replicated position (e.g. root height for pods) where the client has already marked the reward taken: replication lag rejects honest players and the reward is lost. Rate the cheat's real gain first; use Server Authority for a true fix. | P6 pod check, reverted. |
 | 2026-12-23 | A fuzz run that keeps the player in the lane drains Spore; the faint looks like a remote bug. Bisect per remote with a walk between each, and reset (new playtest) before a test that needs fresh state. | P6 false alarm on Claim. |
 | 2026-12-23 | Before a live test, check the target is in its start state: the 10 m gem pod was already collected (parked at y = -5000), so both the old and new code "failed". | P6 A/B test with a broken baseline. |
+| 2026-12-23 | Author revoked the original-characters/chibi lock: heroes are anime-parody units. Keep hero ids (save keys) fixed; change only name/palette/look in Heroes.luau and titles in Strings.luau. | Owner decision (docs/designs/anime-roster.md). |

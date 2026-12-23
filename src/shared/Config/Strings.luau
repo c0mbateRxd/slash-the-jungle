@@ -53,16 +53,16 @@ return {
 
 	-- Ultimates (indexed by hero id)
 	ultimates = {
-		kenta_windstep = "Gale Arc",
-		mira_sparkfist = "Spark Quake",
-		yuki_frostbow = "Frost Lance",
-		ryo_thunderstep = "Volt Dash",
-		shin_mirrorkin = "Mirror Swarm",
-		hayate_tidecutter = "Tide Dragon",
-		kaida_emberfang = "Ember Volley",
-		juro_galeblade = "Cyclone Rush",
-		sora_stillhour = "Time Halt",
-		mirelle_starweaver = "Star Fall",
-		rootking_eon = "Eon Cleave",
+		kenta_windstep = "Flowing Ember Arc",
+		mira_sparkfist = "Rubber Gatling Storm",
+		yuki_frostbow = "Spiral Sphere",
+		ryo_thunderstep = "Thunderclap Flash",
+		shin_mirrorkin = "Thousand Birds Field",
+		hayate_tidecutter = "Three-Blade Tornado",
+		kaida_emberfang = "Blazing Fist",
+		juro_galeblade = "Divergent Rush",
+		sora_stillhour = "Infinite Void",
+		mirelle_starweaver = "Arise Cleave",
+		rootking_eon = "Malevolent Shrine",
 	},
 }

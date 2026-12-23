@@ -34,7 +34,7 @@ Numbers: [`tools/economy.json`](../../tools/economy.json), checked by [`tools/ec
 
 ## Locked decisions (do not reopen without new data)
 
-1. Original archetype heroes only; no copied anime characters ([03](03-heroes-summons.md)).
+1. ~~Original archetype heroes only; no copied anime characters.~~ Revoked by the author 2026-12-23: full-size anime-parody heroes with spinoff names, all names and looks in config ([anime-roster](../designs/anime-roster.md)).
 2. Phones first: Skill + Recall + Jump, no other combat buttons ([06](06-ux-hud-offers.md)).
 3. Server owns every number with value; the client only plays effects ([02](02-combat-math.md), [09](09-tech-architecture.md)).
 4. Paid random items follow Roblox's 26 May 2026 rules: live odds, shown pity, Gems vs Crystals, restricted markets get no paid randomness ([03](03-heroes-summons.md)).

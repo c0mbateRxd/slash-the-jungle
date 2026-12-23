@@ -1,5 +1,8 @@
 # 03 · Heroes, Summons, Luck and Traits
 
+> **Author override 2026-12-23:** heroes are full-size anime-parody units (recognizable archetypes, spinoff names, config-driven). See [docs/designs/anime-roster.md](../designs/anime-roster.md). Any original-character, no-anime or chibi rule below is superseded.
+
+
 Part of the [GDD master](00-master.md). Odds and pity values live in `tools/economy.json` (`odds`, `pity_*`, `luck_cap`). `SummonOdds.luau` computes both the server roll and the odds the player sees, so the two cannot differ.
 
 ## IP rule (fixed, not to be reopened)

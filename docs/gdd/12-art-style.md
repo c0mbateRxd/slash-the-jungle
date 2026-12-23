@@ -1,5 +1,8 @@
 # 12 · Art Style
 
+> **Author override 2026-12-23:** heroes are full-size anime-parody units (recognizable archetypes, spinoff names, config-driven). See [docs/designs/anime-roster.md](../designs/anime-roster.md). Any original-character, no-anime or chibi rule below is superseded.
+
+
 Part of the [GDD master](00-master.md). Source: `docs/research/art-2026-12.md`. No Blender (GAME_BRIEF rule): everything is Parts, Studio tools and Creator Store assets.
 
 ## Direction: bright toy jungle, anime heroes
