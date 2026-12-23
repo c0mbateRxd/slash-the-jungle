@@ -143,10 +143,21 @@ local function announceServerLuck(player)
 	Remotes.get("Announce"):FireAllClients({ kind = "server_luck", playerName = player.DisplayName })
 end
 
+-- The grant this player may receive; nil = a paid random item a restricted player must be refused.
+local function grantFor(entry, isRestricted)
+	if isRestricted and entry.restricted then
+		return entry.restricted.grant
+	end
+	return entry.grant
+end
+
 local function grantProduct(player, profile, key)
-	local entry = Products.products[key]
-	local restricted = PlayerData.isRestricted(player) and entry.restricted
-	local grant = restricted and restricted.grant or entry.grant
+	local grant = grantFor(Products.products[key], PlayerData.isRestricted(player))
+	if not grant then
+		-- Unprocessed receipts are never granted; this also covers a failed PolicyService check until rejoin.
+		warnFailure(player, key .. ": refused, restricted player")
+		return false
+	end
 
 	if grant.heroId and profile.Data.StarterPack.bought then
 		warnFailure(player, "starter bought twice, nothing granted")
@@ -296,6 +307,14 @@ function Receipts.selfTest()
 	local function addHero()
 		heroes += 1
 	end
+	for key, entry in Products.products do
+		if entry.grant.crystals and not entry.grant.heroId or entry.grant.scrolls then
+			assert(grantFor(entry, true) == nil, "Receipts.selfTest: restricted must be refused " .. key)
+		end
+		assert(grantFor(entry, false) == entry.grant, "Receipts.selfTest: unrestricted grant " .. key)
+	end
+	assert(grantFor(Products.products.starter, true).heroId, "Receipts.selfTest: restricted starter is hero only")
+
 	local starter = Products.products.starter.grant
 	applyGrant(fake, starter, 0, addHero)
 	applyGrant(fake, starter, 0, addHero)

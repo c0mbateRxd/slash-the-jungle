@@ -13,6 +13,7 @@ local Strings = require(Config:WaitForChild("Strings"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Format = require(Shared:WaitForChild("Format"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local SummonOdds = require(Shared:WaitForChild("SummonOdds"))
 
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
@@ -60,7 +61,7 @@ local PetsView = {}
 
 local pools = {} -- [petId] = pool of anchored clones
 local wearers = {} -- [Player] = { key = comma string, pets = { { id, model, pos, vel } } }
-local window, list
+local window, list, oddsLabel
 
 local function prepareModel(model)
 	for _, part in model:GetDescendants() do
@@ -187,12 +188,19 @@ function PetsView.selfTest()
 	assert(statText(state.Pets[1]):find("damage") and statText(state.Pets[2]):find("Spore cap"), "PetsView.selfTest: stat text")
 end
 
+-- The odds this player's next buy or reroll uses (server: Summon.luck, so no bonus roll or Elixir).
 local function oddsText()
+	local state = ClientState.get()
+	local mods = SummonOdds.clientMods(state, workspace:GetServerTimeNow(), PetsView.buffs(state).luck)
+	local luck = SummonOdds.finalLuck(mods)
 	local parts = {}
-	for i, chance in PetConfig.tierOdds(1) do
-		parts[i] = ("%s %s%%"):format(Economy.pets.tiers[i], math.floor(chance * 1000 + 0.5) / 10)
+	for i, chance in PetConfig.tierOdds(luck) do
+		parts[i] = ("%s %s"):format(Economy.pets.tiers[i], SummonOdds.formatOdds(chance))
 	end
-	return "Tier odds: " .. table.concat(parts, "  ") .. "\nHigher tiers give bigger buffs.\nLuck raises A, S and SS odds."
+	return ("Tier odds at your %.2f× luck: %s\nHigher tiers give bigger buffs.\nLuck raises A, S and SS odds."):format(
+		luck,
+		table.concat(parts, "  ")
+	)
 end
 
 -- One ViewportFrame per row: the model is cloned once into it and framed by the camera.
@@ -281,9 +289,9 @@ local function render()
 		order += 1
 		return order
 	end
-	local odds = HubMenu.label(list, oddsText(), Style.colors.mutedText)
-	odds.AutoLocalize = false -- percentages
-	odds.LayoutOrder = nextOrder()
+	oddsLabel = HubMenu.label(list, oddsText(), Style.colors.mutedText)
+	oddsLabel.AutoLocalize = false -- percentages
+	oddsLabel.LayoutOrder = nextOrder()
 
 	for _, id in PetConfig.order do
 		local item = PetConfig.items[id]
@@ -348,7 +356,13 @@ function PetsView.start(_state)
 				wearers[player] = nil
 			end
 		end)
+		local second = 0
 		RunService.Heartbeat:Connect(function(dt)
+			-- Once a second: luck changes (passes, potions, events, timers running out) reach the open window.
+			if window and window.isOpen() and os.clock() - second >= 1 then
+				second = os.clock()
+				oddsLabel.Text = oddsText()
+			end
 			follow(math.min(dt, LAYOUT.maxDtS), os.clock())
 		end)
 	end)

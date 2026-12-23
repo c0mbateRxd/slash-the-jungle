@@ -37,6 +37,43 @@ function SummonOdds.indexLuck(unique)
 	return add
 end
 
+-- finalLuck mods as the client sees them, mirroring Summon.luckMods on the server, so shown odds equal rolled odds.
+-- state is the ClientState table, petLuck the equipped pets' luck buff. Callers add bonus and elixir.
+function SummonOdds.clientMods(state, now, petLuck)
+	local potions, passes = state.Potions or {}, state.Passes or {}
+	local paidOk = state.restricted == false
+	local potionAdd = 0
+	for _, key in { "luck100", "luck50" } do -- the stronger active potion only
+		if (potions[key] or 0) > now then
+			potionAdd = Economy.potions[key].luck_add
+			break
+		end
+	end
+	local serverAdd = 0
+	if (state.paidLuckUntil or 0) > now then
+		serverAdd += Economy.server_luck.luck_add
+	end
+	if (state.megaPodLuckUntil or 0) > now then
+		serverAdd += Economy.megapod.reward_luck_add
+	end
+	local seen, unique = {}, 0
+	for _, entry in state.Heroes or {} do
+		if not seen[entry.heroId] then
+			seen[entry.heroId] = true
+			unique += 1
+		end
+	end
+	return {
+		rebirths = state.Rebirths,
+		indexAdd = SummonOdds.indexLuck(unique),
+		potionAdd = potionAdd + petLuck,
+		serverAdd = serverAdd,
+		eventAdd = state.eventLuckAdd,
+		lucky = passes.lucky and paidOk,
+		vip = passes.vip and paidOk,
+	}
+end
+
 -- True on every Economy.summon.bonus_every-th summon; summonCount is the count BEFORE this roll.
 function SummonOdds.isBonusRoll(summonCount)
 	return (summonCount + 1) % Economy.summon.bonus_every == 0
@@ -253,6 +290,22 @@ function SummonOdds.selfTest()
 	end
 	assert(near(sum(SummonOdds.traitOdds()), 1), "SummonOdds: trait odds do not sum to 1")
 	assert(SummonOdds.finalLuck({ potionAdd = 0.5, serverAdd = 0.5, lucky = true, vip = true }) == 6, "SummonOdds: finalLuck")
+
+	local mods = SummonOdds.clientMods({
+		Potions = { luck50 = 2, luck100 = 2 },
+		paidLuckUntil = 2,
+		eventLuckAdd = 1,
+		Passes = { lucky = true },
+		restricted = false,
+	}, 1, 0.25)
+	assert(
+		near(mods.potionAdd, Economy.potions.luck100.luck_add + 0.25)
+			and mods.serverAdd == Economy.server_luck.luck_add
+			and mods.eventAdd == 1
+			and mods.lucky,
+		"SummonOdds: clientMods"
+	)
+	assert(not SummonOdds.clientMods({ Passes = { lucky = true, vip = true } }, 1, 0).lucky, "SummonOdds: clientMods fails closed")
 
 	-- Bonus roll: every 10th summon only. Elixir adds flat after the bonus multiplier, then passes multiply.
 	for count = 0, 29 do
