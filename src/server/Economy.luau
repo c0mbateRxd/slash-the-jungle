@@ -60,7 +60,7 @@ function Economy.buyUpgrade(player, card, mode)
 		levels = 1
 		total = price
 	else
-		levels, total = Formulas.buyMax(card, level, coins)
+		levels, total = Formulas.buyMaxFast(card, level, coins)
 		if levels <= 0 or not (coins >= total) then
 			return false
 		end
@@ -193,6 +193,23 @@ function Economy.selfTest()
 		data.Rebirths == 1 and data.Gems == 3 and data.LastKeepLootBag == 5 and data.MaxZoneEverCleared == zones,
 		"Economy.selfTest: rebirth count or kept state wrong"
 	)
+
+	for _, case in {
+		{ "blade", 0, 100 },
+		{ "blade", 7, 12345 },
+		{ "blade", 25, 1e8 },
+		{ "blade", 60, 1e20 },
+		{ "lungs", 0, 1e4 },
+		{ "lungs", 12, 3e6 },
+		{ "lungs", 40, 1e15 },
+		{ "speed", 0, 1e5 },
+		{ "speed", EconomyConfig.speed_max - 2, 1e12 },
+		{ "speed", EconomyConfig.speed_max, 1e12 },
+	} do
+		local n, total = Formulas.buyMax(case[1], case[2], case[3])
+		local fastN, fastTotal = Formulas.buyMaxFast(case[1], case[2], case[3])
+		assert(n == fastN and total == fastTotal, "Economy.selfTest: buyMaxFast differs from buyMax " .. case[1])
+	end
 
 	local testLevels = { 0, 1, 5, 15, EconomyConfig.speed_max - 1, EconomyConfig.speed_max }
 	local testBudgets = { 0, 100, 1000, 1e6, 1e12, 1e30 }
