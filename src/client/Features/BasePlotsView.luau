@@ -35,7 +35,8 @@ local LAYOUT = {
 	modelWaitS = 5,
 	promptDistance = 10,
 	billboardMaxDistance = 120,
-	billboardSize = UDim2.fromOffset(200, 48),
+	billboardSize = UDim2.fromScale(3.4, 1), -- studs: AlwaysOnTop pixel billboards did not render in playtests
+	billboardRowRiseY = 1.3, -- back-row labels sit higher so the zigzag rows never overlap
 	billboardOffsetY = 7.2, -- above the 5.4 stud hero
 	billboardAlpha = 0.25,
 	rowPx = Theme.sizes.minTouchPx,
@@ -144,9 +145,10 @@ local function buildPlot(folder, slot)
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = LAYOUT.billboardSize
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, LAYOUT.billboardOffsetY, 0)
+	local rise = if (slot - 1) % #LAYOUT.zRows == 0 then 0 else LAYOUT.billboardRowRiseY
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, LAYOUT.billboardOffsetY + rise, 0)
 	billboard.MaxDistance = LAYOUT.billboardMaxDistance
-	billboard.AlwaysOnTop = true
+	billboard.AlwaysOnTop = false
 	billboard.LightInfluence = 0 -- the hub is lit at night: a lit label reads black
 	billboard.Parent = part
 	local label = Instance.new("TextLabel")
@@ -155,7 +157,7 @@ local function buildPlot(folder, slot)
 	Style.corner(label)
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Theme.fonts.title
-	label.TextSize = Theme.sizes.titleTextPx
+	label.TextScaled = true -- stud-sized label: text shrinks with distance like the board itself
 	label.TextColor3 = Theme.colors.coins
 	label.TextStrokeColor3 = Theme.colors.stroke
 	label.TextStrokeTransparency = 0
