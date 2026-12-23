@@ -162,6 +162,11 @@ function ZoneLighting.start()
 	effects.bloom.Size = worldTheme.bloom.size
 
 	effects.sunRays = ensureEffect("SunRaysEffect")
+	for _, child in Lighting:GetChildren() do
+		if child:IsA("DepthOfFieldEffect") then
+			child.Enabled = false -- no blur during gameplay
+		end
+	end
 	ensureEffect("Sky")
 	effects.clouds = ensureEffect("Clouds", Workspace.Terrain)
 
@@ -191,7 +196,7 @@ function ZoneLighting.selfTest()
 	assert(ZoneLighting.isLow("auto", Enum.PreferredInput.Touch), "ZoneLighting.selfTest: auto is low on touch")
 	assert(not ZoneLighting.isLow("auto", Enum.PreferredInput.KeyboardAndMouse), "ZoneLighting.selfTest: auto is full on PC")
 	assert(ZoneLighting.isLow(true, Enum.PreferredInput.KeyboardAndMouse), "ZoneLighting.selfTest: on means low")
-	assert(POLL_S == 0.2 and TWEEN_S == 0.6, "ZoneLighting: expected 0.2s poll and 0.6s tween")
+	assert(POLL_S == 0.2 and TWEEN_S == 1.5, "ZoneLighting: expected 0.2s poll and 1.5s tween")
 	assert(worldTheme.atmoStartStuds == 30, "ZoneLighting: expected atmoStartStuds 30")
 	assert(zoneKeyForX(-20) == "hub", "ZoneLighting: negative X is hub")
 	assert(zoneKeyForX(0) == "hub", "ZoneLighting: X = 0 is hub")
