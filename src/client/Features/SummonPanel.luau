@@ -20,6 +20,7 @@ local Theme = require(Client:WaitForChild("Theme"))
 local Style = require(Client:WaitForChild("Style"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 local SummonReveal = require(script.Parent:WaitForChild("SummonReveal"))
+local PetsView = require(script.Parent:WaitForChild("PetsView"))
 
 local S = Strings.summon
 local TH = Theme.summon
@@ -30,7 +31,7 @@ local CURRENCIES = {
 }
 local WATCHED = {
 	"Gems", "Crystals", "Pity", "Rebirths", "Passes", "Potions", "paidLuckUntil", "megaPodLuckUntil", "restricted",
-	"SummonCount", "Elixirs", "AutoConvert", "Heroes",
+	"SummonCount", "Elixirs", "AutoConvert", "Heroes", "Pets", "EquippedPets", "eventLuckAdd", "shinyMult",
 }
 
 -- Auto-Summon stops on this rarity and above; Auto-Convert has a toggle for every rarity below it.
@@ -60,6 +61,7 @@ local lastBuy = { currency = "gems", count = 1 }
 local before, gotResult -- owned heroes before the call, and whether its SummonResult arrived (Auto-Summon stop rules)
 local glow, glowing
 local lastSecond, lastHour = -1, -1
+local shownLuck -- luck the open odds list was rendered with
 
 -- 4 significant digits, as GDD 03 asks: 0.6660 of a percent reads 0.6660.
 function SummonPanel.percent(p)
@@ -69,17 +71,6 @@ function SummonPanel.percent(p)
 	end
 	local decimals = math.max(0, 3 - math.floor(math.log10(value)))
 	return string.format("%." .. decimals .. "f%%", value)
-end
-
-local function uniqueHeroes(state)
-	local seen, count = {}, 0
-	for _, entry in state.Heroes or {} do
-		if not seen[entry.heroId] then
-			seen[entry.heroId] = true
-			count += 1
-		end
-	end
-	return count
 end
 
 local function ownedSet(state)
@@ -92,36 +83,10 @@ end
 
 -- Luck of the NEXT roll: the bonus and an Elixir switched on count.
 local function currentLuck(state)
-	local now = Workspace:GetServerTimeNow()
-	local passes = state.Passes or {}
-	local potions = state.Potions or {}
-	local paidOk = state.restricted == false
-	local potionAdd = 0
-	for key, row in Economy.potions do
-		-- Potions[key] is an end time on GetServerTimeNow (DailyShop writes max(now, end) + seconds).
-		if type(row) == "table" and (potions[key] or 0) > now then
-			potionAdd = math.max(potionAdd, row.luck_add)
-		end
-	end
-	local serverAdd = 0
-	if (state.paidLuckUntil or 0) > now then
-		serverAdd += Economy.server_luck.luck_add
-	end
-	if (state.megaPodLuckUntil or 0) > now then
-		serverAdd += Economy.megapod.reward_luck_add
-	end
-	-- shortcut: no event luck, pet luck or Blood Bloom Shiny rate; add them when LiveOps / Pets send them to the client.
-	local luck = SummonOdds.finalLuck({
-		rebirths = state.Rebirths,
-		indexAdd = SummonOdds.indexLuck(uniqueHeroes(state)),
-		potionAdd = potionAdd,
-		serverAdd = serverAdd,
-		bonus = SummonOdds.isBonusRoll(state.SummonCount or 0),
-		elixir = if elixirOn and paidOk and (state.Elixirs or 0) >= 1 then Economy.summon.elixir_luck else 0,
-		lucky = passes.lucky and paidOk,
-		vip = passes.vip and paidOk,
-	})
-	return luck
+	local mods = SummonOdds.clientMods(state, Workspace:GetServerTimeNow(), PetsView.buffs(state).luck)
+	mods.bonus = SummonOdds.isBonusRoll(state.SummonCount or 0)
+	mods.elixir = if elixirOn and state.restricted == false and (state.Elixirs or 0) >= 1 then Economy.summon.elixir_luck else 0
+	return SummonOdds.finalLuck(mods)
 end
 
 local function currentBanner()
@@ -140,6 +105,7 @@ local function renderDetails(state)
 	end
 
 	local luck = currentLuck(state)
+	shownLuck = luck
 	local bonusNext = SummonOdds.isBonusRoll(state.SummonCount or 0)
 	local elixirNext = elixirOn and (state.Elixirs or 0) >= 1 and state.restricted == false
 	line(S.luck:format(luck, (if bonusNext then S.luckBonus else "") .. (if elixirNext then S.luckElixir else "")), Style.colors.coins, Theme.fonts.title)
@@ -150,7 +116,7 @@ local function renderDetails(state)
 	))
 	local bonusEvery = Economy.summon.bonus_every
 	line(S.bonusPity:format(bonusEvery - (state.SummonCount or 0) % bonusEvery, bonusEvery))
-	line(S.shiny:format(Strings.shiny, SummonOdds.formatOdds(SummonOdds.shinyChance())))
+	line(S.shiny:format(Strings.shiny, SummonOdds.formatOdds(SummonOdds.shinyChance(state.shinyMult))))
 	local split = Economy.summon.banner
 	line(S.bannerSplit:format(SummonOdds.formatOdds(split.center), SummonOdds.formatOdds(split.side)), Style.colors.mutedText)
 
@@ -521,6 +487,10 @@ function SummonPanel.start(_state)
 		if second ~= lastSecond then
 			lastSecond = second
 			clock()
+			-- A potion or Server Luck can run out with no state patch.
+			if details.Visible and currentLuck(ClientState.get()) ~= shownLuck then
+				renderDetails(ClientState.get())
+			end
 		end
 	end)
 	ClientState.Changed:Connect(function(_, patch)

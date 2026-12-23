@@ -152,7 +152,14 @@ function LiveOps.codes()
 end
 
 local function pushSchedule(player)
-	PlayerData.pushState(player, { enabledFeatures = schedule.enabledFeatures, notes = schedule.notes })
+	local current = LiveOps.current()
+	PlayerData.pushState(player, {
+		enabledFeatures = schedule.enabledFeatures,
+		notes = schedule.notes,
+		-- For the client's displayed odds: event luck and the Shiny multiplier (events and Blood Bloom).
+		eventLuckAdd = current.luckAdd,
+		shinyMult = current.shinyMult,
+	})
 end
 
 local function publish()
@@ -183,6 +190,13 @@ local function armTimer()
 			end
 		end)
 	end
+end
+
+-- Seconds until Blood Bloom next starts or ends.
+local function bloomWait(now)
+	local bloom = Economy.blood_bloom
+	local at = now % bloom.interval_s
+	return (if at < bloom.duration_s then bloom.duration_s else bloom.interval_s) - at
 end
 
 -- Returns the raw schedule table (empty when the key does not exist yet). Errors on a bad value.
@@ -254,6 +268,8 @@ function LiveOps.selfTest()
 	-- A time just outside the Blood Bloom window.
 	local t = Economy.blood_bloom.interval_s * 1000 + Economy.blood_bloom.duration_s
 
+	assert(bloomWait(0) == Economy.blood_bloom.duration_s, "LiveOps.selfTest: bloom end")
+	assert(bloomWait(t) == Economy.blood_bloom.interval_s - Economy.blood_bloom.duration_s, "LiveOps.selfTest: next bloom")
 	local base = compute(defaults(), t)
 	assert(base.yieldMult == 1 and base.luckAdd == 0 and base.shinyMult == 1, "LiveOps.selfTest: defaults")
 
@@ -318,6 +334,16 @@ function LiveOps.selfTest()
 end
 
 PlayerData.onLoaded:Connect(pushSchedule)
+
+-- Blood Bloom flips on the clock with no schedule change, so resend shinyMult at each boundary.
+task.spawn(function()
+	while true do
+		task.wait(bloomWait(workspace:GetServerTimeNow()) + 0.1) -- just past the boundary
+		for _, player in Players:GetPlayers() do
+			pushSchedule(player)
+		end
+	end
+end)
 
 task.spawn(function()
 	local random = Random.new()
