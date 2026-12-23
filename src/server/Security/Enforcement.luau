@@ -1,4 +1,5 @@
 -- Weighted strikes -> silent / kick / ban. Weights, decay and thresholds live in Economy.json "anticheat".
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,6 +14,7 @@ end
 
 local scores = {} -- [player] = { score, at }
 local lastLogAt = {} -- [player] = os.clock() of the last warn line
+local studioKicks = {} -- Studio only: kick times live in memory, no DataStore writes
 
 local Enforcement = {}
 
@@ -64,6 +66,41 @@ local function ban(player, code)
 	end
 end
 
+-- Kick times still inside the window, plus this one.
+local function addKick(times, now)
+	local kept = { now }
+	for _, t in times or {} do
+		if now - t < AC.kick_ban_window_s then
+			table.insert(kept, t)
+		end
+	end
+	return kept
+end
+
+-- Saves the kick across sessions; the kick_ban_count-th one inside the window becomes a ban. Yields outside Studio.
+-- A DataStore failure means no ban, never a wrong one.
+local function recordKick(player)
+	local userId = player.UserId
+	local times
+	if RunService:IsStudio() then
+		times = addKick(studioKicks[userId], os.time())
+		studioKicks[userId] = times
+	else
+		local ok, err = pcall(function()
+			times = DataStoreService:GetDataStore("AntiCheatKicks"):UpdateAsync("u_" .. userId, function(old)
+				return addKick(old, os.time()), { userId }
+			end)
+		end)
+		if not ok then
+			warn(("Enforcement: kick record failed for %d: %s"):format(userId, tostring(err)))
+		end
+	end
+	if times and #times >= AC.kick_ban_count then
+		warn(("Enforcement: %s (%d) banned for repeat_kick"):format(player.Name, userId))
+		ban(player, "repeat_kick")
+	end
+end
+
 -- Adds a strike. Returns "none", "kick" or "ban" (the action taken). `now` is for tests.
 function Enforcement.strike(player, code, now)
 	local weight = AC.strike_weights[code]
@@ -82,6 +119,10 @@ function Enforcement.strike(player, code, now)
 	if state.score >= AC.kick_at then
 		warn(("Enforcement: %s (%d) kicked, score %.2f (%s)"):format(player.Name, player.UserId, state.score, code))
 		player:Kick(AC.kick_message)
+		if not state.kicked then -- strikes landing while the player is leaving are the same kick
+			state.kicked = true
+			task.spawn(recordKick, player)
+		end
 		return "kick"
 	end
 	-- Below the kick line: silent to the player, one throttled line for us.
@@ -127,6 +168,11 @@ function Enforcement.selfTest()
 	local trap = { Name = "ac_trap", UserId = 3, Kick = fake.Kick }
 	assert(Enforcement.strike(trap, "honeypot", 0) == "ban", "Enforcement.selfTest: honeypot must ban")
 	assert(not pcall(Enforcement.strike, fake, "nope"), "Enforcement.selfTest: unknown code must error")
+	local window = AC.kick_ban_window_s
+	assert(#addKick(nil, 0) == 1, "Enforcement.selfTest: first kick")
+	assert(#addKick({ 0, 1 }, window) == 2, "Enforcement.selfTest: old kicks expire")
+	assert(#addKick({ 1, 2 }, 3) == 3, "Enforcement.selfTest: recent kicks count")
+	studioKicks[fake.UserId] = nil
 	for _, p in { fake, slow, trap } do
 		scores[p] = nil
 		lastLogAt[p] = nil

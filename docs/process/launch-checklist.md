@@ -9,7 +9,7 @@ Server systems added for launch: `SoftShutdown`, `Badges`, `Features/Playtime`. 
 | Group id for the group chest | `src/shared/Config/Events.luau` `groupId` | 0 (chest disabled) |
 | 10 badge ids | `src/shared/Config/Badges.luau` | all 0 (awards skipped) |
 | Game pass and developer product ids | `src/shared/Config/Products.luau` | check for 0 / missing entries |
-| `BanningEnabled` | `Economy.json` `anticheat` block (see `Security/Enforcement`) | Studio dry-run only; confirm the live value |
+| `Players.BanningEnabled` | Studio: Explorer > `Players` > Properties, tick it, then publish (not an `Economy.json` key). Off means `BanAsync` fails and cheaters are only kicked | not confirmed |
 | Maturity questionnaire | Creator Hub, experience settings | not done |
 | Regional pricing | Creator Hub, monetization | not done |
 | Thumbnails and icon | Creator Hub | not done |
@@ -43,6 +43,7 @@ Server systems added for launch: `SoftShutdown`, `Badges`, `Features/Playtime`. 
 
 - Profile key stays `u_<UserId>`; `PlayerData` calls `profile:AddUserId(player.UserId)` (ProfileStore's `SetUserIds`).
 - `Leaderboards` OrderedDataStore keys are `u_<UserId>` for both boards. OrderedDataStore has no user-id tagging, so a deletion request means `RemoveAsync("u_<UserId>")` on `BestDepth` and `Rebirths`.
+- The `AntiCheatKicks` DataStore keeps recent kick times under `u_<UserId>` (tagged with the user id). A deletion request means `RemoveAsync("u_<UserId>")` there too.
 - Nothing else is keyed by name or a random id.
 
 ## Schema
