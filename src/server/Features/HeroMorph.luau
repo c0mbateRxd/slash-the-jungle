@@ -125,6 +125,14 @@ local function clearParts(character)
 end
 
 -- Hair, capes, weapons: every template part that is not a limb, welded at its offset from the template's limb.
+local function isWeaponPart(part)
+	local lowerName = part.Name:lower()
+	return lowerName:find("sword") ~= nil
+		or lowerName:find("katana") ~= nil
+		or lowerName:find("blade") ~= nil
+		or lowerName:find("sheath") ~= nil
+end
+
 local function addParts(character, template, head)
 	local owners = partOwners(template, head)
 	for _, source in template:GetDescendants() do
@@ -132,8 +140,7 @@ local function addParts(character, template, head)
 			continue
 		end
 		-- The template's own sword/sheath would hang off the hip; the player holds BladeVisual's weapon instead.
-		local lowerName = source.Name:lower()
-		if lowerName:find("sword") or lowerName:find("katana") or lowerName:find("blade") or lowerName:find("sheath") then
+		if isWeaponPart(source) then
 			continue
 		end
 		local limbName = owners[source] or "Head" -- the few unjointed parts are all hair
@@ -358,13 +365,18 @@ local function testDress(id, template)
 	)
 	local extras = 0
 	for _, item in template:GetDescendants() do
-		if item:IsA("BasePart") and item ~= templateHead(template) and not (item.Parent == template and R15_PART[item.Name]) then
+		if
+			item:IsA("BasePart")
+			and item ~= templateHead(template)
+			and not (item.Parent == template and R15_PART[item.Name])
+			and not isWeaponPart(item)
+		then
 			extras += 1
 		end
 	end
 	local added = 0
 	for _, item in character:GetChildren() do
-		if CollectionService:HasTag(item, PART_TAG) then
+		if CollectionService:HasTag(item, PART_TAG) and item.Name ~= "HeroHead" then
 			added += 1
 		end
 	end
