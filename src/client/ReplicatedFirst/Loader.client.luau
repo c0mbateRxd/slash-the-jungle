@@ -1,4 +1,4 @@
--- Minimal loading screen: preloads the HUD images only, gives up after load_timeout_s, then removes itself.
+-- Minimal loading screen: preloads the HUD image, zone 1 assets and the lead hero, gives up after load_timeout_s, then removes itself.
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
@@ -11,7 +11,9 @@ if script.Parent ~= ReplicatedFirst then
 end
 
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
-local LAUNCH = require(Config:WaitForChild("Economy")).launch
+local Economy = require(Config:WaitForChild("Economy"))
+local LAUNCH = Economy.launch
+local Heroes = require(Config:WaitForChild("Heroes"))
 local Zones = require(Config:WaitForChild("Zones"))
 
 local function rgb(t)
@@ -59,13 +61,50 @@ local function finish()
 	fade:Play()
 end
 
+-- WaitForChild down a path; nil if any step is missing when the loader's time is up.
+local function waitPath(...)
+	local node = ReplicatedStorage
+	for _, name in { ... } do
+		node = node and node:WaitForChild(name, LAUNCH.load_timeout_s)
+	end
+	return node
+end
+
+local function preload(items)
+	pcall(ContentProvider.PreloadAsync, ContentProvider, items)
+end
+
+-- The server sets Rebirths when the profile loads and LeadHeroId on its next squad poll; a new player has no hero.
+local function leadHeroId()
+	local player = Players.LocalPlayer
+	if player:GetAttribute("Rebirths") == nil then
+		player:GetAttributeChangedSignal("Rebirths"):Wait()
+	end
+	local deadline = os.clock() + 2 * Economy.squad_visual_attack_s
+	while not player:GetAttribute("LeadHeroId") and os.clock() < deadline do
+		task.wait()
+	end
+	return player:GetAttribute("LeadHeroId")
+end
+
 task.delay(LAUNCH.load_timeout_s, finish)
 task.spawn(function()
 	-- The only HUD image is the darkness mask; the rest of the HUD is frames and text.
-	local images = {}
+	local items = {}
 	if Zones.darknessMaskId > 0 then
-		images[1] = "rbxassetid://" .. Zones.darknessMaskId
+		table.insert(items, "rbxassetid://" .. Zones.darknessMaskId)
 	end
-	pcall(ContentProvider.PreloadAsync, ContentProvider, images)
+	table.insert(items, waitPath("Assets", "Bosses", "Zone1"))
+	table.insert(items, waitPath("Assets", "Pickups"))
+	preload(items)
+
+	local heroId = leadHeroId()
+	local hero = heroId and Heroes[heroId]
+	if hero then
+		local lead = {}
+		table.insert(lead, waitPath("Assets", "Heroes", heroId))
+		table.insert(lead, waitPath("Assets", "Weapons", hero.weaponId))
+		preload(lead)
+	end
 	finish()
 end)

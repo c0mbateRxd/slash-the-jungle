@@ -32,6 +32,18 @@ Theme.colors = {
 	},
 }
 
+-- Onboarding guide beam (Features/GuideBeams).
+Theme.guide = {
+	texture = "rbxasset://textures/particles/sparkles_main.dds",
+	textureLength = 3,
+	textureSpeed = 2,
+	widthStart = 1.4,
+	widthEnd = 0.3,
+	curveStuds = 6,
+	segments = 20,
+	laneEntryNames = { "HubThresholdStrip" }, -- default.project.json, at x = 0
+}
+
 Theme.fonts = {
 	title = Enum.Font.FredokaOne,
 	body = Enum.Font.BuilderSans,

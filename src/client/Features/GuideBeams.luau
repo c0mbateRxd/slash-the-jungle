@@ -8,6 +8,7 @@ local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
+local Theme = require(Client:WaitForChild("Theme"))
 local Pools = require(Client:WaitForChild("Pools"))
 
 local CFG = Economy.launch.guide
@@ -71,9 +72,9 @@ end
 
 local function goalPosition(id)
 	if id == "lane_entry" then
-		return vec(CFG.lane_entry)
+		return findNamed(Theme.guide.laneEntryNames) or vec(CFG.lane_entry)
 	elseif id == "shrine" then
-		return findNamed(CFG.shrine_names) or vec(CFG.shrine_fallback)
+		return findNamed(CFG.shrine_names) -- no shrine in the world: no beam, never one to empty ground
 	end
 	local folder = Workspace:FindFirstChild(PLOTS_FOLDER)
 	local plot = folder and folder:FindFirstChildWhichIsA("BasePart")
@@ -103,21 +104,26 @@ local function newRig(_)
 
 	local from, a0 = anchor("From")
 	local to, a1 = anchor("To")
+	-- A Beam bends along its attachments' X axes: up at the start and down at the end makes an arc.
+	a0.CFrame = CFrame.Angles(0, 0, math.rad(90))
+	a1.CFrame = CFrame.Angles(0, 0, math.rad(-90))
+	local look = Theme.guide
 	local beam = Instance.new("Beam")
 	beam.Attachment0 = a0
 	beam.Attachment1 = a1
-	beam.Width0 = CFG.beam_width
-	beam.Width1 = CFG.beam_width
+	beam.Width0 = look.widthStart
+	beam.Width1 = look.widthEnd
+	beam.CurveSize0 = look.curveStuds
+	beam.CurveSize1 = look.curveStuds
+	beam.Segments = look.segments
 	beam.FaceCamera = true
 	beam.LightEmission = 1
 	beam.Color = ColorSequence.new(Color3.fromRGB(CFG.color[1], CFG.color[2], CFG.color[3]))
 	beam.Transparency = NumberSequence.new(CFG.beam_transparency)
-	if CFG.texture ~= "" then
-		beam.Texture = CFG.texture
-		beam.TextureMode = Enum.TextureMode.Static
-		beam.TextureLength = CFG.texture_length
-		beam.TextureSpeed = CFG.texture_speed
-	end
+	beam.Texture = look.texture
+	beam.TextureMode = Enum.TextureMode.Static
+	beam.TextureLength = look.textureLength
+	beam.TextureSpeed = look.textureSpeed -- positive flows from the player to the goal
 	beam.Enabled = false
 	beam.Parent = from
 	return { from = from, to = to, beam = beam }
@@ -161,6 +167,7 @@ function GuideBeams.start(_state)
 end
 
 function GuideBeams.selfTest()
+	assert(Theme.guide.widthStart > Theme.guide.widthEnd, "GuideBeams: beam tapers toward the goal")
 	local fresh = { FirstBankDone = false }
 	assert(GuideBeams.step(fresh, false) == "lane_entry", "GuideBeams: fresh hub points at the lane")
 	assert(GuideBeams.step(fresh, true) == nil, "GuideBeams: empty-handed in the lane has no goal")
