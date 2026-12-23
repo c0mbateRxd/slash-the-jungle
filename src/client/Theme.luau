@@ -212,6 +212,7 @@ Theme.lane = {
 Theme.input = {
 	coyoteS = 0.10, -- a jump still works this long after leaving the ground
 	bufferS = 0.12, -- a Jump or Slam press this early fires once it becomes allowed
+	slamCooldownPadS = 0.1, -- added to the server's Slam cooldown before the client sends another
 	hitstop = { baseS = 0.025, perLnS = 0.015, maxS = 0.085 },
 }
 

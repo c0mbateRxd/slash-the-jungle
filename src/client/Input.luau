@@ -2,15 +2,23 @@
 -- PlayContext binds Move (X only), Jump, Skill and Recall for keyboard and gamepad. Roblox's built-in
 -- PlayerModule supplies the touch thumbstick (its MoveAction is read, name UNVERIFIED) and touch Jump.
 -- Skill and Recall touch GuiButtons bind through Input.bindTouchButton(actionName, guiButton).
+-- Slam (GDD 02) is a second Jump press in the air: key, gamepad A or the built-in touch Jump button.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Audio = require(script.Parent:WaitForChild("Audio"))
+local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local Fx = require(script.Parent:WaitForChild("Fx"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local COYOTE_S = Theme.input.coyoteS
 local BUFFER_S = Theme.input.bufferS
+-- Padded so network jitter cannot make the server see two Slams closer than its cooldown.
+local SLAM_COOLDOWN_S = Economy.slam_cooldown_s + Theme.input.slamCooldownPadS
 
 local SNAP_THRESHOLD = 0.25 -- |x| above this snaps to +-1 (moves to Theme.luau in M2)
 local INPUTS_FOLDER_NAME = "Inputs"
@@ -46,8 +54,15 @@ local function jumpReady(now, pressedAt, groundedAt)
 	return now - pressedAt <= BUFFER_S and now - groundedAt <= COYOTE_S
 end
 
+-- Slam fires when a press is still buffered, the hero is in the air and the cooldown is over.
+local function slamReady(now, pressedAt, airborne, slammedAt)
+	return airborne and now - pressedAt <= BUFFER_S and now - slammedAt >= SLAM_COOLDOWN_S
+end
+
 local jumpPressedAt = -math.huge
 local groundedAt = -math.huge
+local slammedAt = -math.huge
+local slamRemote = nil
 
 local function getHumanoid()
 	local player = Players.LocalPlayer
@@ -155,6 +170,20 @@ local function findBuiltinMoveAction()
 	return moveAction
 end
 
+-- The server silently drops a Slam from the hub, a Mega-Pod or an empty Spore bar: show nothing then.
+local function slam(humanoid, now)
+	local root = humanoid.RootPart
+	local state = ClientState.get()
+	if not root or root.Position.X <= 0 or state.inMegaPod or (state.spore and state.spore <= 0) then
+		return
+	end
+	slammedAt = now
+	slamRemote:FireServer(root.Position.X / Economy.units.studs_per_m)
+	Fx.burst(root.Position, Theme.colors.text, false) -- Fx.impact lands the slam on the last burst
+	Fx.impact("slam")
+	Audio.play("slam")
+end
+
 -- Not humanoid.Jump: PlayerModule's ControlModule rewrites it every frame from its own (sunk) JumpAction.
 local function tryJump()
 	local humanoid = getHumanoid()
@@ -169,6 +198,36 @@ local function tryJump()
 		jumpPressedAt = -math.huge
 		groundedAt = -math.huge -- one jump per ground contact: no coyote double jump
 		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+		return
+	end
+	local humState = humanoid:GetState()
+	local airborne = humState == Enum.HumanoidStateType.Jumping or humState == Enum.HumanoidStateType.Freefall
+	if slamReady(now, jumpPressedAt, airborne, slammedAt) then
+		jumpPressedAt = -math.huge
+		slam(humanoid, now)
+	end
+end
+
+local function onJumpPressed()
+	jumpPressedAt = os.clock()
+	tryJump()
+end
+
+-- Touch Jump belongs to Roblox's TouchGui, not to our Jump action, so watch the button itself.
+local function watchTouchJump()
+	local function hook(instance)
+		if instance.Name == "JumpButton" and instance:IsA("GuiButton") then
+			instance.InputBegan:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.Touch then
+					onJumpPressed()
+				end
+			end)
+		end
+	end
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	playerGui.DescendantAdded:Connect(hook)
+	for _, instance in playerGui:GetDescendants() do
+		hook(instance)
 	end
 end
 
@@ -219,10 +278,9 @@ function Input.start()
 	buildActions(context)
 	builtinMoveAction = findBuiltinMoveAction()
 
-	Input.actions.Jump.Pressed:Connect(function()
-		jumpPressedAt = os.clock()
-		tryJump()
-	end)
+	slamRemote = Remotes.get("Slam")
+	Input.actions.Jump.Pressed:Connect(onJumpPressed)
+	task.spawn(watchTouchJump)
 
 	local ultimateRemote = Remotes.get("Ultimate")
 	Input.actions.Skill.Pressed:Connect(function()
@@ -289,6 +347,11 @@ function Input.selfTest()
 	assert(jumpReady(10.1, 10, 10.1), "Input.selfTest: early press fires on landing inside buffer")
 	assert(not jumpReady(10.3, 10, 10.3), "Input.selfTest: press older than buffer is dropped")
 	assert(not jumpReady(10, -math.huge, 10), "Input.selfTest: no press, no jump")
+	assert(slamReady(10, 10, true, -math.huge), "Input.selfTest: press in the air slams")
+	assert(not slamReady(10, 10, false, -math.huge), "Input.selfTest: no slam on the ground")
+	assert(not slamReady(10.3, 10, true, -math.huge), "Input.selfTest: stale press does not slam")
+	assert(not slamReady(10, 10, true, 10 - Economy.slam_cooldown_s), "Input.selfTest: slam waits out the padded cooldown")
+	assert(slamReady(10, 10, true, 10 - SLAM_COOLDOWN_S), "Input.selfTest: slam again after the cooldown")
 end
 
 return Input
