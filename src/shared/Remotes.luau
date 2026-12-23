@@ -40,6 +40,8 @@ local REMOTES = {
 	BuyPet = "RemoteEvent",
 	EquipPet = "RemoteEvent",
 	RerollPet = "RemoteEvent",
+	ClaimPlaytime = "RemoteEvent",
+	ClaimGroupChest = "RemoteEvent",
 
 	-- server -> client
 	LaneDelta = "RemoteEvent",
@@ -49,6 +51,7 @@ local REMOTES = {
 	MegaPodState = "RemoteEvent",
 	InitState = "RemoteEvent",
 	State = "RemoteEvent",
+	SoftShutdown = "RemoteEvent", -- text: shown by the client overlay while the server migrates players
 }
 
 local Remotes = {}

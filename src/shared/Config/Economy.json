@@ -569,5 +569,33 @@
   "max_viewport": 16384,
   "max_memory_mb": 65536,
   "max_string_len": 64
+ },
+ "launch": {
+  "_doc": "Launch readiness [TUNE]: playtime milestones (minutes of ACTIVE time; idle pauses the timer), group chest, soft shutdown.",
+  "playtime": {
+   "idle_s": 120,
+   "poll_s": 5,
+   "move_studs": 1,
+   "milestones": [
+    { "min": 5, "coins": 500, "gems": 10, "scrolls": 0, "elixirs": 0 },
+    { "min": 10, "coins": 1000, "gems": 15, "scrolls": 0, "elixirs": 0 },
+    { "min": 20, "coins": 2500, "gems": 25, "scrolls": 1, "elixirs": 0 },
+    { "min": 30, "coins": 5000, "gems": 40, "scrolls": 0, "elixirs": 0 },
+    { "min": 45, "coins": 8000, "gems": 60, "scrolls": 0, "elixirs": 1 },
+    { "min": 60, "coins": 12000, "gems": 100, "scrolls": 1, "elixirs": 0 }
+   ]
+  },
+  "group_chest": { "coins": 2000, "gems": 50, "scrolls": 1 },
+  "shutdown": {
+   "message": "Updating to newest version...",
+   "teleport_retries": 3,
+   "retry_wait_s": 2,
+   "return_delay_s": 3,
+   "leave_wait_s": 8,
+   "leave_poll_s": 0.25
+  },
+  "badge_session_60m_s": 3600,
+  "badge_depth_150": 150,
+  "badge_poll_s": 10
  }
 }

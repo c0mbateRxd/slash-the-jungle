@@ -174,7 +174,8 @@ function PlayerData.start(player)
 
 	profile.OnSessionEnd:Connect(function()
 		clearPlayerState(player)
-		if player.Parent == Players then
+		-- While the server closes, ProfileStore releases every profile; a kick would cut the soft-shutdown teleport short.
+		if player.Parent == Players and not ProfileStore.IsClosing then
 			player:Kick("Session ended, please rejoin")
 		end
 	end)
