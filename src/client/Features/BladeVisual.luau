@@ -1,18 +1,18 @@
--- Player blade visual (GDD 17): the Assets.Weapons.Katana model held in the right hand, with a Trail and a swing tilt.
--- Visual only: no damage, HP, coins or server state is read or changed here.
+-- Player weapon visual (GDD 17): the lead hero's Assets.Weapons.<weaponId> model held in hand (or both hands, or feet),
+-- with a palette Trail and a swing tilt. Visual only: no damage, HP, coins or server state is read or changed here.
+-- One clone set per character, rebuilt only when the character or its LeadHeroId changes (never per frame or per hit).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
+local Heroes = require(Shared:WaitForChild("Config"):WaitForChild("Heroes"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Client = script.Parent.Parent -- Features/ sits inside Client
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Audio = require(Client:WaitForChild("Audio"))
 local LaneView = require(Client:WaitForChild("LaneView"))
-local Pools = require(Client:WaitForChild("Pools"))
 local Theme = require(Client:WaitForChild("Theme"))
 
 local localPlayer = Players.LocalPlayer
@@ -20,10 +20,20 @@ local localPlayer = Players.LocalPlayer
 local TOKENS = Theme.blade
 
 local folder = nil
-local pool = nil
-local owners = {} -- player -> pooled blade record
+local weapons = nil -- Assets.Weapons
+local owners = {} -- player -> { items = { weapon item }, width }
+local generation = {} -- player -> bumped on every detach, so a slow attach can tell it was cancelled
 local swingStartAt = nil -- os.clock() of the swing in progress, nil when idle
-local template = nil -- the Katana asset; nil uses the fallback Part
+local colours = {} -- hex -> Color3
+
+local function colour(hex)
+	local c = colours[hex]
+	if not c then
+		c = Color3.fromHex(hex)
+		colours[hex] = c
+	end
+	return c
+end
 
 local function bladeLengthStuds(width)
 	return TOKENS.baseLengthStuds + TOKENS.lengthPerStepStuds * (width - 1)
@@ -39,109 +49,55 @@ local function widthOf(state)
 	return Formulas.cutWidth(if upgrades and upgrades.blade then upgrades.blade else 0)
 end
 
--- Model:ScaleTo is absolute, so start from the scale the template was saved at.
-local function scaleFor(templateScale, templateLength, length)
-	return templateScale * length / templateLength
+-- Model:ScaleTo is absolute, so grow from the scale the template was saved at.
+local function scaleFor(templateScale, width)
+	return templateScale * bladeLengthStuds(width) / TOKENS.baseLengthStuds
 end
 
--- Model space (tip +Z, edge +X) to hand space.
-local function gripRotation()
-	return CFrame.Angles(TOKENS.gripPitchRad, 0, 0)
-		* CFrame.Angles(0, TOKENS.gripYawRad, 0)
-		* CFrame.Angles(0, 0, TOKENS.gripRollRad)
+-- Model space (tip +Z, edge +X) to limb space.
+local function poseRotation(pose)
+	return CFrame.Angles(pose.pitchRad, 0, 0) * CFrame.Angles(0, pose.yawRad, 0) * CFrame.Angles(0, 0, pose.rollRad)
 end
 
--- The swing chops about the hand's X axis; returned in the joint's own frame for Motor6D.Transform.
-local function swingTransform(tilt)
-	local rot = gripRotation()
+-- The swing chops about the limb's X axis; returned in the joint's own frame for Motor6D.Transform.
+local function swingTransform(rot, tilt)
 	return rot:Inverse() * CFrame.Angles(-tilt, 0, 0) * rot
 end
 
-local function placeGrip(blade)
-	local attachment = blade.hand and blade.hand:FindFirstChild("RightGripAttachment")
-	local palm = (if attachment then attachment.Position else Vector3.zero) + TOKENS.gripOffsetStuds
-	blade.grip.C0 = CFrame.new(palm) * gripRotation()
-end
-
-local function applySize(blade, width)
-	local len = bladeLengthStuds(width)
-	local joined = blade.grip.Part0
-	blade.grip.Part0 = nil -- resizing a joined assembly would drag the character with it
-	if blade.templateLength then
-		blade.model:ScaleTo(scaleFor(blade.templateScale, blade.templateLength, len))
-	else
-		blade.root.Size = Vector3.new(TOKENS.thicknessStuds, TOKENS.thicknessStuds, len)
-	end
+local function applySize(item, width)
+	local joined = item.grip.Part0
+	item.grip.Part0 = nil -- resizing a joined assembly would drag the character with it
+	item.model:ScaleTo(scaleFor(item.templateScale, width))
 	-- ScaleTo also scales joints and attachments, so write them after it.
-	local centre = blade.centre * (if blade.templateLength then len / blade.templateLength else 1)
-	local pommel = centre - Vector3.new(0, 0, len / 2)
-	local function along(frac)
-		return pommel + Vector3.new(0, 0, len * frac)
-	end
-	blade.bottom.Position = along(TOKENS.guardLengthFrac)
-	blade.tip.Position = along(1)
-	blade.grip.C1 = CFrame.new(along(TOKENS.gripLengthFrac))
-	placeGrip(blade)
-	blade.grip.Part0 = joined
-	blade.trail.Lifetime = TOKENS.trailBaseLifeS + TOKENS.trailLifePerStepS * (width - 1)
+	local attachment = item.limb:FindFirstChild(item.slot.attach)
+	item.grip.C0 = CFrame.new((if attachment then attachment.Position else Vector3.zero) + TOKENS.gripOffsetStuds) * item.rot
+	item.grip.C1 = item.gripAttachment.CFrame
+	item.trail.Lifetime = TOKENS.trailBaseLifeS + TOKENS.trailLifePerStepS * (width - 1)
+	item.grip.Part0 = joined
 end
 
-local function findTemplate()
-	local assets = ReplicatedStorage:WaitForChild("Assets", TOKENS.assetWaitS)
-	local weapons = assets and assets:WaitForChild("Weapons", TOKENS.assetWaitS)
-	local katana = weapons and weapons:WaitForChild("Katana", TOKENS.assetWaitS)
-	if katana and katana:IsA("Model") and katana.PrimaryPart then
-		return katana
-	end
-	warn("[blade] Assets.Weapons.Katana missing; using the plain blade")
-	return nil
-end
-
-local function fallbackModel()
-	local model = Instance.new("Model")
-	local part = Instance.new("Part")
-	part.Name = "Blade"
-	part.Material = Enum.Material.Neon
-	part.Color = Theme.colors.gems
-	part.Parent = model
-	model.PrimaryPart = part
-	return model
-end
-
--- Runs only at pool warm-up, never per frame.
-local function createBlade()
-	local model = if template then template:Clone() else fallbackModel()
+local function createItem(template, slot, limb, palette, width)
+	local model = template:Clone()
 	model.Name = "Blade"
 	local root = model.PrimaryPart
-	if template then
-		-- The asset is a side-by-side pair of the same sword; only one goes in the hand.
-		for _, item in model:GetDescendants() do
-			if item ~= root and item:IsA("MeshPart") and root:IsA("MeshPart") and item.MeshId == root.MeshId then
-				item:Destroy()
-			end
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = false
+			part.Massless = true
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+			part.CastShadow = false
 		end
 	end
-	for _, item in model:GetDescendants() do
-		if item:IsA("BasePart") then
-			item.Anchored = false
-			item.Massless = true
-			item.CanCollide = false
-			item.CanTouch = false
-			item.CanQuery = false
-			item.CastShadow = false
-		end
-	end
-	root.Anchored = true
-
-	local bottom = Instance.new("Attachment")
-	bottom.Parent = root
-	local tip = Instance.new("Attachment")
-	tip.Parent = root
 
 	local trail = Instance.new("Trail")
-	trail.Attachment0 = bottom
-	trail.Attachment1 = tip
-	trail.Color = ColorSequence.new(if template then TOKENS.trailColor else Theme.colors.gems)
+	trail.Attachment0 = root:FindFirstChild("BladeGuard")
+	trail.Attachment1 = root:FindFirstChild("BladeTip")
+	trail.Color = ColorSequence.new(
+		if palette then colour(palette.dark) else TOKENS.trailColor,
+		if palette then colour(palette.core) else TOKENS.trailColor
+	)
 	trail.LightEmission = 1
 	trail.Enabled = false
 	trail.Parent = root
@@ -153,75 +109,81 @@ local function createBlade()
 	grip.Part1 = root
 	grip.Parent = model
 
-	local blade = { model = model, root = root, grip = grip, trail = trail, bottom = bottom, tip = tip }
-	blade.centre = Vector3.zero
-	if template then
-		local boxCFrame, boxSize = model:GetBoundingBox()
-		blade.templateScale = model:GetScale()
-		blade.templateLength = boxSize.Z
-		blade.centre = root.CFrame:PointToObjectSpace(boxCFrame.Position)
-	end
-	applySize(blade, 1)
-	model:PivotTo(Pools.PARK_CF)
+	local item = {
+		model = model,
+		grip = grip,
+		trail = trail,
+		limb = limb,
+		slot = slot,
+		rot = poseRotation(TOKENS.poses[slot.pose]),
+		templateScale = model:GetScale(),
+		gripAttachment = root:FindFirstChild("Grip"),
+	}
+	model:PivotTo(limb.CFrame)
 	model.Parent = folder
-	return blade
-end
-
-local function parkBlade(blade)
-	blade.grip.Part0 = nil
-	blade.grip.Transform = CFrame.new()
-	blade.hand = nil
-	blade.lastTilt = nil
-	blade.trail.Enabled = false
-	blade.root.Anchored = true
-	blade.model:PivotTo(Pools.PARK_CF)
+	applySize(item, width)
+	grip.Part0 = limb
+	return item
 end
 
 local function detach(player)
-	local blade = owners[player]
-	if not blade then
-		return
+	generation[player] = (generation[player] or 0) + 1
+	local owner = owners[player]
+	if owner then
+		owners[player] = nil
+		for _, item in owner.items do
+			item.model:Destroy()
+		end
 	end
-	owners[player] = nil
-	pool.release(blade)
 end
 
 local function attach(player, character)
+	detach(player)
+	local gen = generation[player]
 	local humanoid = character:WaitForChild("Humanoid")
-	local handName = if humanoid.RigType == Enum.HumanoidRigType.R15 then "RightHand" else "Right Arm"
-	local hand = character:WaitForChild(handName)
-	if player.Character ~= character then
-		return -- the character was removed while we waited for its parts
-	end
-
-	local blade = pool.acquire()
-	if not blade then
+	local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
+	local hero = Heroes[player:GetAttribute("LeadHeroId") or ""]
+	local weaponId = hero and hero.weaponId or TOKENS.defaultWeapon
+	local template = weapons and (weapons:FindFirstChild(weaponId) or weapons:FindFirstChild(TOKENS.defaultWeapon))
+	if not (template and template:IsA("Model") and template.PrimaryPart) then
+		warn("[blade] Assets.Weapons." .. weaponId .. " missing; no weapon shown")
 		return
 	end
+
+	local mounts = TOKENS.mounts[weaponId] or TOKENS.defaultMounts
+	local limbs = {}
+	for i, key in mounts do
+		limbs[i] = character:WaitForChild(TOKENS.slots[key][if r15 then "r15" else "r6"])
+	end
+	if generation[player] ~= gen or player.Character ~= character then
+		return -- the character or the hero changed while we waited for its parts
+	end
+
 	local isLocal = player == localPlayer
-	-- Other players' blades stay at base size with no trail: their levels are not sent to this client.
-	applySize(blade, if isLocal then widthOf(ClientState.get()) else 1)
-	blade.hand = hand
-	placeGrip(blade)
-	blade.grip.Part0 = hand
-	blade.root.Anchored = false
-	blade.trail.Enabled = false -- updateLocalSwing turns it on for the local swing only
-	owners[player] = blade
+	-- Other players' weapons stay at base size with no trail: their levels are not sent to this client.
+	local width = if isLocal then widthOf(ClientState.get()) else 1
+	local items = table.create(#mounts)
+	for i, key in mounts do
+		items[i] = createItem(template, TOKENS.slots[key], limbs[i], if hero then hero.vfxPalette else nil, width)
+	end
+	owners[player] = { items = items }
 end
 
-local function updateLocalSwing(blade, now)
+local function updateLocalSwing(owner, now)
 	if swingStartAt and now - swingStartAt >= Theme.fx.swingDurationS then
 		swingStartAt = nil
 	end
 	local tilt = if swingStartAt then tiltAt((now - swingStartAt) / Theme.fx.swingDurationS) else 0
-	if tilt ~= blade.lastTilt then -- idle frames skip the joint write
-		blade.lastTilt = tilt
-		blade.grip.Transform = swingTransform(tilt)
-	end
 	-- Trail only during a swing: always on, walking dragged a ribbon behind the hand (owner report 2026-12-23).
 	local swinging = swingStartAt ~= nil
-	if blade.trail.Enabled ~= swinging then
-		blade.trail.Enabled = swinging
+	for _, item in owner.items do
+		if tilt ~= item.lastTilt then -- idle frames skip the joint write
+			item.lastTilt = tilt
+			item.grip.Transform = swingTransform(item.rot, tilt)
+		end
+		if item.trail.Enabled ~= swinging then
+			item.trail.Enabled = swinging
+		end
 	end
 end
 
@@ -234,8 +196,8 @@ function BladeVisual.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Blades"
 	folder.Parent = Workspace
-	template = findTemplate()
-	pool = Pools.new(Economy.server.max_players, createBlade, parkBlade)
+	local assets = ReplicatedStorage:WaitForChild("Assets", TOKENS.assetWaitS)
+	weapons = assets and assets:WaitForChild("Weapons", TOKENS.assetWaitS)
 	-- Swing only when LaneView really swings at a column or boss, not on a timer.
 	LaneView.onSwing:Connect(function()
 		swingStartAt = os.clock()
@@ -244,11 +206,15 @@ function BladeVisual.start()
 
 	local function watch(player)
 		player.CharacterAdded:Connect(function(character)
-			detach(player)
 			task.spawn(attach, player, character)
 		end)
 		player.CharacterRemoving:Connect(function()
 			detach(player)
+		end)
+		player:GetAttributeChangedSignal("LeadHeroId"):Connect(function()
+			if player.Character then
+				task.spawn(attach, player, player.Character) -- swap the weapon only when the hero changes
+			end
 		end)
 		if player.Character then
 			task.spawn(attach, player, player.Character)
@@ -258,19 +224,25 @@ function BladeVisual.start()
 	for _, player in Players:GetPlayers() do
 		watch(player)
 	end
-	Players.PlayerRemoving:Connect(detach)
+	Players.PlayerRemoving:Connect(function(player)
+		detach(player)
+		generation[player] = nil
+	end)
 
 	ClientState.Changed:Connect(function(_, patch)
-		local blade = owners[localPlayer]
-		if blade and patch.Upgrades then
-			applySize(blade, widthOf(ClientState.get()))
+		local owner = owners[localPlayer]
+		if owner and patch.Upgrades then
+			local width = widthOf(ClientState.get())
+			for _, item in owner.items do
+				applySize(item, width)
+			end
 		end
 	end)
 
 	RunService.Heartbeat:Connect(function()
-		local blade = owners[localPlayer]
-		if blade then
-			updateLocalSwing(blade, os.clock())
+		local owner = owners[localPlayer]
+		if owner then
+			updateLocalSwing(owner, os.clock())
 		end
 	end)
 end
@@ -280,13 +252,20 @@ function BladeVisual.selfTest()
 	assert(bladeLengthStuds(6) > bladeLengthStuds(1), "BladeVisual.selfTest: length must grow with width")
 	assert(math.abs(tiltAt(0)) < 1e-9 and math.abs(tiltAt(1)) < 1e-9, "BladeVisual.selfTest: tilt must start and end at 0")
 	assert(math.abs(tiltAt(0.5) - TOKENS.swingTiltRad) < 1e-9, "BladeVisual.selfTest: peak tilt at mid-swing")
-	assert(math.abs(scaleFor(0.1, 5, 10) - 0.2) < 1e-9, "BladeVisual.selfTest: scale follows length")
-	local rot = gripRotation()
+	assert(math.abs(scaleFor(0.5, 1) - 0.5) < 1e-9, "BladeVisual.selfTest: width 1 keeps the saved scale")
+	assert(scaleFor(0.5, 6) > scaleFor(0.5, 1), "BladeVisual.selfTest: scale follows width")
+	local rot = poseRotation(TOKENS.poses.hand)
 	local pointing = rot * Vector3.new(0, 0, 1)
 	assert(pointing.Y > 0 and pointing.Z < 0, "BladeVisual.selfTest: blade points forward-up")
 	assert((rot * Vector3.new(1, 0, 0)).Y < 0, "BladeVisual.selfTest: edge faces down")
-	assert((rot * swingTransform(TOKENS.swingTiltRad) * Vector3.new(0, 0, 1)).Y < pointing.Y, "BladeVisual.selfTest: swing chops down")
+	assert((rot * swingTransform(rot, TOKENS.swingTiltRad) * Vector3.new(0, 0, 1)).Y < pointing.Y, "BladeVisual.selfTest: swing chops down")
 	assert(Formulas.cutWidth(0) == 1, "BladeVisual.selfTest: width 1 at level 0")
+	for id, hero in Heroes do
+		for _, key in TOKENS.mounts[hero.weaponId] or TOKENS.defaultMounts do
+			local slot = TOKENS.slots[key]
+			assert(slot and TOKENS.poses[slot.pose], "BladeVisual.selfTest: " .. id .. " mount " .. key)
+		end
+	end
 end
 
 return BladeVisual

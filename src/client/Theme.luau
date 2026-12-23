@@ -166,16 +166,28 @@ Theme.lane = {
 Theme.blade = {
 	baseLengthStuds = 3,
 	lengthPerStepStuds = 0.5,
-	thicknessStuds = 0.3, -- fallback neon Part only
-	assetWaitS = 5, -- for Assets.Weapons.Katana before the fallback is used
-	-- Held pose. The model's tip is +Z and its cutting edge +X; yaw and roll turn that into the hand's frame.
-	gripPitchRad = math.rad(40), -- blade elevation out of the fist, forward-up
-	gripYawRad = math.pi,
-	gripRollRad = -math.pi / 2, -- edge faces forward-down, the way it chops
-	gripOffsetStuds = Vector3.new(0, 0, 0), -- from the hand's grip attachment
-	gripLengthFrac = 0.18, -- where the palm holds, as a share of length from the pommel
-	guardLengthFrac = 0.33, -- where the trail starts
-	trailColor = Color3.fromHex("#E8EEF5"),
+	assetWaitS = 5, -- for Assets.Weapons before the weapon is skipped
+	defaultWeapon = "katana", -- hero without a weaponId, or a weapon model that is missing
+	-- Held pose. The model's tip is +Z and its cutting edge +X; yaw and roll turn that into the limb's frame.
+	poses = {
+		hand = { pitchRad = math.rad(40), yawRad = math.pi, rollRad = -math.pi / 2 }, -- forward-up, edge forward-down
+		foot = { pitchRad = 0, yawRad = math.pi, rollRad = 0 }, -- tip along the toes
+	},
+	gripOffsetStuds = Vector3.new(0, 0, 0), -- from the limb's grip attachment
+	-- Where a weapon is held: limb part per rig, the attachment on it, and the pose.
+	slots = {
+		right = { r15 = "RightHand", r6 = "Right Arm", attach = "RightGripAttachment", pose = "hand" },
+		left = { r15 = "LeftHand", r6 = "Left Arm", attach = "LeftGripAttachment", pose = "hand" },
+		rightFoot = { r15 = "RightFoot", r6 = "Right Leg", attach = "RightFootAttachment", pose = "foot" },
+		leftFoot = { r15 = "LeftFoot", r6 = "Left Leg", attach = "LeftFootAttachment", pose = "foot" },
+	},
+	defaultMounts = { "right" },
+	mounts = {
+		twin_daggers = { "right", "left" },
+		gauntlets = { "right", "left" },
+		kicks = { "rightFoot", "leftFoot" },
+	},
+	trailColor = Color3.fromHex("#E8EEF5"), -- hero without a palette
 	trailBaseLifeS = 0.15,
 	trailLifePerStepS = 0.05,
 	swingTiltRad = math.rad(75),
@@ -217,13 +229,15 @@ Theme.fx = {
 			halo = { prefix = "M1_09", poolSize = 6, orient = CFrame.new() },
 			cone = { prefix = "M1_10", poolSize = 6, alignLongest = true },
 		},
-		-- Basic swing per hero vfx.shape: kit, size of the longest side, roll, and how thin the non-long axes are (1 = uniform).
-		shapes = {
-			arc = { kit = "crescent", studs = 7, rollRad = math.rad(-20), thin = 1 },
-			crescent = { kit = "crescent", studs = 10, rollRad = math.rad(-40), thin = 1 },
-			stab = { kit = "cone", studs = 9, rollRad = 0, thin = 0.3 },
-			punch = { kit = "ring", studs = 6, rollRad = 0, thin = 1 },
-			orb = { kit = "halo", studs = 5, rollRad = 0, thin = 1, spin = true },
+		-- Basic swing per hero attackStyle. Arc styles (slash, cross_slash, wave) use a kit mesh: size of the longest side,
+		-- roll (cross_slash draws +roll and -roll), and wave's travel. smash and kick use CombatFx rings and streaks.
+		styles = {
+			slash = { kit = "crescent", studs = 7, rollRad = math.rad(-20), thin = 1 },
+			cross_slash = { kit = "crescent", studs = 7, rollRad = math.rad(35), thin = 1 },
+			wave = { kit = "crescent", studs = 10, rollRad = math.rad(-40), thin = 1, reachStuds = 14 },
+			stab = {},
+			smash = { ringRadiusStuds = 6 },
+			kick = { ringRadiusStuds = 4, footDropStuds = 2.5 },
 		},
 		-- Ultimates (SquadView): sizes in studs; the dash streak is this thick, fields hold full strength for holdFrac of their time.
 		ultSlashStuds = 8,
@@ -280,6 +294,7 @@ Theme.fx = {
 		streakLife = NumberRange.new(0.12, 0.2),
 		streakSize = NumberSequence.new(0.5, 0),
 		streakSpread = 6,
+			streakDarkColor = Color3.fromRGB(25, 20, 30),
 	},
 	cutParticles = 8,
 	critParticles = 18,

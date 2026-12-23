@@ -10,6 +10,10 @@ local Heroes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local APPLY_TRIES = 2 -- one retry
 local APPEARANCE_FALLBACK = "#F2C9A0" -- hero without avatar.skin keeps a neutral skin tone
 local PART_TAG = "HeroMorphPart"
+-- Template part names that are a weapon the client already draws (Assets.Weapons). Fragments match anywhere in the name;
+-- words match whole words only, so "elbow" or "bowtie" stay.
+local WEAPON_FRAGMENTS = { "sword", "katana", "blade", "sheath", "scabbard", "odachi", "dagger", "scythe", "spear", "gauntlet" }
+local WEAPON_WORDS = { "bow", "staff", "chain", "fan", "kick", "kicks", "quiver", "quarterstaff" }
 local R15_PART = { -- R6 template part -> the player's R15 part
 	Head = "Head",
 	Torso = "UpperTorso",
@@ -127,10 +131,17 @@ end
 -- Hair, capes, weapons: every template part that is not a limb, welded at its offset from the template's limb.
 local function isWeaponPart(part)
 	local lowerName = part.Name:lower()
-	return lowerName:find("sword") ~= nil
-		or lowerName:find("katana") ~= nil
-		or lowerName:find("blade") ~= nil
-		or lowerName:find("sheath") ~= nil
+	for _, fragment in WEAPON_FRAGMENTS do
+		if lowerName:find(fragment) then
+			return true
+		end
+	end
+	for _, word in WEAPON_WORDS do
+		if lowerName:find("%f[%a]" .. word .. "%f[%A]") then
+			return true
+		end
+	end
+	return false
 end
 
 local function addParts(character, template, head)
