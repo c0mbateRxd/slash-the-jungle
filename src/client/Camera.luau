@@ -37,6 +37,7 @@ local shakeAmp = 0
 local shakeStart = 0
 local shakeDuration = 0
 local holdUntil = 0
+local cinematicCFrame, cinematicFov = nil, nil -- set by Camera.cinematic (summon stage): replaces the side view until released
 
 -- Pitch/yaw wobble (radians = value * shakeRadPerUnit) on top of the freshly computed pose; decays linearly to zero.
 local function shakeOffset(amp, elapsed, duration)
@@ -83,6 +84,16 @@ local function cameraPose(rootPosition, lead, focusY, depth)
 end
 
 local function onRenderStep(dt)
+	if cinematicCFrame then
+		local camera = workspace.CurrentCamera
+		if camera then
+			camera.CameraType = Enum.CameraType.Scriptable
+			camera.FieldOfView = cinematicFov
+			camera.CFrame = cinematicCFrame
+			camera.Focus = cinematicCFrame
+		end
+		return
+	end
 	local now = os.clock()
 	if now < holdUntil then
 		return
@@ -146,6 +157,11 @@ function Camera.shake(studs, seconds)
 		return
 	end
 	shakeAmp, shakeStart, shakeDuration = studs, now, seconds
+end
+
+-- Takes the camera for a scripted shot; call with no arguments to hand it back to the side view.
+function Camera.cinematic(cframe, fovDeg)
+	cinematicCFrame, cinematicFov = cframe, fovDeg
 end
 
 -- Freezes the camera for a few frames (Slam).
