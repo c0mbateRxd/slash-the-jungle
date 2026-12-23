@@ -90,13 +90,7 @@
  "pity_legendary": 50,
  "pity_mythic": 400,
  "squad_size": 3,
- "roster": [
-  3,
-  2,
-  3,
-  2,
-  1
- ],
+ "roster": [8, 7, 6, 5, 4],
  "dojo_slots": 6,
  "dojo_rate": 0.0015,
  "dojo_last_online_refresh_s": 60,
