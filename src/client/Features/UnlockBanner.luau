@@ -24,14 +24,12 @@ local LAYOUT = {
 	slideS = 0.25,
 	holdS = 1.6,
 	depthStep = 1, -- column index is depth + 1
-	zoneTitle = "New Zone: ",
-	bladeTitle = "Blade Tier ",
-	heroTitle = "New Hero: ",
 	revealGui = "SummonReveal",
 	revealGraceS = 0.4, -- the hero patch can land just before the reveal card opens
 }
 
 local UnlockBanner = {}
+local HERO_PREFIX = Strings.new_hero:format("") -- matches the hero title to hold it back for the reveal
 
 local queue = {}
 local running = false
@@ -61,6 +59,7 @@ local function buildBanner()
 
 	bannerLabel = Instance.new("TextLabel")
 	bannerLabel.Name = "Label"
+	bannerLabel.AutoLocalize = false -- zone, tier and hero names
 	bannerLabel.BackgroundTransparency = 1
 	bannerLabel.Size = UDim2.fromScale(1, 1)
 	bannerLabel.Font = Theme.fonts.title
@@ -79,7 +78,7 @@ local function revealShowing()
 end
 
 local function present(text)
-	if text:sub(1, #LAYOUT.heroTitle) == LAYOUT.heroTitle then
+	if text:sub(1, #HERO_PREFIX) == HERO_PREFIX then
 		task.wait(LAYOUT.revealGraceS)
 		if revealShowing() then
 			return
@@ -126,7 +125,7 @@ local function checkDepth(state)
 	local zone = zoneAtDepth(state.BestDepth)
 	if zone > lastZone then
 		local entry = Strings.zones[zone]
-		enqueue(LAYOUT.zoneTitle .. (entry and entry.name or tostring(zone)))
+		enqueue(Strings.new_zone:format(entry and entry.name or tostring(zone)))
 	end
 	lastZone = zone
 end
@@ -134,7 +133,7 @@ end
 local function checkTier(state)
 	local tier = (state.ZoneCleared or 0) + 1
 	if tier > lastTier then
-		enqueue(LAYOUT.bladeTitle .. tostring(tier))
+		enqueue(Strings.blade_tier_unlock:format(tostring(tier)))
 	end
 	lastTier = tier
 end
@@ -144,7 +143,7 @@ local function checkHeroes(state)
 		if not seenHeroes[entry.uid] then
 			seenHeroes[entry.uid] = true
 			local hero = Heroes[entry.heroId]
-			enqueue(LAYOUT.heroTitle .. (hero and hero.name or tostring(entry.heroId)))
+			enqueue(Strings.new_hero:format(hero and hero.name or tostring(entry.heroId)))
 		end
 	end
 end

@@ -289,6 +289,10 @@ local function build()
 		odds = uiLabel("Odds", S.oddsPx, S.bannerY[3]),
 		tags = uiLabel("Tags", S.tagPx, S.bannerY[4]),
 	}
+	-- The title is a static rarity name and stays translatable; the rest is per-hero or per-roll.
+	labels.name.AutoLocalize = false
+	labels.odds.AutoLocalize = false
+	labels.tags.AutoLocalize = false
 	catcher = Instance.new("TextButton")
 	catcher.BackgroundTransparency = 1
 	catcher.Text = ""

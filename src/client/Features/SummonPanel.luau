@@ -133,7 +133,10 @@ local function renderDetails(state)
 	local order = 0
 	local function line(text, color, font)
 		order += 1
-		HubMenu.label(detailsList, text, color, font).LayoutOrder = order
+		local label = HubMenu.label(detailsList, text, color, font)
+		label.AutoLocalize = false -- odds, luck and timers
+		label.LayoutOrder = order
+		return label
 	end
 
 	local luck = currentLuck(state)
@@ -167,7 +170,7 @@ local function renderDetails(state)
 			end
 		end
 	end
-	line(S.disclaimer, Style.colors.mutedText)
+	line(S.disclaimer, Style.colors.mutedText).AutoLocalize = true -- static sentence stays translatable
 end
 
 local function paint(button, label, on)
@@ -285,7 +288,7 @@ local function summon(currency, count)
 		end
 	else
 		local reason = if ok and type(result) == "table" then result.err else nil
-		status.Text = S.failed .. (if reason then " (" .. tostring(reason) .. ")" else "")
+		status.Text = if reason then S.failedReason:format(tostring(reason)) else S.failed
 	end
 	before = nil
 	refresh()
@@ -360,6 +363,7 @@ end
 
 local function build()
 	window = HubMenu.window("Summon")
+	window.heading.AutoLocalize = false -- gem and crystal counts
 	local right = TH.buttonColumnPx
 	list = HubMenu.scroll(window.body, UDim2.new(1, -(right + Theme.sizes.gapPx), 1, 0))
 	local order = 0
@@ -369,6 +373,7 @@ local function build()
 	end
 
 	featuredLabel = HubMenu.label(list, "", Style.colors.mutedText, Theme.fonts.title)
+	featuredLabel.AutoLocalize = false -- countdown
 	featuredLabel.LayoutOrder = nextOrder()
 
 	local banner = Instance.new("Frame")
@@ -383,6 +388,7 @@ local function build()
 	bannerLabels = {}
 	for slot = 1, 3 do
 		local label = HubMenu.label(banner, "", Style.colors.text, Theme.fonts.title)
+		label.AutoLocalize = false -- featured hero names
 		label.AutomaticSize = Enum.AutomaticSize.None
 		label.LayoutOrder = slot
 		label.Size = UDim2.fromScale(1 / 3, 1)
@@ -392,6 +398,7 @@ local function build()
 	end
 
 	bonusLabel = HubMenu.label(list, "", Style.colors.text, Theme.fonts.title)
+	bonusLabel.AutoLocalize = false -- bonus roll countdown
 	bonusLabel.LayoutOrder = nextOrder()
 	glow = TweenService:Create(
 		bonusLabel,
@@ -399,6 +406,7 @@ local function build()
 		{ TextColor3 = TH.glowColor }
 	)
 	pityLabel = HubMenu.label(list, "", Style.colors.mutedText)
+	pityLabel.AutoLocalize = false -- pity counts
 	pityLabel.LayoutOrder = nextOrder()
 
 	local toggles = row(list, nextOrder())
@@ -406,6 +414,7 @@ local function build()
 		elixirOn = not elixirOn
 		refresh()
 	end)
+	elixirButton.AutoLocalize = false -- shows the Elixir count
 	autoButton = toggleButton(toggles, 2, function()
 		if autoOn then
 			stopAuto("")
@@ -446,6 +455,7 @@ local function build()
 		for col, count in COUNTS do
 			local text = ("×%d\n%d %s"):format(count, Economy.summon_cost * count, currency.name)
 			local button = HubMenu.button(column, text, Style.colors.primary, TH.buttonWidthPx, Theme.sizes.minTouchPx)
+			button.AutoLocalize = false -- cost in currency
 			button.Position = UDim2.fromOffset((col - 1) * (TH.buttonWidthPx + Theme.sizes.gapPx), (r - 1) * rowStep)
 			button.Activated:Connect(function()
 				if button.Active then
@@ -458,6 +468,7 @@ local function build()
 	end
 
 	status = HubMenu.label(column, "", Style.colors.coins)
+	status.AutoLocalize = false -- result and error text
 	status.Position = UDim2.fromOffset(0, #CURRENCIES * rowStep)
 
 	-- Odds / Details modal over the whole body.

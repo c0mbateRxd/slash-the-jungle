@@ -198,6 +198,9 @@ local function makeButton(parent, text, color, width, height, icon)
 	button:GetPropertyChangedSignal("TextColor3"):Connect(function()
 		label.TextColor3 = button.TextColor3
 	end)
+	button:GetPropertyChangedSignal("AutoLocalize"):Connect(function()
+		label.AutoLocalize = button.AutoLocalize
+	end)
 
 	local down = TweenService:Create(
 		faceScale,

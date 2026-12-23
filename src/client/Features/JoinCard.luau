@@ -63,7 +63,7 @@ local function show(info)
 		Style.colors.coins,
 		Theme.fonts.body,
 		LAYOUT.bodyOffsetPx
-	)
+	).AutoLocalize = false -- hours and coins
 
 	local collect = Instance.new("TextButton")
 	collect.AnchorPoint = Vector2.new(0.5, 1)

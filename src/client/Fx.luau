@@ -183,6 +183,7 @@ local function createNumber()
 	gui.Enabled = false
 	gui.Parent = part
 	local label = Instance.new("TextLabel")
+	label.AutoLocalize = false -- damage numbers
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.Font = Theme.fonts.body

@@ -365,6 +365,7 @@ end
 
 local function label(parent, text, top, height, color, font)
 	local l = Instance.new("TextLabel")
+	l.AutoLocalize = false -- hero names, stars and gem counts (both callers)
 	l.BackgroundTransparency = 1
 	l.Position = UDim2.fromScale(0.04, top)
 	l.Size = UDim2.fromScale(0.92, height)
@@ -413,7 +414,7 @@ local function buildCard(parent, result)
 		elseif (result.overflowGems or 0) > 0 then ("+%d %s"):format(result.overflowGems, Strings.gems)
 		else "NEW"
 	addArt(card, result)
-	label(card, hero.name .. (if result.shiny then " · " .. Strings.shiny else ""), L.nameTop, L.nameH, Style.colors.text, Theme.fonts.title)
+	label(card, if result.shiny then Strings.hero_shiny:format(hero.name, Strings.shiny) else hero.name, L.nameTop, L.nameH, Style.colors.text, Theme.fonts.title)
 	label(
 		card,
 		("%s %s · %s"):format(Strings.rarities[result.rarity], string.rep("★", result.rarity), tag),

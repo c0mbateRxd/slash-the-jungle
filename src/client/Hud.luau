@@ -287,19 +287,18 @@ local function buildRebirthCard(parent)
 	end
 
 	local title = line("Title", 1, Strings.rebirth, Theme.fonts.title, Style.colors.text)
+	title.AutoLocalize = false -- "Rebirth N"
 	local gain = line("Gain", 2, "", Theme.fonts.body, Style.colors.text)
+	gain.AutoLocalize = false
 	line(
 		"Resets",
 		3,
-		("Resets %s, upgrades, zones, %s and best depth (%s pays less until you dig deep again). Keeps heroes, Gems, Crystals and passes."):format(
-			Strings.coins,
-			Strings.blade_tier,
-			Strings.dojo
-		),
+		Strings.rebirth_resets:format(Strings.coins, Strings.blade_tier, Strings.dojo),
 		Theme.fonts.body,
 		Style.colors.mutedText
 	)
 	local price = line("Price", 4, "", Theme.fonts.body, Style.colors.coins)
+	price.AutoLocalize = false
 
 	local button = makeButton(frame, "Rebirth", Strings.rebirth, Style.colors.disabled, 0, Theme.sizes.buyBtnHeightPx)
 	button.LayoutOrder = 5
@@ -373,6 +372,7 @@ local function buildUi()
 	Style.corner(bead, Style.space.xs)
 
 	amberLabel = makeLabel(topBar, "AmberLabel", Strings.coins .. ": 0", Theme.fonts.title, Theme.sizes.titleTextPx, Style.colors.coins)
+	amberLabel.AutoLocalize = false -- currency count
 	amberLabel.LayoutOrder = 2
 
 	-- Gem diamond: marks the gem count.
@@ -386,9 +386,11 @@ local function buildUi()
 	gemBead.Parent = topBar
 	Style.corner(gemBead, Style.space.xs)
 	gemLabel = makeLabel(topBar, "GemLabel", Strings.gems .. ": 0", Theme.fonts.title, Theme.sizes.titleTextPx, Theme.colors.gems)
+	gemLabel.AutoLocalize = false -- currency count
 	gemLabel.LayoutOrder = 4
 
 	bagLabel = makeLabel(topBar, "BagLabel", "Bag: 0", Theme.fonts.body, Theme.sizes.bodyTextPx, Style.colors.text)
+	bagLabel.AutoLocalize = false -- bag count
 	bagLabel.LayoutOrder = 5
 
 	local sporeTrack = Instance.new("Frame")
@@ -418,6 +420,7 @@ local function buildUi()
 	sporeLabel.TextStrokeColor3 = Style.colors.stroke
 	sporeLabel.TextStrokeTransparency = 0 -- the fill behind it changes colour
 	sporeLabel.Text = "OK Spore 25/25"
+	sporeLabel.AutoLocalize = false -- Spore numbers
 	sporeLabel.ZIndex = 2
 	sporeLabel.Parent = sporeTrack
 
@@ -431,6 +434,7 @@ local function buildUi()
 		Theme.sizes.recallSizePx,
 		Theme.sizes.recallSizePx
 	)
+	recallButton.AutoLocalize = false -- shows the tap fee percent
 	recallButton.AnchorPoint = Vector2.new(1, 1)
 	recallButton.Position = UDim2.new(1, Theme.sizes.recallOffsetX, 1, Theme.sizes.recallOffsetY)
 	recallButton.Visible = false
@@ -552,10 +556,12 @@ local function buildUi()
 		infoLayout.Parent = infoCol
 
 		local titleLbl = makeLabel(infoCol, "Title", CARD_LABELS[card], Theme.fonts.title, Theme.sizes.bodyTextPx, Style.colors.text)
+		titleLbl.AutoLocalize = false -- "Name  Lv.N"
 		titleLbl.LayoutOrder = 1
 		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 
 		local priceLbl = makeLabel(infoCol, "Price", "0", Theme.fonts.body, Theme.sizes.bodyTextPx, Style.colors.coins)
+		priceLbl.AutoLocalize = false -- price in Amber
 		priceLbl.LayoutOrder = 2
 		priceLbl.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -577,6 +583,7 @@ local function buildUi()
 		local buyOne = makeButton(btnRow, "BuyOne", "Buy", Style.colors.primary, Theme.sizes.buyOneWidthPx, Theme.sizes.buyBtnHeightPx)
 		buyOne.LayoutOrder = 1
 		local buyMax = makeButton(btnRow, "BuyMax", "Buy Max", Style.colors.primary, Theme.sizes.buyBtnWidthPx, Theme.sizes.buyBtnHeightPx)
+		buyMax.AutoLocalize = false -- becomes "Max ×N"
 		buyMax.LayoutOrder = 2
 
 		buyOne.Activated:Connect(function()

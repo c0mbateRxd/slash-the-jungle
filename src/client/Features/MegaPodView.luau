@@ -215,6 +215,7 @@ local function build()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	label = Instance.new("TextLabel")
+	label.AutoLocalize = false -- countdowns
 	label.AnchorPoint = Vector2.new(0.5, 0)
 	label.Position = UDim2.new(0.5, 0, 0, Theme.sizes.paddingPx + Theme.sizes.topBarHeightPx + Theme.sizes.gapPx)
 	label.Size = UDim2.fromOffset(LOOK.labelWidthPx, LOOK.labelHeightPx)

@@ -162,6 +162,7 @@ end
 -- Floating "+N" label that rises and fades.
 function Style.floatLabel(parent, text, color)
 	local label = Instance.new("TextLabel")
+	label.AutoLocalize = false -- "+N" amounts
 	label.BackgroundTransparency = 1
 	label.AnchorPoint = Vector2.new(0.5, 1)
 	label.Position = UDim2.fromScale(0.5, FLOAT.fromY)

@@ -94,7 +94,9 @@ local function buildRow(parent, order, text)
 	label.AutomaticSize = Enum.AutomaticSize.None
 	label.Size = UDim2.new(1, -(LAYOUT.claimWidthPx + Theme.sizes.gapPx), 1, 0)
 	label.TextYAlignment = Enum.TextYAlignment.Center
+	label.AutoLocalize = false -- minutes played and gem counts
 	local button = HubMenu.button(frame, "", Theme.colors.buy, LAYOUT.claimWidthPx, Theme.sizes.minTouchPx)
+	button.AutoLocalize = false -- shows the countdown
 	button.AnchorPoint = Vector2.new(1, 0.5)
 	button.Position = UDim2.fromScale(1, 0.5)
 	return { label = label, button = button }
@@ -135,6 +137,7 @@ local function build()
 
 	local function hudButton(text, width, offset)
 		local button = HubMenu.button(gui, text, Style.colors.secondary, width, Theme.sizes.minTouchPx)
+		button.AutoLocalize = false -- pill shows minutes and claim counts
 		button.AnchorPoint = Vector2.new(1, 0)
 		button.Position = UDim2.new(1, -(LAYOUT.sidePx + offset), 0, LAYOUT.rowY)
 		button.Visible = false

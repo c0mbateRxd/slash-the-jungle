@@ -191,6 +191,7 @@ local function text(parent, value, y, lines, color)
 	label.Position = UDim2.fromOffset(0, y)
 	label.Size = UDim2.new(1, 0, 0, lines * Theme.sizes.titleTextPx)
 	label.TextXAlignment = Enum.TextXAlignment.Center
+	return label
 end
 
 local function addCard(grid, heroId, info, order)
@@ -207,7 +208,7 @@ local function addCard(grid, heroId, info, order)
 	view.Size = UDim2.new(1, 0, 0, LAYOUT.viewHeightPx)
 
 	local y = pad + LAYOUT.viewHeightPx
-	text(card, if info then hero.name else "???", y, LAYOUT.nameLines, Style.colors.text)
+	text(card, if info then hero.name else "???", y, LAYOUT.nameLines, Style.colors.text).AutoLocalize = false -- hero name
 	y += LAYOUT.nameLines * Theme.sizes.titleTextPx
 	if info then
 		text(card, Strings.ultimates[heroId] or "Ultimate", y, LAYOUT.ultimateLines, Style.colors.mutedText)
@@ -224,7 +225,7 @@ local function addCard(grid, heroId, info, order)
 		elseif info.stars > 0 then
 			table.insert(badges, "★" .. info.stars)
 		end
-		text(card, table.concat(badges, " "), y + Theme.sizes.titleTextPx, 1, Style.colors.coins)
+		text(card, table.concat(badges, " "), y + Theme.sizes.titleTextPx, 1, Style.colors.coins).AutoLocalize = false -- star counts
 
 		-- Lock covers every copy of the hero (a Shiny and a plain one are different entries).
 		local locks = ClientState.get().LockedHeroes or {}
@@ -278,6 +279,7 @@ local function render()
 		fill.Size = UDim2.fromScale(math.min(1, unique / row[1]), 1)
 		fill.Parent = track
 		local label = HubMenu.label(track, Strings.index.milestone:format(row[1], math.round(row[2] * 100)), Style.colors.text)
+		label.AutoLocalize = false -- counts and luck percent
 		label.AutomaticSize = Enum.AutomaticSize.None
 		label.Size = UDim2.fromScale(1, 1)
 		label.TextXAlignment = Enum.TextXAlignment.Center
@@ -317,6 +319,7 @@ end
 
 function IndexPanel.start(_state)
 	window = HubMenu.window("Index")
+	window.heading.AutoLocalize = false -- "Index N/M"
 	HubMenu.register("Index", "Index", function()
 		window.open()
 		render()

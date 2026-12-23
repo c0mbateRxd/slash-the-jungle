@@ -6,7 +6,24 @@ return {
 	crystals = "Crystals",
 	spore = "Spore",
 	trait_scroll = "Trait Scroll",
+	trait_scrolls = "Trait Scrolls",
 	petals = "Petals",
+
+	-- Sentence templates (filled with string.format; numbers and names are runtime values)
+	rebirth_resets = "Resets %s, upgrades, zones, %s and best depth (%s pays less until you dig deep again). Keeps heroes, Gems, Crystals and passes.",
+	deep_marsh_sign = "%s\nDeep Marsh",
+	trait_rolled = "Rolled: %s",
+	trait_use = "Use %s",
+	trait_keep = "Keep %s",
+	update_notes = "Update notes\n%s",
+	admin_reveal = "Reveal %s",
+	admin_reveal_shiny = "Shiny %s",
+	admin_equip = "Equip %s",
+	hero_shiny = "%s · %s",
+	summon_odds = "Summon odds: %s",
+	new_zone = "New Zone: %s",
+	blade_tier_unlock = "Blade Tier %s",
+	new_hero = "New Hero: %s",
 
 	-- Systems, buttons and upgrades
 	dojo = "Dojo",
@@ -65,6 +82,7 @@ return {
 		close = "Back",
 		busy = "Summoning...",
 		failed = "Summon didn't go through.",
+		failedReason = "Summon didn't go through. (%s)",
 		autoFunds = "Auto-Summon stopped: not enough currency.",
 		autoStopped = "Auto-Summon stopped.",
 		pity = "Legendary in %d/%d · Mythic in %d/%d",
