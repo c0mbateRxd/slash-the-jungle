@@ -14,6 +14,7 @@ local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Theme = require(Client:WaitForChild("Theme"))
 local Style = require(Client:WaitForChild("Style"))
+local GamepadNav = require(script.Parent:WaitForChild("GamepadNav"))
 
 local LAYOUT = {
 	menuWidthPx = 104, -- six icon buttons fit left of the Upgrades panel at 705 px
@@ -354,6 +355,12 @@ local function roundButton(button)
 	end
 end
 
+-- Menu buttons appear after the first bank (GDD 06 FTUE step 5); a window would cover them.
+local function refreshMenu()
+	local windowOpen = openWindow ~= nil and openWindow.isOpen()
+	menu.Visible = HubMenu.inHub() and not windowOpen and ClientState.get().FirstBankDone == true
+end
+
 -- A titled window with a coloured title bar and a round close button; only one is open at a time.
 function HubMenu.window(title)
 	ensureGui()
@@ -383,6 +390,13 @@ function HubMenu.window(title)
 	closeButton.AnchorPoint = Vector2.new(1, 0)
 	closeButton.Position = UDim2.fromScale(1, 0)
 	roundButton(closeButton)
+	closeButton.Name = "Close" -- GamepadNav tells panels apart by this
+	-- Show the menu at once on close, so a gamepad's selection can return to it.
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not frame.Visible then
+			refreshMenu()
+		end
+	end)
 
 	local body = Instance.new("Frame")
 	body.BackgroundTransparency = 1
@@ -442,7 +456,7 @@ function HubMenu.register(name, label, openFn)
 	gateEntry(name, entries[name], true)
 	button.Activated:Connect(function()
 		if HubMenu.inHub() then
-			GuiService.SelectedObject = nil
+			GamepadNav.opener = button
 			openFn()
 		end
 	end)
@@ -475,11 +489,8 @@ function HubMenu.start(_state)
 	gatePlots()
 	ClientState.Changed:Connect(gateAll)
 	RunService.Heartbeat:Connect(function()
-		local inHub = HubMenu.inHub()
-		-- Menu buttons appear after the first bank (GDD 06 FTUE step 5).
-		local windowOpen = openWindow ~= nil and openWindow.isOpen() -- a window would cover the buttons
-			menu.Visible = inHub and not windowOpen and ClientState.get().FirstBankDone == true
-		if not inHub and openWindow then
+		refreshMenu()
+		if not HubMenu.inHub() and openWindow then
 			openWindow.close()
 		end
 	end)
