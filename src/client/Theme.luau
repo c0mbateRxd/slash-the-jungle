@@ -134,7 +134,16 @@ Theme.lane = {
 Theme.blade = {
 	baseLengthStuds = 3,
 	lengthPerStepStuds = 0.5,
-	thicknessStuds = 0.3,
+	thicknessStuds = 0.3, -- fallback neon Part only
+	assetWaitS = 5, -- for Assets.Weapons.Katana before the fallback is used
+	-- Held pose. The model's tip is +Z and its cutting edge +X; yaw and roll turn that into the hand's frame.
+	gripPitchRad = math.rad(40), -- blade elevation out of the fist, forward-up
+	gripYawRad = math.pi,
+	gripRollRad = -math.pi / 2, -- edge faces forward-down, the way it chops
+	gripOffsetStuds = Vector3.new(0, 0, 0), -- from the hand's grip attachment
+	gripLengthFrac = 0.18, -- where the palm holds, as a share of length from the pommel
+	guardLengthFrac = 0.33, -- where the trail starts
+	trailColor = Color3.fromHex("#E8EEF5"),
 	trailBaseLifeS = 0.15,
 	trailLifePerStepS = 0.05,
 	swingTiltRad = math.rad(75),
