@@ -59,6 +59,11 @@ DataSchema.TEMPLATE = {
 	BasePlotsUnlocked = Economy.base_plots.unlocked_start,
 	BaseLastCollectUtc = 0,
 
+	-- Pets (entries {uid, petId, tier, pct, rerolls}; EquippedPets = uids, at most Economy.pets.max_equipped equipped)
+	Pets = {},
+	EquippedPets = {},
+	NextPetUid = 1,
+
 	-- Daily
 	LoginStreak = 0,
 	LastLoginClaimUtc = 0,
@@ -155,6 +160,9 @@ local EXPECTED_KEYS = {
 	"LastSessionBanked",
 	"DojoCapLeft",
 	"SchemaVersion",
+	"Pets",
+	"EquippedPets",
+	"NextPetUid",
 }
 
 function DataSchema.selfTest()

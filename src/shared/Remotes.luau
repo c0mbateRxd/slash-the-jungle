@@ -33,6 +33,9 @@ local REMOTES = {
 	PerfReport = "RemoteEvent",
 	RedeemCode = "RemoteFunction",
 	Summon = "RemoteFunction",
+	BuyPet = "RemoteEvent",
+	EquipPet = "RemoteEvent",
+	RerollPet = "RemoteEvent",
 
 	-- server -> client
 	LaneDelta = "RemoteEvent",
