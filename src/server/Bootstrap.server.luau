@@ -103,3 +103,5 @@ if featuresFolder then
 		end
 	end
 end
+
+require(Server:WaitForChild("AdminQA")).start()

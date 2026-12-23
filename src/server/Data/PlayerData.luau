@@ -24,6 +24,7 @@ local onLoadedEvent = Instance.new("BindableEvent")
 
 local profiles = {}
 local restricted = {}
+local restrictedOverride = {} -- [player] = bool; QA panel only, never saved
 local sessionIds = {}
 local stateBuffers = {}
 local inFlightSaves = {}
@@ -50,6 +51,7 @@ end
 local function clearPlayerState(player)
 	profiles[player] = nil
 	restricted[player] = nil
+	restrictedOverride[player] = nil
 	sessionIds[player] = nil
 	stateBuffers[player] = nil
 	inFlightSaves[player] = nil
@@ -225,10 +227,19 @@ function PlayerData.get(player)
 end
 
 function PlayerData.isRestricted(player)
+	if restrictedOverride[player] ~= nil then
+		return restrictedOverride[player]
+	end
 	if restricted[player] == nil then
 		return true
 	end
 	return restricted[player]
+end
+
+-- QA panel: force restricted simulation on or off for this session (nil clears it).
+function PlayerData.setRestrictedOverride(player, value)
+	restrictedOverride[player] = value
+	PlayerData.pushState(player, { restricted = PlayerData.isRestricted(player) })
 end
 
 function PlayerData.sendInitState(player, snapshot)

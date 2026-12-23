@@ -569,5 +569,11 @@
   "max_viewport": 16384,
   "max_memory_mb": 65536,
   "max_string_len": 64
+ },
+ "launch": {
+  "admin_amount_max": 1000000000000000,
+  "admin_grant_amount": 1000000,
+  "admin_command_max_len": 24,
+  "admin_arg_max_len": 32
  }
 }

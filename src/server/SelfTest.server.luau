@@ -37,6 +37,7 @@ EconomyModule.selfTest()
 require(Security:WaitForChild("Enforcement")).selfTest()
 require(Security:WaitForChild("RemoteGuard")).selfTest()
 require(Security:WaitForChild("MovementGuard")).selfTest()
+require(Server:WaitForChild("AdminQA")).selfTest()
 
 -- Feature modules (Server/Features and the shared ones they own) expose selfTest() when they have pure logic.
 local featuresFolder = script.Parent:FindFirstChild("Features")
