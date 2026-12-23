@@ -16,7 +16,7 @@ local LANDMARK_DEEP_MARSH_M = 150
 -- Layout and sizes in studs. Ranges are { min, max }. Colours live in Zones.scenery.
 local LOOK = {
 	seed = 16022026,
-	partBudget = 440, -- hub + configured zones (the stretch past them is counted apart)
+	partBudget = 500, -- hub + configured zones (the stretch past them is counted apart)
 	hubStartX = -60, -- the invisible HubBackWall stands just left of this
 	laneEndX = 2000, -- LaneEndWall
 	groundX = { -360, 2300 }, -- runs past the widest camera frustum on both ends
@@ -130,6 +130,29 @@ local World = {}
 
 local builtFolder = nil
 local partCount = 0
+local treeTemplates, bushTemplates = {}, {}
+
+-- Sourced meshes saved in the place (not Rojo); either list stays empty without them and the part art is used.
+local function loadTemplates()
+	table.clear(treeTemplates)
+	table.clear(bushTemplates)
+	local assets = ReplicatedStorage:WaitForChild("Assets", 5)
+	local trees = assets and assets:WaitForChild("Trees", 5)
+	if not trees then
+		return
+	end
+	local children = trees:GetChildren()
+	table.sort(children, function(a, b)
+		return a.Name < b.Name
+	end) -- keeps the seeded layout the same on every client
+	for _, child in children do
+		if child:IsA("Model") and child.Name:match("^Tree") then
+			table.insert(treeTemplates, child)
+		elseif child:IsA("MeshPart") and child.Name:match("^Bush") then
+			table.insert(bushTemplates, child)
+		end
+	end
+end
 
 local function makePart(parent, name, size, cframe, color, material, shape)
 	local part = Instance.new("Part")
@@ -163,6 +186,20 @@ local function ball(parent, name, diameter, position, color, material)
 		material,
 		Enum.PartType.Ball
 	)
+end
+
+-- A bush mesh as wide as the ball it replaces, on the same centre.
+local function bush(parent, name, diameter, position, color, material, rng)
+	if #bushTemplates == 0 then
+		ball(parent, name, diameter, position, color, material)
+		return
+	end
+	local part = bushTemplates[rng:NextInteger(1, #bushTemplates)]:Clone()
+	part.Name = name
+	part.Size *= diameter / math.max(part.Size.X, part.Size.Z)
+	part.CFrame = CFrame.new(position) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0)
+	part.Parent = parent
+	partCount += 1
 end
 
 -- Upright cylinder (a Cylinder part's axis is X).
@@ -359,6 +396,21 @@ local function buildTree(parent, x, baseY, z, rng, scale)
 	local t = LOOK.tree
 	local height = between(rng, t.height) * scale
 	local leaf = between(rng, t.leaf) * scale
+	if #treeTemplates > 0 then
+		local tree = treeTemplates[rng:NextInteger(1, #treeTemplates)]:Clone()
+		tree:ScaleTo(tree:GetScale() * (height + leaf) / tree:GetExtentsSize().Y) -- trunk + canopy of the part tree
+		tree:PivotTo(CFrame.new(x, baseY, z) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0))
+		-- Some models are pivoted at their centre, so stand each one on its bounding box.
+		local box, size = tree:GetBoundingBox()
+		tree:PivotTo(tree:GetPivot() + Vector3.new(0, baseY - (box.Y - size.Y * 0.5), 0))
+		tree.Parent = parent
+		for _, d in tree:GetDescendants() do
+			if d:IsA("BasePart") then
+				partCount += 1
+			end
+		end
+		return
+	end
 	pole(parent, "Trunk", height, between(rng, t.girth) * scale, x, baseY, z, tone("trunk", x), Enum.Material.Wood)
 	local first = rng:NextInteger(1, 3)
 	local top = baseY + height
@@ -512,11 +564,11 @@ local function buildLayers(parent, startX, endX, factor, rng)
 	along(startX, endX, near.step * factor, rng, function(x, i)
 		local z = between(rng, near.z)
 		local d = between(rng, near.bush)
-		ball(parent, "Bush", d, Vector3.new(x, d * 0.25, z), tone("leaves", x, i), Enum.Material.Grass)
+		bush(parent, "Bush", d, Vector3.new(x, d * 0.25, z), tone("leaves", x, i), Enum.Material.Grass, rng)
 		if i % 2 == 0 then
 			local d2 = d * 0.65
 			local pos = Vector3.new(x + d * 0.55, d2 * 0.2, z + 0.5)
-			ball(parent, "Bush", d2, pos, tone("leaves", x, i + 1), Enum.Material.LeafyGrass)
+			bush(parent, "Bush", d2, pos, tone("leaves", x, i + 1), Enum.Material.LeafyGrass, rng)
 		else
 			local lean = if i % 4 == 1 then near.fernLean else -near.fernLean
 			makePart(
@@ -570,7 +622,7 @@ local function buildCliff(parent, edgeX, dir, rng)
 			ball(parent, "CliffRock", d, pos, tone("rock", x):Lerp(tone("dirt", x), (r % 2) * 0.25), Enum.Material.Rock)
 		end
 		local top = Vector3.new(x, height + 2, c.z - 0.5)
-		ball(parent, "CliffBush", c.boulder * 0.6, top, tone("leaves", x, step), Enum.Material.LeafyGrass)
+		bush(parent, "CliffBush", c.boulder * 0.6, top, tone("leaves", x, step), Enum.Material.LeafyGrass, rng)
 		if step % 2 == 0 then
 			buildTree(parent, x, height + 1, c.z - 4, rng, 0.8)
 		end
@@ -588,7 +640,8 @@ local function buildCliff(parent, edgeX, dir, rng)
 			tone("rock", x),
 			Enum.Material.Slate
 		)
-		ball(parent, "CurveBush", d * 0.55, Vector3.new(x, d * 0.6, -11 - i * 6), tone("leaves", x, i), Enum.Material.Grass)
+		local pos = Vector3.new(x, d * 0.6, -11 - i * 6)
+		bush(parent, "CurveBush", d * 0.55, pos, tone("leaves", x, i), Enum.Material.Grass, rng)
 	end
 	local far = edgeX + dir * (c.steps * c.stepStuds + 24)
 	ball(parent, "CliffMound", 66, Vector3.new(far, 6, -34), tone("rock", far), Enum.Material.Rock)
@@ -782,6 +835,7 @@ function World.start()
 	end
 
 	partCount = 0
+	loadTemplates()
 	local rng = Random.new(LOOK.seed)
 	local last = configuredZones()
 	local _, lastEndX = zoneRange(last)
