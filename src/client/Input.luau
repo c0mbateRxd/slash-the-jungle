@@ -351,7 +351,7 @@ function Input.selfTest()
 	assert(not slamReady(10, 10, false, -math.huge), "Input.selfTest: no slam on the ground")
 	assert(not slamReady(10.3, 10, true, -math.huge), "Input.selfTest: stale press does not slam")
 	assert(not slamReady(10, 10, true, 10 - Economy.slam_cooldown_s), "Input.selfTest: slam waits out the padded cooldown")
-	assert(slamReady(10, 10, true, 10 - SLAM_COOLDOWN_S), "Input.selfTest: slam again after the cooldown")
+	assert(slamReady(10, 10, true, 10 - SLAM_COOLDOWN_S - 1e-6), "Input.selfTest: slam again after the cooldown") -- 1e-6: 10 - (10 - 1.1) rounds below 1.1
 end
 
 return Input
