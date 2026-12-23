@@ -7,6 +7,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+
+local COYOTE_S = Theme.input.coyoteS
+local BUFFER_S = Theme.input.bufferS
 
 local SNAP_THRESHOLD = 0.25 -- |x| above this snaps to +-1 (moves to Theme.luau in M2)
 local INPUTS_FOLDER_NAME = "Inputs"
@@ -36,6 +40,14 @@ local function pickMoveX(ownX, touchX)
 	end
 	return ownX
 end
+
+-- Jump fires when a press is still buffered and the ground was touched within the coyote window.
+local function jumpReady(now, pressedAt, groundedAt)
+	return now - pressedAt <= BUFFER_S and now - groundedAt <= COYOTE_S
+end
+
+local jumpPressedAt = -math.huge
+local groundedAt = -math.huge
 
 local function getHumanoid()
 	local player = Players.LocalPlayer
@@ -143,7 +155,25 @@ local function findBuiltinMoveAction()
 	return moveAction
 end
 
+-- Not humanoid.Jump: PlayerModule's ControlModule rewrites it every frame from its own (sunk) JumpAction.
+local function tryJump()
+	local humanoid = getHumanoid()
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	local now = os.clock()
+	if humanoid.FloorMaterial ~= Enum.Material.Air then
+		groundedAt = now
+	end
+	if jumpReady(now, jumpPressedAt, groundedAt) then
+		jumpPressedAt = -math.huge
+		groundedAt = -math.huge -- one jump per ground contact: no coyote double jump
+		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+	end
+end
+
 local function onInputStep()
+	tryJump()
 	if autoMode then
 		return
 	end
@@ -190,11 +220,8 @@ function Input.start()
 	builtinMoveAction = findBuiltinMoveAction()
 
 	Input.actions.Jump.Pressed:Connect(function()
-		local humanoid = getHumanoid()
-		-- Not humanoid.Jump: PlayerModule's ControlModule rewrites it every frame from its own (sunk) JumpAction.
-		if humanoid and humanoid.Health > 0 and humanoid.FloorMaterial ~= Enum.Material.Air then
-			humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-		end
+		jumpPressedAt = os.clock()
+		tryJump()
 	end)
 
 	local ultimateRemote = Remotes.get("Ultimate")
@@ -256,6 +283,12 @@ function Input.selfTest()
 	assert(pickMoveX(0.2, nil) == 0.2, "Input.selfTest: missing built-in MoveAction falls back to own state")
 	assert(snapMoveX(pickMoveX(-0.2, -0.24)) == 0, "Input.selfTest: both under threshold gives no move")
 	assert(snapMoveX(pickMoveX(-0.2, -0.26)) == -1, "Input.selfTest: built-in thumbstick snaps")
+	assert(jumpReady(10, 10, 10), "Input.selfTest: grounded press jumps")
+	assert(jumpReady(10.09, 10.09, 10), "Input.selfTest: press inside coyote window jumps")
+	assert(not jumpReady(10.2, 10.2, 10), "Input.selfTest: press after coyote window is refused")
+	assert(jumpReady(10.1, 10, 10.1), "Input.selfTest: early press fires on landing inside buffer")
+	assert(not jumpReady(10.3, 10, 10.3), "Input.selfTest: press older than buffer is dropped")
+	assert(not jumpReady(10, -math.huge, 10), "Input.selfTest: no press, no jump")
 end
 
 return Input
