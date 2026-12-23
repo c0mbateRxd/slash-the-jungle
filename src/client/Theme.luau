@@ -282,13 +282,29 @@ Theme.fx = {
 			halo = { prefix = "M1_09", poolSize = 6, orient = CFrame.new() },
 			cone = { prefix = "M1_10", poolSize = 6, alignLongest = true },
 		},
+		-- Basic-swing crescent (slash, cross_slash, wave): a curved Beam pair, coloured blade + white-hot core, sweeping down
+		-- and fading. Kit meshes stay for Ultimates. Sizes in studs at refStuds; style.studs scales them.
+		arc = {
+			poolSize = 8,
+			segments = 20,
+			refStuds = 7,
+			halfHeightStuds = 3.2,
+			bowStuds = 4.5,
+			widthStuds = 1.6,
+			tailWidthStuds = 0.15,
+			coreWidthStuds = 0.6,
+			coreZOffset = 0.1,
+			sweepRad = math.rad(55),
+			holdFrac = 0.35,
+			lifeS = 0.24,
+		},
 		-- Basic swing per hero attackStyle. Arc styles (slash, cross_slash, wave) use a kit mesh: size of the longest side,
 		-- roll (cross_slash draws +roll and -roll), and wave's travel. smash and kick use CombatFx rings and streaks.
 		styles = {
 			slash = { kit = "crescent", studs = 7, rollRad = math.rad(-20), thin = 1 },
 			cross_slash = { kit = "crescent", studs = 7, rollRad = math.rad(35), thin = 1 },
 			wave = { kit = "crescent", studs = 10, rollRad = math.rad(-40), thin = 1, reachStuds = 14 },
-			stab = {},
+			stab = { studs = 7, thrustStuds = 6 }, -- straight tapered Beam thrust, travels thrustStuds forward
 			smash = { ringRadiusStuds = 6 },
 			kick = { ringRadiusStuds = 4, footDropStuds = 2.5 },
 		},
@@ -475,9 +491,9 @@ Theme.aura = {
 	},
 }
 
--- Vine clumps, sliced-off tops and the swing sweep; read by LaneView.
+-- Vine clumps and sliced-off tops; read by LaneView. The swing look is HeroSwingVfx + CombatFx.
 Theme.vines = {
-	maxPooledParts = 200, -- clumps + stubble + debris + sweep
+	maxPooledParts = 200, -- clumps + stubble + debris
 	-- One entry per blade: x is a fraction of the column width, z in studs (all different, so faces never overlap).
 	blades = {
 		{ x = -0.33, z = -0.55, lean = 0.22 },
@@ -507,14 +523,6 @@ Theme.vines = {
 	debrisUpStudsS = NumberRange.new(12, 22),
 	debrisSpinRadS = NumberRange.new(8, 18),
 	debrisGravityStudsS2 = 70,
-	sweepS = 0.14,
-	sweepThickness = 0.25,
-	sweepDepth = 0.1,
-	sweepZ = 1.4, -- must stay under 2 (side camera)
-	sweepFromY = 4.2,
-	sweepToY = 0.8,
-	sweepAngleRad = 0.18,
-	sweepColor = Color3.fromHex("#FFFFFF"),
 }
 
 -- Hazards, Gem pods and the zone boss (studs, radians); read by LaneView.

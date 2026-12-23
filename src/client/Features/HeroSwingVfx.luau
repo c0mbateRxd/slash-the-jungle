@@ -1,4 +1,4 @@
--- Per-hero basic-swing and Ultimate VFX: pooled kit meshes (Assets.VFX) in the lead hero's colours.
+-- Per-hero basic-swing and Ultimate VFX in the lead hero's colours: Beam crescents for swings, pooled kit meshes (Assets.VFX) for Ultimates.
 -- Visual only; SquadView calls HeroSwingVfx.play for Ultimates. Nothing is created or destroyed after start().
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -179,21 +179,96 @@ function HeroSwingVfx.play(kitName, spec)
 	active[#active + 1] = e
 end
 
--- One crescent: bright mid colour over a dark under-layer; particles in the core colour.
-local function arc(style, palette, dir, origin, roll, reach)
-	HeroSwingVfx.play(style.kit, {
-		dir = dir,
-		origin = origin,
-		life = FX.swingLifeS,
-		studs = style.studs,
-		thin = style.thin,
-		roll = roll * dir,
-		reach = reach,
-		primary = palette.mid,
-		accent = palette.core,
-		dark = palette.dark,
-		emit = FX.swingEmit,
-	})
+-- Basic-swing crescent (docs/research/vfx/web-rbx-vfx.md 1.1): two curved Beams on one anchor part, built once in
+-- start(). The outer blade runs core->mid colour and tapers to a point; a white core rides on top. Rotating the anchor
+-- sweeps the crescent downward over the swing; transparency fades it out after holdFrac.
+local ARC = FX.arc
+local arcPool = nil
+local arcActive = {}
+local WHITE = ColorSequence.new(Color3.new(1, 1, 1))
+
+local function arcBeam(a0, a1, width0, width1, zOffset, parent)
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.FaceCamera = true
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.Segments = ARC.segments
+	beam.Width0 = width0
+	beam.Width1 = width1
+	beam.ZOffset = zOffset
+	beam.Enabled = false
+	beam.Parent = parent
+	return beam
+end
+
+local function createArc()
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.one
+	local a0 = Instance.new("Attachment")
+	a0.Parent = part
+	local a1 = Instance.new("Attachment")
+	a1.Parent = part
+	local rec = {
+		part = part,
+		a0 = a0,
+		a1 = a1,
+		outer = arcBeam(a0, a1, ARC.widthStuds, ARC.tailWidthStuds, 0, part),
+		core = arcBeam(a0, a1, ARC.coreWidthStuds, 0, ARC.coreZOffset, part),
+	}
+	part.Parent = folder
+	return rec
+end
+
+local function parkArc(rec)
+	rec.outer.Enabled = false
+	rec.core.Enabled = false
+	rec.part.CFrame = Pools.PARK_CF
+end
+
+local function placeArc(e, t)
+	local ease = 1 - (1 - t) * (1 - t)
+	local fade = if t < ARC.holdFrac then 0 else (t - ARC.holdFrac) / (1 - ARC.holdFrac)
+	local x = if e.reach then e.dir * e.reach * ease else 0
+	local angle = if e.thrust then 0 else e.dir * (e.roll + ARC.sweepRad * (0.5 - ease))
+	e.rec.part.CFrame = CFrame.new(e.origin + Vector3.new(x, 0, 0)) * CFrame.Angles(0, 0, angle)
+	local seq = NumberSequence.new(fade, 1)
+	e.rec.outer.Transparency = seq
+	e.rec.core.Transparency = seq
+end
+
+-- One crescent in the hero's palette; cross_slash draws two with opposite roll. thrust: a straight tapered line
+-- along the lane instead (stab), head at the front.
+local function arc(style, palette, dir, origin, roll, reach, thrust)
+	local rec = arcPool and arcPool.acquire()
+	if not rec then
+		return
+	end
+	local k = style.studs / ARC.refStuds
+	local bow = if thrust then 0 else ARC.bowStuds * k * dir
+	local half = ARC.halfHeightStuds * k
+	rec.a0.Position = if thrust then Vector3.new(dir * half, 0, 0) else Vector3.new(0, half, 0)
+	rec.a1.Position = if thrust then Vector3.new(-dir * half, 0, 0) else Vector3.new(0, -half, 0)
+	for _, beam in { rec.outer, rec.core } do
+		beam.CurveSize0 = bow
+		beam.CurveSize1 = -bow
+	end
+	rec.outer.Width0 = ARC.widthStuds * k
+	rec.core.Width0 = ARC.coreWidthStuds * k
+	rec.outer.Color = ColorSequence.new(colour(palette.core), colour(palette.mid))
+	rec.core.Color = WHITE
+	rec.outer.Enabled = true
+	rec.core.Enabled = not lowGfx()
+	local e = { rec = rec, dir = dir, origin = origin, roll = roll, reach = reach, thrust = thrust, age = 0 }
+	placeArc(e, 0)
+	arcActive[#arcActive + 1] = e
 end
 
 local function onSwing()
@@ -216,7 +291,7 @@ local function onSwing()
 	elseif styleName == "wave" then
 		arc(style, palette, dir, origin, style.rollRad, style.reachStuds)
 	elseif styleName == "stab" then
-		CombatFx.streak(origin, Vector3.new(dir, 0, 0), mid)
+		arc(style, palette, dir, origin, 0, style.thrustStuds, true)
 	elseif styleName == "smash" then
 		CombatFx.crater(origin, mid)
 		CombatFx.shockRing(origin, mid, style.ringRadiusStuds)
@@ -240,8 +315,20 @@ function HeroSwingVfx.start()
 			return createRecord(kit, template)
 		end, park)
 	end
+	arcPool = Pools.new(ARC.poolSize, createArc, parkArc)
 	LaneView.onSwing:Connect(onSwing)
 	RunService.Heartbeat:Connect(function(dt)
+		for i = #arcActive, 1, -1 do
+			local e = arcActive[i]
+			e.age += dt
+			if e.age >= ARC.lifeS then
+				arcActive[i] = arcActive[#arcActive]
+				arcActive[#arcActive] = nil
+				arcPool.release(e.rec)
+			else
+				placeArc(e, e.age / ARC.lifeS)
+			end
+		end
 		for i = #active, 1, -1 do
 			local e = active[i]
 			e.age += dt

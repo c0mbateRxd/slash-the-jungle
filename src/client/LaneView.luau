@@ -52,7 +52,7 @@ local BARRIER_SIZE = Theme.lane.barrierSize
 local ROOT_HALF_WIDTH_STUDS = Theme.lane.rootHalfWidthStuds
 local VINES = Theme.vines
 local CLUMP_PARTS = #VINES.blades + 1 -- blades and the tip
-local VINE_POOL_SIZE = VINES.maxPooledParts - VINES.debrisCount - 1 -- 1 = sweep
+local VINE_POOL_SIZE = VINES.maxPooledParts - VINES.debrisCount
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new()
 local LOOK = Theme.hazardsLook
@@ -115,9 +115,6 @@ local combatParams = {
 local partPool = nil
 local debris = table.create(VINES.debrisCount)
 local nextDebris = 1
-local sweepPart = nil
-local sweepT = VINES.sweepS
-local sweepX = 0
 local wavePool = nil
 local warnPool = nil
 local hangingPool = nil
@@ -373,12 +370,6 @@ local function sliceTops(col, regrown)
 	end
 end
 
-local function startSweep(leftM, widthM)
-	sweepT = 0
-	sweepX = (leftM + widthM * 0.5) * STUDS_PER_M
-	sweepPart.Size = Vector3.new(widthM * STUDS_PER_M, VINES.sweepThickness, VINES.sweepDepth)
-end
-
 local function updateEffects(dt)
 	for _, d in debris do
 		if d.life > 0 then
@@ -392,19 +383,6 @@ local function updateEffects(dt)
 				d.angle += d.spin * dt
 				d.part.CFrame = CFrame.new(d.x, d.y, d.z) * CFrame.Angles(0, 0, d.angle)
 			end
-		end
-	end
-
-	if sweepT < VINES.sweepS then
-		sweepT += dt
-		if sweepT >= VINES.sweepS then
-			sweepPart.CFrame = Pools.PARK_CF
-		else
-			local a = sweepT / VINES.sweepS
-			local y = VINES.sweepFromY + (VINES.sweepToY - VINES.sweepFromY) * a
-			sweepPart.Transparency = a
-			sweepPart.CFrame = CFrame.new(sweepX, GROUND_Y + y, VINES.sweepZ)
-				* CFrame.Angles(0, 0, VINES.sweepAngleRad * (1 - 2 * a))
 		end
 	end
 end
@@ -1164,9 +1142,6 @@ local function onHeartbeat(dt)
 			if target then
 				lastSwingAt = now
 				swingEvent:Fire()
-				local width = Formulas.cutWidth((upgrades and upgrades.blade) or 0)
-				-- A boss swing sweeps the ground just in front of its wall.
-				startSweep(if target < 0 then -target * ZONE_LENGTH_M - width else target - 1, width)
 				if target < 0 then
 					Fx.impact("cut")
 					Fx.sound("boss_hit")
@@ -1206,10 +1181,9 @@ function LaneView.start(state)
 			slots[i] = { col = 0, parts = table.create(CLUMP_PARTS), stubble = false, regrown = false, tilted = false }
 		end
 		for i = 1, VINES.debrisCount do
-			local part = createDecorPart("VineDebris" .. tostring(i), VINES.tipSize, Enum.Material.SmoothPlastic, WHITE)
+			local part = createDecorPart("VineDebris" .. tostring(i), VINES.tipSize, Enum.Material.Grass, WHITE) -- matte like the vines it was cut from
 			debris[i] = { part = part, life = 0, x = 0, y = 0, z = 0, vx = 0, vy = 0, angle = 0, spin = 0 }
 		end
-		sweepPart = createDecorPart("VineSweep", VINES.tipSize, Enum.Material.Neon, VINES.sweepColor)
 	end
 
 	if not wavePool then
