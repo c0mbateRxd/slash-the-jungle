@@ -1,5 +1,6 @@
 -- Pooled client audio player using the Roblox Audio API (AudioPlayer + AudioFader + AudioDeviceOutput + Wire).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
@@ -17,6 +18,7 @@ local rng = Random.new()
 local comboStep = 0
 local lastComboAt = 0
 local duckToken = 0
+local currentMusic = nil
 
 local function wireUp(source, target, parent)
 	local wire = Instance.new("Wire")
@@ -80,6 +82,43 @@ local function duckMusic()
 	end)
 end
 
+-- Crossfades to the named music track (one voice per track); nil fades everything out.
+local function setMusic(name)
+	if name == currentMusic then
+		return
+	end
+	local old = currentMusic
+	currentMusic = name
+	local fade = TweenInfo.new(Sounds.MUSIC_FADE_S, Enum.EasingStyle.Linear)
+	if old then
+		local voice = pools[old].voices[1]
+		local tween = TweenService:Create(voice, fade, { Volume = 0 })
+		tween.Completed:Connect(function()
+			if currentMusic ~= old then
+				voice:Stop()
+			end
+		end)
+		tween:Play()
+	end
+	if name then
+		local voice = pools[name].voices[1]
+		voice.Asset = "rbxassetid://" .. tostring(Sounds.entries[name].ids[1])
+		voice.Volume = 0
+		voice:Play()
+		TweenService:Create(voice, fade, { Volume = Sounds.entries[name].volume }):Play()
+	end
+end
+
+local function musicLoop()
+	while true do
+		local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			setMusic(if root.Position.X > Sounds.MUSIC_LANE_MIN_X then "music_lane" else "music_hub")
+		end
+		task.wait(Sounds.MUSIC_POLL_S)
+	end
+end
+
 function Audio.start()
 	if started then
 		return
@@ -119,6 +158,7 @@ function Audio.start()
 		pools[name] = { voices = voices, cursor = 1 }
 	end
 	Audio.play("ambient_jungle") -- the always-on bed; ducked by duckMusic cues
+	task.spawn(musicLoop)
 end
 
 -- Plays a named sound from its pre-warmed 4-voice pool. Skips placeholder asset id 0 (logged once).
@@ -198,6 +238,12 @@ function Audio.selfTest()
 	assert(not Audio.canTrigger("__test", 10.01), "Audio.selfTest: retrigger within 30ms must be blocked")
 	assert(Audio.canTrigger("__test", 10.031), "Audio.selfTest: trigger after 30ms should succeed")
 	lastPlayAt["__test"] = nil
+
+	for name, entry in Sounds.entries do
+		if name:sub(1, 6) == "music_" then
+			assert(entry.loop == true and entry.bus == "Music", "Audio.selfTest: " .. name .. " must loop on the Music bus")
+		end
+	end
 
 	local prevComboStep, prevLastComboAt = comboStep, lastComboAt
 	lastComboAt = 0
