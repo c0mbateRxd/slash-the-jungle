@@ -66,13 +66,38 @@ local LOOK = {
 		lightColor = Color3.fromHex("#FFC877"),
 		lightRange = 14,
 		lightBrightness = 1.4,
+		lantern = {
+			postHeight = 6.2,
+			postDiameter = 0.42,
+			armLength = 1.5,
+			armThickness = 0.26,
+			armY = 5.95,
+			lanternY = 5.3,
+			width = 0.86,
+			height = 1.05,
+			depth = 0.8,
+			bar = 0.12,
+			coreInset = 0.04,
+			coreDepthRatio = 0.55,
+		},
 		hutX = -9,
 		hutZ = -13,
 		portalX = -40,
 		portalZ = -10,
-		portalGlow = Color3.fromHex("#B66CFF"),
+		portalGlow = Color3.fromHex(Zones.hub.colors.accent),
+		portalGlowTransparency = 0.2,
+		portalGlowSize = Vector3.new(0.5, 13, 0.4),
+		portalGlowX = 6.9,
+		portalGlowY = 7,
+		portalGemSize = 1.9,
+		portalGemY = 20.6,
 		roof = Color3.fromHex("#D9503C"),
 		door = Color3.fromHex("#3E2616"),
+	},
+	gate = {
+		trim = { size = Vector3.new(2.9, 1.1, 0.3), y = 23.5, z = 1.68 },
+		rope = { size = Vector3.new(3.1, 0.3, 0.18), y = 23.5, z = 1.88 },
+		darken = 0.35,
 	},
 	fireflies = {
 		color = Color3.fromHex("#FFF27A"),
@@ -602,17 +627,13 @@ end
 local function buildBossGate(parent, zoneIndex, gateX, frameColor, accentColor)
 	local prefix = ("BossGate_%d"):format(zoneIndex)
 	local wood = Enum.Material.Wood
+	local g = LOOK.gate
+	local dark = frameColor:Lerp(Color3.new(0, 0, 0), g.darken)
 	makePart(parent, prefix .. "_LeftPillar", Vector3.new(2.5, 22, 1.5), CFrame.new(gateX, 11, -7.5), frameColor, wood)
 	ball(parent, prefix .. "_LeftCap", 4, Vector3.new(gateX, 23.5, -7.5), accentColor, Enum.Material.LeafyGrass)
 	makePart(parent, prefix .. "_Lintel", Vector3.new(2.5, 3, 10), CFrame.new(gateX, 23.5, -3.5), frameColor, wood)
-	makePart(
-		parent,
-		prefix .. "_Accent",
-		Vector3.new(0.4, 1, 9),
-		CFrame.new(gateX + 1.3, 22.5, -3.5),
-		accentColor,
-		Enum.Material.Neon
-	)
+	makePart(parent, prefix .. "_Trim", g.trim.size, CFrame.new(gateX, g.trim.y, g.trim.z), dark, wood)
+	makePart(parent, prefix .. "_Rope", g.rope.size, CFrame.new(gateX, g.rope.y, g.rope.z), dark, Enum.Material.Fabric)
 end
 
 local function buildHub(parent)
@@ -631,13 +652,54 @@ local function buildHub(parent)
 	)
 
 	for _, x in h.lampX do
-		pole(parent, "LampPost", 6.5, 0.5, x, 0, h.lampZ, trunk, wood)
-		local lantern = ball(parent, "Lantern", 1.1, Vector3.new(x, 7, h.lampZ), h.lightColor, Enum.Material.Neon)
+		local l = h.lantern
+		local dark = h.door
+		pole(parent, "LampPost", l.postHeight, l.postDiameter, x, 0, h.lampZ, trunk, wood)
+		makePart(
+			parent,
+			"LampArm",
+			Vector3.new(l.armLength, l.armThickness, l.armThickness),
+			CFrame.new(x + l.armLength * 0.5, l.armY, h.lampZ),
+			trunk,
+			wood
+		)
+		local cx = x + l.armLength - l.width * 0.5
+		local cy = l.lanternY
+		local bar = l.bar
+		local topY = cy + (l.height - bar) * 0.5
+		local bottomY = cy - (l.height - bar) * 0.5
+		local sideX = (l.width - bar) * 0.5
+		makePart(parent, "LanternFrame", Vector3.new(l.width, bar, l.depth), CFrame.new(cx, topY, h.lampZ), dark, wood)
+		makePart(parent, "LanternFrame", Vector3.new(l.width, bar, l.depth), CFrame.new(cx, bottomY, h.lampZ), dark, wood)
+		makePart(
+			parent,
+			"LanternFrame",
+			Vector3.new(bar, l.height - bar * 2, l.depth),
+			CFrame.new(cx - sideX, cy, h.lampZ),
+			dark,
+			wood
+		)
+		makePart(
+			parent,
+			"LanternFrame",
+			Vector3.new(bar, l.height - bar * 2, l.depth),
+			CFrame.new(cx + sideX, cy, h.lampZ),
+			dark,
+			wood
+		)
+		local core = makePart(
+			parent,
+			"LanternCore",
+			Vector3.new(l.width - (bar + l.coreInset) * 2, l.height - (bar + l.coreInset) * 2, l.depth * l.coreDepthRatio),
+			CFrame.new(cx, cy, h.lampZ),
+			h.lightColor,
+			Enum.Material.SmoothPlastic
+		)
 		local light = Instance.new("PointLight")
 		light.Color = h.lightColor
 		light.Range = h.lightRange
 		light.Brightness = h.lightBrightness
-		light.Parent = lantern
+		light.Parent = core
 	end
 
 	-- Bank hut behind the bank pad. Front faces of the pieces sit at different z.
@@ -670,16 +732,18 @@ local function buildHub(parent)
 			stone,
 			Enum.Material.Slate
 		)
-		makePart(
+		local glow = makePart(
 			parent,
 			"PortalGlow",
-			Vector3.new(0.5, 13, 0.4),
-			CFrame.new(px + side * 6.9, 7, pz),
+			h.portalGlowSize,
+			CFrame.new(px + side * h.portalGlowX, h.portalGlowY, pz),
 			h.portalGlow,
-			Enum.Material.Neon
+			Enum.Material.Glass
 		)
+		glow.Transparency = h.portalGlowTransparency
 	end
-	ball(parent, "PortalGem", 3, Vector3.new(px, 20.6, pz), h.portalGlow, Enum.Material.Neon)
+	local gem = ball(parent, "PortalGem", h.portalGemSize, Vector3.new(px, h.portalGemY, pz), h.portalGlow, Enum.Material.Glass)
+	gem.Transparency = h.portalGlowTransparency
 
 end
 
@@ -802,6 +866,8 @@ function World.selfTest()
 	assert(Economy.zones[1].depth[2] * STUDS_PER_M == 400, "World: zone 1 gate at 400 studs")
 	assert(Economy.zones[2].depth[2] * STUDS_PER_M == 800, "World: zone 2 gate at 800 studs")
 	assert(#LOOK.hub.lampX <= 4, "World: at most 4 PointLights")
+	assert(LOOK.hub.lantern.bar * 2 < LOOK.hub.lantern.width, "World: lantern frame bars must fit the lantern")
+	assert(LOOK.hub.portalGlowTransparency == 0.2 and LOOK.hub.portalGemSize < 3, "World: portal uses a small translucent glass gem")
 
 	local from, to, t = blendAt(0)
 	assert(from == "hub" and to == 1 and t == 0.5, "World: hub and zone 1 blend half and half at x = 0")
