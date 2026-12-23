@@ -17,6 +17,7 @@ local LiveOps = require(Server:WaitForChild("LiveOps"))
 local Pets = require(Server:WaitForChild("Features"):WaitForChild("Pets"))
 local Enforcement = require(Server:WaitForChild("Security"):WaitForChild("Enforcement"))
 local MovementGuard = require(Server:WaitForChild("Security"):WaitForChild("MovementGuard"))
+local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("RemoteGuard"))
 
 local PLAYERS_GROUP = "Players"
 
@@ -96,6 +97,13 @@ local AC = Economy.anticheat
 -- One drift strike per time its own decay clears it (weight / decay): a drift-only player can never reach the kick line.
 local DRIFT_STRIKE_GAP_S = AC.strike_weights.minor_drift / AC.strike_decay_per_s
 local FLY_STRIKE_GAP_S = AC.movement.airborne_max_s
+-- Root height (studs above the ground hit) up to which a character counts as standing.
+local GROUNDED_Y = STANDING_ROOT_Y + AC.movement.grounded_tolerance_studs
+
+-- Loose on purpose: every payload the client sends must pass; Lane's handlers still check the values.
+local CUT_BATCH_SCHEMA = { { t = "table" } }
+local RECALL_SCHEMA = { { t = "table", optional = true } }
+local COLLECT_POD_SCHEMA = { { t = "table", fields = { index = { t = "number", int = true, min = 1 } } } }
 
 local groundParams = RaycastParams.new()
 groundParams.CollisionGroup = PLAYERS_GROUP -- Players do not collide with Players, so no character is hit
@@ -617,6 +625,7 @@ local function teleport(state, now, xM, z)
 	state.teleportGraceUntil = now + TELEPORT_GRACE_MAX_S
 	state.moveGraceUntil = now + TELEPORT_GRACE_MAX_S -- anti-cheat ignores stale client samples after any server move
 	state.lastRawX = nil
+	state.groundX, state.groundY = xM, STANDING_ROOT_Y
 	if state.rootPart and state.rootPart.Parent then
 		moveRoot(state.rootPart, xM, z)
 	end
@@ -912,6 +921,8 @@ function Lane.initPlayer(player)
 		prevRootY = nil,
 		airborneSince = nil,
 		flying = false,
+		groundX = SPAWN_X_M,
+		groundY = STANDING_ROOT_Y,
 		lastFlyStrikeAt = 0,
 		lastDriftStrikeAt = 0,
 		hp = {},
@@ -1721,6 +1732,23 @@ local function groundYBelow(pos)
 	return if hit then hit.Position.Y else GROUND_Y
 end
 
+-- Remembers where the server last saw the player standing; a flagged flyer who is off the ground goes back there.
+local function stepGrounding(state, rootPart, rootY, groundY, isAirborne, laneZ, now)
+	local standing = rootY <= groundY + GROUNDED_Y
+	if state.flying and not standing then
+		state.serverX = state.groundX
+		state.prevRootY = state.groundY
+		state.pendingPod = nil
+		-- Same as the drift snap: the client keeps sending old positions for about one RTT.
+		state.moveGraceUntil = math.max(state.moveGraceUntil, now + LAG_WINDOW_S)
+		state.lastRawX = nil
+		rootPart.AssemblyLinearVelocity = Vector3.zero
+		rootPart:PivotTo(CFrame.new(state.groundX * STUDS_PER_M, state.groundY, laneZ) * rootPart.CFrame.Rotation)
+	elseif standing and not state.flying and not isAirborne and now >= state.moveGraceUntil then
+		state.groundX, state.groundY = state.serverX, rootY
+	end
+end
+
 local function stepPlayer(player, state, dt, now)
 	local profile = PlayerData.get(player)
 	if not profile or player.Parent ~= Players then
@@ -1763,9 +1791,11 @@ local function stepPlayer(player, state, dt, now)
 			rootPart.AssemblyLinearVelocity = Vector3.zero
 			rootPart:PivotTo(CFrame.new(state.serverX * STUDS_PER_M, pos.Y, laneZ) * rootPart.CFrame.Rotation)
 		end
-		if stepFly(state, rootY, groundYBelow(pos), isAirborne, dt, now) then
+		local groundY = groundYBelow(pos)
+		if stepFly(state, rootY, groundY, isAirborne, dt, now) then
 			Enforcement.strike(player, "fly_or_noclip")
 		end
+		stepGrounding(state, rootPart, rootY, groundY, isAirborne, laneZ, now)
 	end
 
 	state.recentMinX, state.recentMaxX = recordPosition(state.ring, now, state.serverX, LAG_WINDOW_S)
@@ -2167,6 +2197,23 @@ function Lane.selfTest()
 	assert(flyState.flying, "hovering sets the fly flag")
 	assert(not stepFly(flyState, GROUND_Y + AC.movement.fly_above_ground_studs + 1, GROUND_Y, true, 1 / 60, 10.2), "one strike per gap")
 
+	local hoverY = GROUND_Y + AC.movement.fly_above_ground_studs + 1
+	local hoverRoot = fakeRoot(CFrame.new(100, STANDING_ROOT_Y, 0))
+	local hover = { serverX = 20, groundX = 0, groundY = 0, flying = false, moveGraceUntil = 0 }
+	stepGrounding(hover, hoverRoot, STANDING_ROOT_Y, GROUND_Y, false, 0, 10)
+	assert(hover.groundX == 20 and hover.groundY == STANDING_ROOT_Y, "standing records the grounded position")
+	hover.serverX, hover.flying = 30, true
+	stepGrounding(hover, hoverRoot, hoverY, GROUND_Y, true, 0, 11)
+	assert(hover.serverX == 20 and hoverRoot.CFrame.X == 20 * STUDS_PER_M, "a flyer goes back to the grounded x")
+	assert(hoverRoot.CFrame.Y == STANDING_ROOT_Y and hover.moveGraceUntil > 11, "a flyer is put down, with lag grace")
+
+	-- Exactly what LaneView and Input send.
+	assert(RemoteGuard.validate(CUT_BATCH_SCHEMA, { 1, 2, -1 }), "honest CutBatch rejected")
+	assert(RemoteGuard.validate(RECALL_SCHEMA, {}), "honest Recall rejected")
+	assert(RemoteGuard.validate(COLLECT_POD_SCHEMA, { index = 3 }), "honest CollectPod rejected")
+	assert(not RemoteGuard.validate(CUT_BATCH_SCHEMA, "x"), "junk CutBatch accepted")
+	assert(not RemoteGuard.validate(COLLECT_POD_SCHEMA, { index = 0 / 0 }), "NaN CollectPod accepted")
+
 	-- Math wiring: PRD crit tiers, i-frames and resists, overkill carry, combo, multi-strike.
 	local critState = { critN = 1 }
 	assert(rollCrit(critState, 0.05, 0.999) == 0 and critState.critN == 2, "a missed PRD roll counts up the streak")
@@ -2233,9 +2280,9 @@ for _, player in Players:GetPlayers() do
 		Lane.initPlayer(player)
 	end
 end
-cutBatchRemote.OnServerEvent:Connect(Lane.onCutBatch)
-recallRemote.OnServerEvent:Connect(Lane.recall)
-collectPodRemote.OnServerEvent:Connect(Lane.onCollectPod)
+cutBatchRemote.OnServerEvent:Connect(RemoteGuard.wrap("CutBatch", CUT_BATCH_SCHEMA, Lane.onCutBatch))
+recallRemote.OnServerEvent:Connect(RemoteGuard.wrap("Recall", RECALL_SCHEMA, Lane.recall))
+collectPodRemote.OnServerEvent:Connect(RemoteGuard.wrap("CollectPod", COLLECT_POD_SCHEMA, Lane.onCollectPod))
 RunService.Heartbeat:Connect(onHeartbeat)
 
 return Lane

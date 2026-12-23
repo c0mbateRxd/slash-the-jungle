@@ -4,10 +4,10 @@ Every client-to-server remote, the schema `RemoteGuard.wrap` enforces, and what 
 
 | Remote | Schema | Handler rate | Ownership / race notes | Gaps |
 |---|---|---|---|---|
-| CutBatch | not wrapped (Lane) | token bucket in Lane | server position, swing tokens, Spore | Lane is out of scope for this task |
+| CutBatch | table | 20/s guard, then token bucket in Lane | server position, swing tokens, Spore | none |
 | Slam | not wrapped (Combat connects it to Lane) | cooldown in Lane | server position | not in this task's file list |
-| CollectPod | not wrapped (Lane) | Lane | server position | same |
-| Recall | not wrapped (Lane) | Lane | server owns the teleport | same |
+| CollectPod | `{ index: int >= 1 }` | 5/s | server position, airborne, not flying | airborne comes from the client's Humanoid state |
+| Recall | table (optional) | 5/s | server owns the teleport | none |
 | Ultimate | no args | 1 per MIN_INTERVAL_S | charge is server state | none |
 | BuyUpgrade | string, string | 5/s | server prices, `>=` compare | none |
 | Rebirth | no args | 5/s | server cost and state | none |
@@ -34,8 +34,9 @@ Every client-to-server remote, the schema `RemoteGuard.wrap` enforces, and what 
 
 ## Not wired yet
 
-- `MovementGuard` is pure helpers; Lane still uses its own drift snap, reach window and dash grace. Wiring needs a Lane edit.
+- A flagged flyer who is off the ground is moved back to the last position the server saw them standing.
+- `kick_ban_count` kicks inside `kick_ban_window_s` ban the player (Studio prints a dry run). This needs `Players.BanningEnabled`.
 - `Enforcement.strike(player, "bad_currency")` is a ban trigger, but no currency code calls it yet.
 - Silent strikes print one throttled line instead of a `Telemetry.log` call: Telemetry has no anti-cheat event and its self-test pins the event count at 16.
 - The rate caps drop calls silently. A flood costs nothing but the dropped calls.
-- RemoteGuard cannot see remotes that Lane, Combat and DevPerf connect on their own.
+- RemoteGuard cannot see remotes that Combat and DevPerf connect on their own.

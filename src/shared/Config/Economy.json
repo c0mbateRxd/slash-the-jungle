@@ -457,6 +457,10 @@
   "ban_codes": ["honeypot", "bad_currency"],
   "strike_decay_per_s": 0.25,
   "kick_at": 6,
+  "_doc_kick_ban_count": "this many strike kicks inside the window ban the player (BanAsync, Studio dry run)",
+  "kick_ban_count": 3,
+  "_doc_kick_ban_window_s": "how long a kick counts toward the repeat-kick ban (7 days)",
+  "kick_ban_window_s": 604800,
   "log_throttle_s": 10,
   "strike_dedupe_s": 0.05,
   "kick_message": "Unusual activity detected. Rejoin to continue.",
@@ -473,7 +477,9 @@
     "climb_max_studs_s": 72,
     "z_tolerance_studs": 2,
     "velocity_max_studs_s": 250,
-    "angular_max_rad_s": 50
+    "angular_max_rad_s": 50,
+    "_doc_grounded_tolerance": "studs above standing root height that still count as standing; a flagged flyer higher than this is put down",
+    "grounded_tolerance_studs": 1
   }
  },
  "owned": [],
