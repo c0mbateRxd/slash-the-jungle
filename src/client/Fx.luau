@@ -15,6 +15,7 @@ local Strings = require(Shared.Config.Strings)
 local Sounds = require(Shared.Config.Sounds)
 local Audio = require(script.Parent.Audio)
 local Camera = require(script.Parent.Camera)
+local CombatFx = require(script.Parent.Features.CombatFx)
 local ClientState = require(script.Parent.ClientState)
 local Pools = require(script.Parent.Pools)
 local Theme = require(script.Parent.Theme)
@@ -42,6 +43,8 @@ local rng = Random.new()
 local bossFlash = nil
 local bossFlashAge = math.huge
 local bossHitPending = false
+local lastBurstPos = nil -- the Slam has no position of its own: it lands where the last burst did
+local lastBurstColor = nil
 local lastCoins = 0
 local lastBag = 0
 local lastLevels = {}
@@ -465,6 +468,7 @@ function Fx.impact(kind)
 	Camera.shake(fx[kind .. "ShakeStuds"], fx[kind .. "ShakeS"])
 	if kind == "slam" then
 		Camera.hitStop(fx.slamHitStopS)
+		CombatFx.slam(lastBurstPos or Pools.PARK_CF.Position, lastBurstColor or Theme.colors.text)
 		return fx.slamHitStopS
 	end
 	return fx.cutHitStopS
@@ -474,9 +478,14 @@ function Fx.burst(position, color, isCrit)
 	if not folder then
 		return
 	end
+	lastBurstPos, lastBurstColor = position, color
+	if isCrit and not bossHitPending then
+		CombatFx.crit(position, color)
+	end
 	-- LaneView bursts at the weak point right after Fx.sound("boss_hit").
 	if bossHitPending then
 		bossHitPending = false
+		CombatFx.bossHit(position, color)
 		bossFlashAge = 0
 		bossFlash.Transparency = fx.bossFlashTransparency
 		bossFlash.CFrame = CFrame.new(position.X, position.Y, fx.bossFlashZ)
@@ -569,6 +578,7 @@ function Fx.start(clientState)
 	for i = 1, fx.maxEmitters do
 		emitters[i] = createEmitter()
 	end
+	CombatFx.start()
 	bossFlash = createPart("BossFlash", Vector3.one * fx.bossFlashStuds)
 	bossFlash.Shape = Enum.PartType.Ball
 	bossFlash.Material = Enum.Material.Neon

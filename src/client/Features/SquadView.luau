@@ -14,6 +14,7 @@ local Formulas = require(Shared:WaitForChild("Formulas"))
 local Client = script.Parent.Parent
 local HeroRig = require(Client:WaitForChild("HeroRig"))
 local Input = require(Client:WaitForChild("Input"))
+local CombatFx = require(Client:WaitForChild("Features"):WaitForChild("CombatFx"))
 local HeroSwingVfx = require(Client:WaitForChild("Features"):WaitForChild("HeroSwingVfx"))
 local Theme = require(Client:WaitForChild("Theme"))
 
@@ -63,6 +64,9 @@ local function cast(player)
 	local template = Economy.ultimate.templates[hero.template]
 	local life = template.seconds or FX.ultSweepS
 	local reach = (template.range_m or (template.move_m and Formulas.ultimateMove(hero.id)) or 0) * STUDS_PER_M
+	if player == localPlayer then
+		CombatFx.ultimate(root.Position, Color3.fromHex(hero.vfx.primary))
+	end
 	local function play(kit, spec)
 		spec.dir = 1 -- the Ultimate runs toward +X, away from the hub
 		spec.origin = root.Position
