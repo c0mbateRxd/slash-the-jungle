@@ -1,6 +1,6 @@
 -- Playtime rewards: a hub HUD pill with the next milestone timer (red dot only when one is claimable), a panel of
 -- the milestones with Claim buttons, and the one-time Group Chest button. The server owns the rewards.
--- State read: PlaytimeToday (active seconds), PlaytimeClaimed (claimed milestone numbers), GroupChestClaimed.
+-- State read: PlaytimeActiveS (active seconds), PlaytimeClaimed (claimed milestone numbers), GroupChestClaimed.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,7 +16,11 @@ local Style = require(Client:WaitForChild("Style"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 
 local CFG = Economy.launch
-local MILESTONES = CFG.playtime_milestones_s
+-- Same list the server pays out (launch.playtime.milestones, minutes): one source, no drift.
+local MILESTONES = {}
+for i, m in CFG.playtime.milestones do
+	MILESTONES[i] = m.min * 60
+end
 local LAYOUT = {
 	pillWidthPx = 124,
 	chestWidthPx = 124,
@@ -31,7 +35,7 @@ local PlaytimeView = {}
 local gui, pill, pillDot, chest, window
 local rows = {}
 local chestRow
-local playedAt = 0 -- PlaytimeToday as of the last patch
+local playedAt = 0 -- PlaytimeActiveS as of the last patch
 local stamp = os.clock()
 local lookups = {}
 
@@ -181,13 +185,13 @@ end
 function PlaytimeView.start(_state)
 	build()
 	ClientState.Changed:Connect(function(_, patch)
-		if patch.PlaytimeToday ~= nil then
-			playedAt = patch.PlaytimeToday
+		if patch.PlaytimeActiveS ~= nil then
+			playedAt = patch.PlaytimeActiveS
 			stamp = os.clock()
 		end
 		refresh()
 	end)
-	local initial = ClientState.get().PlaytimeToday
+	local initial = ClientState.get().PlaytimeActiveS
 	playedAt = if type(initial) == "number" then initial else 0
 	stamp = os.clock()
 

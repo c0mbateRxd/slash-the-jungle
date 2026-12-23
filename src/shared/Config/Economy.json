@@ -619,7 +619,6 @@
    "More": "ftue",
    "BasePlots": "heroes"
   },
-  "playtime_milestones_s": [300, 600, 900, 1200, 1800, 2700],
   "playtime_tick_s": 1,
   "group_chest_gems_label": "Group Chest",
   "load_timeout_s": 5,
