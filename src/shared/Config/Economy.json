@@ -569,5 +569,43 @@
   "max_viewport": 16384,
   "max_memory_mb": 65536,
   "max_string_len": 64
+ },
+ "launch": {
+  "_doc": "First-60-seconds onboarding and retention UI (client). [TUNE] milestone seconds mirror the server's playtime rewards.",
+  "ftue_done_step": 6,
+  "unlock_heroes": 2,
+  "unlock_zone": 1,
+  "unlock": {
+   "Pets": "bank",
+   "Index": "ftue",
+   "Shop": "ftue",
+   "More": "ftue",
+   "BasePlots": "heroes"
+  },
+  "playtime_milestones_s": [300, 600, 900, 1200, 1800, 2700],
+  "playtime_tick_s": 1,
+  "group_chest_gems_label": "Group Chest",
+  "load_timeout_s": 5,
+  "load_fade_s": 0.3,
+  "load_display_order": 1000,
+  "load_text": "Loading...",
+  "load_text_px": 24,
+  "load_bg": [30, 30, 46],
+  "load_fg": [255, 255, 255],
+  "guide": {
+   "poll_s": 0.25,
+   "beam_width": 0.8,
+   "beam_ground_y": 0.3,
+   "beam_transparency": 0.2,
+   "arrive_studs": 4,
+   "texture": "",
+   "texture_length": 3,
+   "texture_speed": 2,
+   "color": [255, 200, 61],
+   "lane_entry": [0, 0, 0],
+   "shrine_names": ["SummonShrine", "UpgradeShrine", "Shrine", "SummonAltar"],
+   "shrine_fallback": [-25, 0, -4],
+   "plot_fallback": [-57, 0, -2]
+  }
  }
 }

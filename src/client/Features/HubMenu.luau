@@ -3,7 +3,12 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Economy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Economy"))
+local LAUNCH = Economy.launch
 
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
@@ -25,6 +30,68 @@ local HubMenu = {}
 local gui, menu, openWindow
 local entries = {}
 local registered = 0
+local plotsOpen = nil -- nil until the first gate pass, so the first pass never pops
+local BASE_PLOTS_FOLDER = "BasePlots" -- made by BasePlotsView
+
+local function countHeroes(state)
+	local n = 0
+	for _ in state.Heroes or {} do
+		n += 1
+	end
+	return n
+end
+
+-- Progressive unlock (launch.unlock names the rule per entry). Existing accounts meet every rule already.
+local RULES = {
+	bank = function(state)
+		return state.FirstBankDone == true
+	end,
+	ftue = function(state)
+		return (state.FtueStep or 0) >= LAUNCH.ftue_done_step
+	end,
+	heroes = function(state)
+		return countHeroes(state) >= LAUNCH.unlock_heroes or (state.ZoneCleared or 0) >= LAUNCH.unlock_zone
+	end,
+}
+
+local function isUnlocked(name)
+	local rule = LAUNCH.unlock[name]
+	return rule == nil or RULES[rule](ClientState.get())
+end
+
+local function gateEntry(name, entry, quiet)
+	local open = isUnlocked(name)
+	if open ~= entry.button.Visible then
+		entry.button.Visible = open
+		if open and not quiet then
+			Style.pop(entry.button)
+		end
+	end
+end
+
+-- Base plots are world parts made by BasePlotsView: hide their prompts, labels and slabs until unlocked.
+local function gatePlots()
+	local open = isUnlocked("BasePlots")
+	local folder = Workspace:FindFirstChild(BASE_PLOTS_FOLDER)
+	if open == plotsOpen or not folder then
+		return
+	end
+	for _, item in folder:GetDescendants() do
+		if item:IsA("ProximityPrompt") or item:IsA("BillboardGui") then
+			item.Enabled = open
+		elseif item:IsA("BasePart") then
+			item.Transparency = if open then 0 else 1
+		end
+	end
+	plotsOpen = open
+end
+
+local function gateAll()
+	for name, entry in entries do
+		gateEntry(name, entry, false)
+	end
+	gatePlots()
+end
 
 function HubMenu.label(parent, text, color, font)
 	local label = Instance.new("TextLabel")
@@ -368,13 +435,21 @@ function HubMenu.register(name, label, openFn)
 		{ Scale = Theme.ui.dotPulseScale }
 	)
 
-	entries[name] = { dot = dot, dotScale = dotScale, pulse = pulse }
+	entries[name] = { button = button, dot = dot, dotScale = dotScale, pulse = pulse }
+	gateEntry(name, entries[name], true)
 	button.Activated:Connect(function()
 		if HubMenu.inHub() then
 			GuiService.SelectedObject = nil
 			openFn()
 		end
 	end)
+end
+
+function HubMenu.setLabel(name, text)
+	local entry = entries[name]
+	if entry then
+		entry.button.Text = text
+	end
 end
 
 -- Red dot: only for something free to claim or look at (GDD 06).
@@ -394,6 +469,8 @@ end
 
 function HubMenu.start(_state)
 	ensureGui()
+	gatePlots()
+	ClientState.Changed:Connect(gateAll)
 	RunService.Heartbeat:Connect(function()
 		local inHub = HubMenu.inHub()
 		-- Menu buttons appear after the first bank (GDD 06 FTUE step 5).
