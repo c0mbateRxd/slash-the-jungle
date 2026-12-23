@@ -11,6 +11,7 @@ local Server = script.Parent
 local Telemetry = require(Server:WaitForChild("Telemetry"))
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local Lane = require(Server:WaitForChild("Lane"))
+local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("RemoteGuard"))
 
 local SLAM_COOLDOWN_S = Economy.slam_cooldown_s
 local SLAM_MULT = Economy.slam_mult
@@ -55,7 +56,7 @@ function Combat.slam(player, rawX)
 	if not isFiniteNumber(rawX) then
 		return
 	end
-	if Lane.isInMegaPod(player) or not Lane.isInLane(player) or Lane.getSpore(player) <= 0 then
+	if Lane.isFlying(player) or Lane.isInMegaPod(player) or not Lane.isInLane(player) or Lane.getSpore(player) <= 0 then
 		return
 	end
 
@@ -173,7 +174,7 @@ function Combat.selfTest()
 	assert(gRepeat == GEMS_BOSS_REPEAT and sRepeat == 0, "Combat.selfTest: repeat kill reward mismatch")
 end
 
-Remotes.get("Slam").OnServerEvent:Connect(Combat.slam)
+Remotes.get("Slam").OnServerEvent:Connect(RemoteGuard.wrap("Slam", { { t = "number" } }, Combat.slam))
 Lane.onBossKill:Connect(Combat.onBossKill)
 Players.PlayerRemoving:Connect(function(player)
 	lastSlamAt[player] = nil
