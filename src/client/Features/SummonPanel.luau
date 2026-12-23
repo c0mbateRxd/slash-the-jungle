@@ -2,7 +2,6 @@
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -18,14 +17,11 @@ local ClientState = require(Client:WaitForChild("ClientState"))
 local Theme = require(Client:WaitForChild("Theme"))
 local Style = require(Client:WaitForChild("Style"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
+local SummonReveal = require(script.Parent:WaitForChild("SummonReveal"))
 
 local LAYOUT = {
 	buttonColumnPx = 252,
 	buttonWidthPx = 122,
-	cardWidthPx = 116,
-	cardHeightPx = 96,
-	popFromScale = 0.6,
-	popS = 0.25,
 }
 local COUNTS = { 1, 10 }
 local CURRENCIES = {
@@ -154,38 +150,6 @@ local function summon(currency, count)
 	end)
 end
 
-local function addCard(parent, result, animate)
-	local hero = Heroes[result.heroId]
-	local row = Economy.odds[result.rarity]
-	if not hero or not row then
-		return
-	end
-	local lines = { hero.name, Strings.rarities[result.rarity] }
-	if result.shiny then
-		table.insert(lines, Strings.shiny)
-	end
-	if result.starUp then
-		table.insert(lines, "+1 ★")
-	elseif (result.overflowGems or 0) > 0 then
-		table.insert(lines, ("+%d %s"):format(result.overflowGems, Strings.gems))
-	end
-
-	local card = Instance.new("TextLabel")
-	Style.text(card, "body")
-	card.TextWrapped = true
-	card.Text = table.concat(lines, "\n")
-	card.Parent = parent
-	Style.card(card)
-	Style.stroke(card, Theme.colors.rarity[row[1]] or Style.colors.text)
-
-	if animate then
-		local scale = Instance.new("UIScale")
-		scale.Scale = LAYOUT.popFromScale
-		scale.Parent = card
-		TweenService:Create(scale, TweenInfo.new(LAYOUT.popS, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	end
-end
-
 local function showNextReveal()
 	local results = table.remove(revealQueue, 1)
 	if not results then
@@ -197,28 +161,8 @@ local function showNextReveal()
 		local state = ClientState.get()
 		local skipAll = (state.Passes and state.Passes.skip_anim) or GuiService.ReducedMotionEnabled
 		local skipBelow = (state.Settings and state.Settings.skipBelow) or Economy.skip_below_free_max
-
-		local gui = HubMenu.screenGui("SummonReveal", 3)
-		local frame = HubMenu.panel(gui)
-		local height = Theme.sizes.buyBtnHeightPx
-		local list = HubMenu.scroll(frame, UDim2.new(1, 0, 1, -(height + Theme.sizes.gapPx)))
-		list.UIListLayout:Destroy()
-		local grid = Instance.new("UIGridLayout")
-		grid.CellSize = UDim2.fromOffset(LAYOUT.cardWidthPx, LAYOUT.cardHeightPx)
-		grid.CellPadding = UDim2.fromOffset(Theme.sizes.gapPx, Theme.sizes.gapPx)
-		grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		grid.Parent = list
-		for _, result in results do
-			addCard(list, result, not skipAll and result.rarity >= skipBelow)
-		end
-
-		local ok = HubMenu.button(frame, "OK", Style.colors.primary, LAYOUT.buttonColumnPx, height)
-		ok.AnchorPoint = Vector2.new(0.5, 1)
-		ok.Position = UDim2.fromScale(0.5, 1)
-		ok.Activated:Connect(function()
-			gui:Destroy()
-			showNextReveal()
-		end)
+		SummonReveal.play(results, skipAll, skipBelow)
+		showNextReveal()
 	end)
 end
 

@@ -1,0 +1,512 @@
+-- Summon reveal ceremony (style contract 3-5): anticipation, tension, flash and burst, card. One overlay, built once.
+-- Honest escalation: every beat is coloured and timed by the ROLLED rarity only.
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
+local Heroes = require(Shared:WaitForChild("Config"):WaitForChild("Heroes"))
+local Strings = require(Shared:WaitForChild("Config"):WaitForChild("Strings"))
+
+local Client = script.Parent.Parent
+local Fx = require(Client:WaitForChild("Fx"))
+local Style = require(Client:WaitForChild("Style"))
+local Theme = require(Client:WaitForChild("Theme"))
+local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
+
+-- Beat lengths in seconds, indexed by rarity (Rare..Secret). Style contract 5.
+local TENSION_S = { 0.25, 0.5, 0.8, 1.0, 1.2 }
+local CUES = { "summon_rare", "summon_epic", "summon_legendary", "summon_mythic", "summon_secret" }
+local SECRET_COLOR = Color3.fromHex("#E9F6FF")
+local EPIC, LEGENDARY, MYTHIC, SECRET = 2, 3, 4, 5
+
+local L = {
+	anticipationS = 0.35,
+	dimTransparency = 0.35,
+	hitStopS = 0.08,
+	flashFadeS = 0.2,
+	secretFlashFadeS = 0.5,
+	burstS = 0.4,
+	ringS = 0.5,
+	ringDelayS = 0.12,
+	ringMaxPx = 520,
+	ringSmallPx = 260,
+	ringStrokePx = 6,
+	orbPx = 80,
+	orbStrokePx = 8,
+	orbPulse = 1.2,
+	orbPulseS = 0.15,
+	pillarWidthPx = 90,
+	rayCount = 6,
+	rayWidthPx = 14,
+	rayLengthPx = 640,
+	raySpinS = 12,
+	cardW = 0.4,
+	cardH = 0.78,
+	cardAspect = 0.8,
+	cardTint = 0.35,
+	popFromScale = 0.6,
+	popS = 0.25,
+	bounceS = 0.5,
+	flipS = 0.2,
+	flipStepS = 0.06,
+	gridW = 0.96,
+	gridH = 0.82,
+	gridCols = 5,
+	gridCellW = 0.19,
+	gridCellH = 0.46,
+	gridPad = 0.01,
+	artTop = 0.04,
+	artH = 0.42,
+	nameTop = 0.48,
+	nameH = 0.26,
+	infoTop = 0.76,
+	infoH = 0.2,
+	hintPx = 40,
+}
+
+local SummonReveal = {}
+
+local gui, dim, orb, orbScale, ringA, ringB, pillar, rays, flash, holder, hint, catcher
+local taps = 0
+local spin, pulse = nil, nil
+
+local function rarityColor(rarity)
+	local row = Economy.odds[rarity]
+	return row and Theme.colors.rarity[row[1]] or SECRET_COLOR
+end
+
+local function solid(parent, name, z)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = UDim2.fromScale(0.5, 0.5)
+	f.BorderSizePixel = 0
+	f.ZIndex = z
+	f.Visible = false
+	f.Parent = parent
+	return f
+end
+
+local function circle(parent, name, z)
+	local f = solid(parent, name, z)
+	f.BackgroundTransparency = 1
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = f
+	return f, Style.stroke(f, Style.colors.text, L.ringStrokePx)
+end
+
+local function build()
+	gui = HubMenu.screenGui("SummonReveal", 3)
+	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.Enabled = false
+
+	dim = solid(gui, "Dim", 1)
+	dim.Size = UDim2.fromScale(1, 1)
+	dim.BackgroundColor3 = Color3.new()
+	dim.Visible = true
+
+	pillar = solid(gui, "Pillar", 2)
+	pillar.Size = UDim2.new(0, L.pillarWidthPx, 1, 0)
+	local pillarGradient = Instance.new("UIGradient")
+	pillarGradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0.2),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	pillarGradient.Parent = pillar
+
+	rays = solid(gui, "Rays", 2)
+	rays.Size = UDim2.fromOffset(0, 0)
+	rays.BackgroundTransparency = 1
+	for i = 1, L.rayCount do
+		local ray = Instance.new("Frame")
+		ray.AnchorPoint = Vector2.new(0.5, 0.5)
+		ray.Position = UDim2.fromScale(0.5, 0.5)
+		ray.Size = UDim2.fromOffset(L.rayWidthPx, L.rayLengthPx)
+		ray.Rotation = (i - 1) * 180 / L.rayCount
+		ray.BorderSizePixel = 0
+		ray.BackgroundColor3 = Color3.new(1, 1, 1)
+		ray.Parent = rays
+		local gradient = Instance.new("UIGradient")
+		gradient.Rotation = 90
+		gradient.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.3),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		gradient.Parent = ray
+	end
+
+	orb = solid(gui, "Orb", 3)
+	orb.Size = UDim2.fromOffset(L.orbPx, L.orbPx)
+	local orbCorner = Instance.new("UICorner")
+	orbCorner.CornerRadius = UDim.new(0.5, 0)
+	orbCorner.Parent = orb
+	local orbStroke = Style.stroke(orb, Color3.new(1, 1, 1), L.orbStrokePx)
+	orbStroke.Transparency = 0.5
+	orbScale = Instance.new("UIScale")
+	orbScale.Parent = orb
+
+	ringA = circle(gui, "RingA", 4)
+	ringB = circle(gui, "RingB", 4)
+
+	holder = Instance.new("Frame")
+	holder.Name = "Holder"
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.ZIndex = 5
+	holder.Parent = gui
+
+	flash = solid(gui, "Flash", 6)
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.BackgroundColor3 = Color3.new(1, 1, 1)
+
+	hint = Instance.new("TextLabel")
+	hint.Name = "Hint"
+	hint.AnchorPoint = Vector2.new(0.5, 1)
+	hint.Position = UDim2.fromScale(0.5, 1)
+	hint.Size = UDim2.new(1, 0, 0, L.hintPx)
+	hint.BackgroundTransparency = 1
+	hint.Text = "Tap to continue"
+	hint.ZIndex = 7
+	hint.Visible = false
+	Style.text(hint, "muted")
+	hint.Parent = gui
+
+	catcher = Instance.new("TextButton")
+	catcher.Name = "Catcher"
+	catcher.BackgroundTransparency = 1
+	catcher.Text = ""
+	catcher.Size = UDim2.fromScale(1, 1)
+	catcher.ZIndex = 8
+	catcher.Parent = gui
+	catcher.Activated:Connect(function()
+		taps += 1
+	end)
+end
+
+local function tween(object, seconds, goal, style, direction)
+	local t = TweenService:Create(object, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out), goal)
+	t:Play()
+	return t
+end
+
+-- Waits up to seconds; returns true when the player tapped (skip) first.
+local function pause(seconds, base)
+	local elapsed = 0
+	while elapsed < seconds and taps == base do
+		elapsed += task.wait()
+	end
+	return taps ~= base
+end
+
+local function resetEffects()
+	if spin then
+		spin:Cancel()
+		spin = nil
+	end
+	if pulse then
+		pulse:Cancel()
+		pulse = nil
+	end
+	for _, f in { orb, ringA, ringB, pillar, rays, flash } do
+		f.Visible = false
+	end
+	dim.BackgroundTransparency = 1
+end
+
+local function clearCards()
+	for _, child in holder:GetChildren() do
+		child:Destroy()
+	end
+end
+
+local function ring(f, color, maxPx, delayS)
+	task.delay(delayS, function()
+		local stroke = f:FindFirstChildOfClass("UIStroke")
+		stroke.Color = color
+		stroke.Transparency = 0
+		f.Size = UDim2.fromOffset(L.orbPx, L.orbPx)
+		f.Visible = true
+		tween(f, L.ringS, { Size = UDim2.fromOffset(maxPx, maxPx) })
+		local fade = tween(stroke, L.ringS, { Transparency = 1 })
+		fade.Completed:Wait()
+		f.Visible = false
+	end)
+end
+
+local function burst(rarity, color, motion)
+	orb.Visible = false
+	if pulse then
+		pulse:Cancel()
+		pulse = nil
+	end
+	if rarity >= EPIC and motion then
+		flash.BackgroundTransparency = 0
+		flash.Visible = true
+		task.wait(L.hitStopS)
+		tween(flash, if rarity >= SECRET then L.secretFlashFadeS else L.flashFadeS, { BackgroundTransparency = 1 })
+	end
+	Fx.sound(CUES[rarity])
+	ring(ringA, color, if rarity >= EPIC then L.ringMaxPx else L.ringSmallPx, 0)
+	if rarity >= MYTHIC then
+		ring(ringB, color, L.ringMaxPx, L.ringDelayS)
+		Fx.impact("crit")
+	end
+	if rarity >= EPIC then
+		pillar.BackgroundColor3 = color
+		pillar.BackgroundTransparency = 0
+		pillar.Visible = true
+		tween(pillar, L.burstS, { BackgroundTransparency = 1 })
+	end
+	if rarity >= LEGENDARY then
+		for _, ray in rays:GetChildren() do
+			ray.BackgroundColor3 = color
+		end
+		rays.Visible = true
+		spin = TweenService:Create(rays, TweenInfo.new(L.raySpinS, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), { Rotation = 360 })
+		spin:Play()
+	end
+end
+
+-- Beats 1-3. A tap anywhere ends it early; the caller then shows the card.
+local function ceremony(rarity)
+	local color = rarityColor(rarity)
+	local base = taps
+	resetEffects()
+	tween(dim, L.anticipationS, { BackgroundTransparency = L.dimTransparency })
+	orb.BackgroundColor3 = color
+	orbScale.Scale = 0
+	orb.Visible = true
+	tween(orbScale, L.anticipationS, { Scale = 1 }, Enum.EasingStyle.Back)
+	Fx.sound("summon_charge")
+	if not pause(L.anticipationS, base) then
+		pulse = TweenService:Create(orbScale, TweenInfo.new(L.orbPulseS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, -1, true), { Scale = L.orbPulse })
+		pulse:Play()
+		if not pause(TENSION_S[rarity], base) then
+			burst(rarity, color, not GuiService.ReducedMotionEnabled)
+			pause(L.burstS, base)
+		end
+	end
+	orb.Visible = false
+	ringA.Visible = false
+	ringB.Visible = false
+	if pulse then
+		pulse:Cancel()
+		pulse = nil
+	end
+end
+
+local function previewRig(heroId)
+	local ok, rig = pcall(function()
+		local SquadView = require(script.Parent:WaitForChild("SquadView"))
+		return SquadView.previewRig and SquadView.previewRig(heroId)
+	end)
+	return if ok and typeof(rig) == "Instance" and rig:IsA("Model") then rig else nil
+end
+
+local function label(parent, text, top, height, color, font)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Position = UDim2.fromScale(0.04, top)
+	l.Size = UDim2.fromScale(0.92, height)
+	l.TextWrapped = true
+	l.Text = text
+	Style.text(l, "body")
+	l.TextColor3 = color
+	l.Font = font
+	l.Parent = parent
+	return l
+end
+
+local function addArt(card, result, color)
+	local art = Instance.new("Frame")
+	art.BackgroundTransparency = 1
+	art.Position = UDim2.fromScale(0.04, L.artTop)
+	art.Size = UDim2.fromScale(0.92, L.artH)
+	art.Parent = card
+	local rig = previewRig(result.heroId)
+	if not rig then
+		local emblem = Instance.new("TextLabel")
+		emblem.Size = UDim2.fromScale(1, 1)
+		emblem.BackgroundTransparency = 1
+		emblem.Text = "◆"
+		emblem.TextScaled = true
+		emblem.Font = Theme.fonts.title
+		emblem.TextColor3 = color
+		emblem.Parent = art
+		return
+	end
+	local view = Instance.new("ViewportFrame")
+	view.BackgroundTransparency = 1
+	view.Size = UDim2.fromScale(1, 1)
+	view.Parent = art
+	rig.Parent = view
+	local cam = Instance.new("Camera")
+	local center, size = rig:GetBoundingBox()
+	cam.CFrame = CFrame.lookAt(center.Position + Vector3.new(0, 0, size.Magnitude), center.Position)
+	cam.Parent = view
+	view.CurrentCamera = cam
+end
+
+-- A rarity-stroked card with art, hero name, rarity + stars and the NEW / +1 ★ tag.
+local function buildCard(parent, result)
+	local hero = Heroes[result.heroId]
+	if not hero or not Economy.odds[result.rarity] then
+		return nil
+	end
+	local color = rarityColor(result.rarity)
+	local card = Instance.new("Frame")
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.5)
+	card.Size = UDim2.fromScale(1, 1)
+	card.ClipsDescendants = true
+	card.Parent = parent
+	Style.card(card)
+	Style.stroke(card, color)
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Color = ColorSequence.new(Style.colors.card:Lerp(color, L.cardTint), Style.colors.card)
+	gradient.Parent = card
+
+	local tag = if result.starUp
+		then "+1 ★"
+		elseif (result.overflowGems or 0) > 0 then ("+%d %s"):format(result.overflowGems, Strings.gems)
+		else "NEW"
+	addArt(card, result, color)
+	label(card, hero.name .. (if result.shiny then " · " .. Strings.shiny else ""), L.nameTop, L.nameH, Style.colors.text, Theme.fonts.title)
+	label(
+		card,
+		("%s %s · %s"):format(Strings.rarities[result.rarity], string.rep("★", result.rarity), tag),
+		L.infoTop,
+		L.infoH,
+		color,
+		Theme.fonts.body
+	)
+	return card
+end
+
+local function showSingle(result, animate)
+	clearCards()
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.fromScale(L.cardW, L.cardH)
+	frame.BackgroundTransparency = 1
+	frame.Parent = holder
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = L.cardAspect
+	aspect.Parent = frame
+	local card = buildCard(frame, result)
+	if card and animate then
+		local scale = Instance.new("UIScale")
+		scale.Scale = L.popFromScale
+		scale.Parent = card
+		tween(scale, L.bounceS, { Scale = 1 }, Enum.EasingStyle.Elastic)
+	end
+end
+
+local function waitTap()
+	hint.Visible = true
+	local base = taps
+	while taps == base do
+		task.wait()
+	end
+	hint.Visible = false
+end
+
+-- Plays one hero as ceremony (when animate) then its card; returns after a tap.
+local function spotlight(result, animate)
+	clearCards()
+	if animate then
+		ceremony(result.rarity)
+	end
+	showSingle(result, animate)
+	waitTap()
+	resetEffects()
+end
+
+local function showGrid(results, animate)
+	clearCards()
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.fromScale(L.gridW, L.gridH)
+	frame.BackgroundTransparency = 1
+	frame.Parent = holder
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromScale(L.gridCellW, L.gridCellH)
+	grid.CellPadding = UDim2.fromScale(L.gridPad, L.gridPad)
+	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	grid.VerticalAlignment = Enum.VerticalAlignment.Center
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = frame
+
+	local base = taps
+	local skipped = not animate
+	for i, result in results do
+		local cell = Instance.new("Frame")
+		cell.BackgroundTransparency = 1
+		cell.LayoutOrder = i
+		cell.Parent = frame
+		local card = buildCard(cell, result)
+		if card and not skipped then
+			card.Size = UDim2.fromScale(0, 1)
+			tween(card, L.flipS, { Size = UDim2.fromScale(1, 1) }, Enum.EasingStyle.Back)
+			skipped = pause(L.flipStepS, base)
+		end
+	end
+end
+
+-- results: SummonResult list. skipAll: Skip Animations pass or reduced motion. skipBelow: lowest rarity that gets a ceremony.
+-- Yields until the player has seen everything.
+function SummonReveal.play(results, skipAll, skipBelow)
+	if not gui then
+		build()
+	end
+	gui.Enabled = true
+	resetEffects()
+	if #results == 1 then
+		spotlight(results[1], not skipAll and results[1].rarity >= skipBelow)
+	else
+		dim.BackgroundTransparency = L.dimTransparency
+		showGrid(results, not skipAll)
+		waitTap()
+		local spotted = false
+		for _, result in results do
+			if not skipAll and result.rarity >= math.max(EPIC, skipBelow) then
+				spotlight(result, true)
+				spotted = true
+			end
+		end
+		if spotted then
+			dim.BackgroundTransparency = L.dimTransparency
+			showGrid(results, false)
+			waitTap()
+		end
+	end
+	resetEffects()
+	clearCards()
+	gui.Enabled = false
+end
+
+function SummonReveal.selfTest()
+	assert(#TENSION_S == #Economy.odds and #CUES == #Economy.odds, "SummonReveal: one beat length and cue per rarity")
+	for i = 2, #TENSION_S do
+		assert(TENSION_S[i] > TENSION_S[i - 1], "SummonReveal: tension grows with rarity")
+	end
+	assert(rarityColor(SECRET) == SECRET_COLOR and rarityColor(1) == Theme.colors.rarity.Rare, "SummonReveal: rarity colours")
+end
+
+function SummonReveal.start(_state)
+	if RunService:IsStudio() then
+		SummonReveal.selfTest()
+	end
+end
+
+return SummonReveal

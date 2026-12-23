@@ -611,7 +611,8 @@ local function completeBank(player, state, profile, reason, amountOverride)
 
 	PlayerData.pushState(player, patch)
 
-	if amount > 0 or reason == "recall" or reason == "out_of_spore" then
+	-- A walk-in bank leaves the player where they stand: teleporting them felt like a glitch (owner report 2026-12-23).
+	if reason == "recall" or reason == "out_of_spore" then
 		teleportToHub(state, now)
 	end
 
