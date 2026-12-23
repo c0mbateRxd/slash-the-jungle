@@ -81,7 +81,7 @@
    "weights": [50, 30, 14, 5, 1],
    "ranges": [[2, 5], [5, 10], [10, 18], [18, 30], [30, 50]]
   },
-  "cost": { "fox": 100, "cat": 150, "panda": 200, "tiger": 300, "wolf": 400, "bunny": 500 }
+  "cost": { "fox": 100, "cat": 150, "panda": 200, "tiger": 300, "penguin": 400, "bunny": 500 }
  },
  "odds": [
   [

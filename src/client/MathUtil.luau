@@ -40,7 +40,7 @@ function MathUtil.selfTest()
 	end
 	assert(math.abs(a - b) < 1e-6, "MathUtil.selfTest: damp depends on frame rate")
 	local v3 = MathUtil.dampVector3(Vector3.zero, Vector3.new(10, 0, 0), 8, 1 / 60)
-	assert(math.abs(v3.X - MathUtil.damp(0, 10, 8, 1 / 60)) < 1e-9, "MathUtil.selfTest: Vector3 damp differs from number damp")
+	assert(math.abs(v3.X - MathUtil.damp(0, 10, 8, 1 / 60)) < 1e-4, "MathUtil.selfTest: Vector3 (float32) damp differs from number damp")
 
 	local x, v = 0, 0
 	for _ = 1, 600 do

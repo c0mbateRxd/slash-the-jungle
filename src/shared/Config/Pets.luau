@@ -12,10 +12,10 @@ Pets.items = {
 	cat = { id = "cat", name = "Lucky Neko", model = "Cat", kind = "luck", archetype = "fortune", cost = P.cost.cat },
 	panda = { id = "panda", name = "Pan-Pan Breath", model = "Panda", kind = "spore", archetype = "endurance", cost = P.cost.panda },
 	tiger = { id = "tiger", name = "Tora Fang", model = "Tiger", kind = "damage", archetype = "ferocity", cost = P.cost.tiger },
-	wolf = { id = "wolf", name = "Reaper Wolf", model = "Wolf", kind = "damage", archetype = "slayer", cost = P.cost.wolf },
-	bunny = { id = "bunny", name = "Zippy Bunny", model = "Bunny", kind = "swing", archetype = "haste", cost = P.cost.bunny },
+	penguin = { id = "penguin", name = "Grim Pengu", model = "Penguin", kind = "damage", archetype = "slayer", cost = P.cost.penguin },
+	bunny = { id = "bunny", name = "Zippy Bunny", model = "Rabbit", kind = "swing", archetype = "haste", cost = P.cost.bunny },
 }
-Pets.order = { "fox", "cat", "panda", "tiger", "wolf", "bunny" }
+Pets.order = { "fox", "cat", "panda", "tiger", "penguin", "bunny" }
 
 -- Probability of each tier, summing to 1. Luck multiplies the weights of tiers from luck_from_tier up,
 -- the same way SummonOdds.odds does for rarities (cap shared with summons).
