@@ -118,6 +118,9 @@ Theme.world = {
 	-- The 3D hills, peaks and rear cliff rocks sit in front of the backdrop, so they take less than depthBlend near.
 	hillBlend = 0.08,
 	peakBlend = 0.12,
+	-- Rounded silhouettes (ellipsoids): depth in z, width as a multiple of the slot so neighbours merge.
+	backdropDome = { depth = 8, overlap = 1.4 },
+	peakDome = { depth = 6, width = 1.6 },
 	sinkStuds = 0.65, -- trunks, rocks, ferns, pillars and posts reach this far into the ground (0.5 to 1)
 	-- Tuft and pebble at tree and rock bases.
 	skirtPerBase = 2,

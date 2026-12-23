@@ -54,9 +54,8 @@ local LOOK = {
 		top = Theme.world.backdropTops,
 		blocks = { hub = Theme.world.backdropBlocks.hub, zone = Theme.world.backdropBlocks.zone },
 		sparseBlocks = { 10, 8, 7 },
-		materials = { Enum.Material.Grass, Enum.Material.Grass, Enum.Material.Slate },
+		materials = { Enum.Material.Grass, Enum.Material.Grass, Enum.Material.Rock },
 		bottomY = -12,
-		thickness = 1,
 		gap = 0.35, -- no two parts share a face, not even at zone borders
 		zStagger = Theme.world.backdropZStagger,
 		hedge = { height = 3.4, depth = 4.4, y = 0.3, front = 2.2 }, -- low row in front of each layer base
@@ -193,6 +192,15 @@ local function ball(parent, name, diameter, position, color, material)
 		material,
 		Enum.PartType.Ball
 	)
+end
+
+-- A part drawn as an ellipsoid filling its Size (Ball parts cannot be stretched).
+local function dome(parent, name, size, position, color, material)
+	local part = makePart(parent, name, size, CFrame.new(position), color, material)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	return part
 end
 
 -- Saved meshes (trees, bushes) arrive with their own flags: make them matte, shadowless and untouchable.
@@ -498,7 +506,7 @@ local function alongCount(startX, endX, step)
 	return n
 end
 
--- One call builds the 3 layers across startX..endX: staggered blocks plus a low hedge in front of each base.
+-- One call builds the 3 layers across startX..endX: staggered round-top mounds plus a low hedge in front of each base.
 local function buildBackdrop(parent, tag, startX, endX, blockCounts, callIndex, rng)
 	local b = LOOK.backdrop
 	local zStagger = callIndex * b.zStagger
@@ -520,11 +528,12 @@ local function buildBackdrop(parent, tag, startX, endX, blockCounts, callIndex, 
 			local width = usable * weights[k] / total
 			local topY = if k % 2 == 1 then rng:NextNumber(range[1], midTop) else rng:NextNumber(midTop, range[2])
 			local x = cursor + width * 0.5
-			makePart(
+			local d = Theme.world.backdropDome
+			dome(
 				parent,
 				("%s_Backdrop_%d_%d"):format(tag, layer, k),
-				Vector3.new(width, topY - b.bottomY, b.thickness),
-				CFrame.new(x, (topY + b.bottomY) * 0.5, z),
+				Vector3.new(width * d.overlap, (topY - b.bottomY) * 2, d.depth),
+				Vector3.new(x, b.bottomY, z), -- centred below ground: only the round top shows
 				backdropPalette(x)[layer],
 				b.materials[layer]
 			)
@@ -655,16 +664,17 @@ local function buildLayers(parent, startX, endX, factor, rng, skirtRng)
 		ball(parent, "Hill", d, pos, hazed(tone("hill", x), x, Theme.world.hillBlend), Enum.Material.Grass)
 	end)
 
-	-- Half-buried diamonds read as mountain silhouettes; alternate depths and shades so faces never coincide.
+	-- Half-buried ellipsoids read as round-top mountains; alternate depths and shades so faces never coincide.
 	along(startX, endX, peak.step * factor, rng, function(x, i)
 		local side = between(rng, peak.side)
-		makePart(
+		local d = Theme.world.peakDome
+		dome(
 			parent,
 			"Peak",
-			Vector3.new(side, side, 2),
-			CFrame.new(x, between(rng, peak.y), peak.z - (i % 3) * 3) * CFrame.Angles(0, 0, math.pi / 4),
+			Vector3.new(side * d.width, side * math.sqrt(2), d.depth), -- same summit height as the old diamond
+			Vector3.new(x, between(rng, peak.y), peak.z - (i % 3) * 3),
 			hazed(tone("peak", x):Lerp(tone("hill", x), (i % 2) * peak.fade), x, Theme.world.peakBlend),
-			Enum.Material.Slate
+			Enum.Material.Grass
 		)
 	end)
 end
