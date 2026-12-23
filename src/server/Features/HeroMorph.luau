@@ -131,6 +131,11 @@ local function addParts(character, template, head)
 		if not source:IsA("BasePart") or source == head or (source.Parent == template and R15_PART[source.Name]) then
 			continue
 		end
+		-- The template's own sword/sheath would hang off the hip; the player holds BladeVisual's weapon instead.
+		local lowerName = source.Name:lower()
+		if lowerName:find("sword") or lowerName:find("katana") or lowerName:find("blade") or lowerName:find("sheath") then
+			continue
+		end
 		local limbName = owners[source] or "Head" -- the few unjointed parts are all hair
 		local from = if limbName == "Head" then head else template:FindFirstChild(limbName)
 		local to = character:FindFirstChild(R15_PART[limbName])
@@ -207,6 +212,29 @@ function HeroMorph.dress(character, template)
 	end
 	bodyColorsOf(template, head).Parent = character
 	addParts(character, template, head)
+	-- Roblox's default R15 head is a dynamic head that ignores face Decals: show the template's classic head over it.
+	if head and characterHead and characterHead:IsA("BasePart") then
+		local classic = head:Clone()
+		classic.Name = "HeroHead"
+		for _, item in classic:GetChildren() do
+			if not (item:IsA("Decal") or item:IsA("DataModelMesh")) then
+				item:Destroy()
+			end
+		end
+		classic.Anchored = false
+		classic.Massless = true
+		classic.CanCollide = false
+		classic.CanTouch = false
+		classic.CanQuery = false
+		classic.CastShadow = false
+		classic.CFrame = characterHead.CFrame
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = characterHead, classic
+		weld.Parent = classic
+		CollectionService:AddTag(classic, PART_TAG)
+		classic.Parent = character
+		characterHead.Transparency = 1
+	end
 end
 
 local function lock(character, humanoid)

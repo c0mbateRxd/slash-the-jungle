@@ -4,6 +4,8 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
@@ -111,7 +113,14 @@ function PlayerData.start(player)
 	sessionIds[player] = sessionId
 	Telemetry.setSessionId(player, sessionId)
 
-	local profile = Store:StartSessionAsync("u_" .. tostring(player.UserId), {
+	local key = "u_" .. tostring(player.UserId)
+	-- Studio-only fresh save for playthrough tests: ServerStorage attribute StudioProfileSuffix picks a separate key,
+	-- so the real save is never touched. Published servers ignore it.
+	local suffix = if RunService:IsStudio() then ServerStorage:GetAttribute("StudioProfileSuffix") else nil
+	if type(suffix) == "string" and suffix ~= "" then
+		key ..= "_" .. suffix
+	end
+	local profile = Store:StartSessionAsync(key, {
 		Cancel = function()
 			return player.Parent ~= Players
 		end,

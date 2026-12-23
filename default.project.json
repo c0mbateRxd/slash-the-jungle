@@ -193,7 +193,7 @@
       "Server": { "$path": "src/server" }
     },
     "StarterPlayer": {
-      "$properties": { "CharacterUseJumpPower": false },
+      "$properties": { "CharacterUseJumpPower": false, "LoadCharacterAppearance": false },
       "StarterPlayerScripts": {
         "Client": { "$path": "src/client" }
       }
