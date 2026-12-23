@@ -599,5 +599,14 @@
   "max_viewport": 16384,
   "max_memory_mb": 65536,
   "max_string_len": 64
+ },
+ "launch": {
+  "admin_user_ids": [],
+  "tag_dev": "#FF4D4D",
+  "tag_vip": "#FFC83D",
+  "tag_rebirth": "#B07CFF",
+  "announce_mythic": "#EF4444",
+  "announce_secret": "#FF4FD8",
+  "announce_min_rarity": 4
  }
 }
