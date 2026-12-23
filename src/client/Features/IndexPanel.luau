@@ -11,21 +11,26 @@ local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Theme = require(Client:WaitForChild("Theme"))
 local Style = require(Client:WaitForChild("Style"))
+local HeroRig = require(Client:WaitForChild("HeroRig"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 
 local LAYOUT = {
-	cellWidthPx = 112,
-	cellHeightPx = 140,
-	headPx = 28,
-	bodyWidthPx = 44,
-	bodyHeightPx = 24,
+	cellWidthPx = 136,
+	cellHeightPx = 232,
+	viewHeightPx = 104,
+	nameLines = 2,
+	ultimateLines = 2,
+	silhouette = "#0C1710", -- unowned heroes: same model, one flat colour
 }
+-- Camera for hero previews: 3/4 view from the front (-Z), a little above, framing the whole body.
+local VIEW = { yawDeg = 35, pitchRatio = 0.15, distanceRatio = 0.95 }
 local SEEN_BATCH = Economy.limits.mark_seen_max
 local SEEN_GAP_S = 2 / Economy.limits.mark_seen_per_s -- half the allowed rate, so jitter never trips it
 
 local IndexPanel = {}
 
 local window
+local cardViews -- set after IndexPanel.newViews is defined
 
 -- heroId -> { shiny, stars } over every owned copy.
 local function owned(state)
@@ -62,18 +67,88 @@ local function markSeen()
 	end)
 end
 
-local function block(parent, y, width, height, color, round)
-	local frame = Instance.new("Frame")
-	frame.AnchorPoint = Vector2.new(0.5, 0)
-	frame.Position = UDim2.new(0.5, 0, 0, y)
-	frame.Size = UDim2.fromOffset(width, height)
-	frame.BackgroundColor3 = color
-	frame.BorderSizePixel = 0
-	frame.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(round, 0)
-	corner.Parent = frame
-	return frame
+-- Joints only resolve inside Workspace, so write each part's world CFrame by hand.
+local function place(model)
+	local joints = {}
+	for _, joint in model:GetDescendants() do
+		if joint:IsA("JointInstance") then
+			joints[joint.Part1] = joint
+		end
+	end
+	local worlds = { [model.PrimaryPart] = model.PrimaryPart.CFrame }
+	local function world(part)
+		if not worlds[part] then
+			local joint = joints[part]
+			worlds[part] = world(joint.Part0) * joint.C0 * joint.C1:Inverse()
+		end
+		return worlds[part]
+	end
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CFrame = world(part)
+			part.Anchored = true
+		end
+	end
+end
+
+local function buildView(heroId, silhouette)
+	local rig = HeroRig.build(heroId)
+	if silhouette then
+		for _, part in rig.model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Color = Color3.fromHex(LAYOUT.silhouette)
+				part.Material = Enum.Material.SmoothPlastic
+			end
+		end
+		rig.shadow.Transparency = 1
+		rig.rim.Transparency = 1
+	end
+	place(rig.model)
+
+	local view = Instance.new("ViewportFrame")
+	view.BackgroundTransparency = 1
+	view.Size = UDim2.fromScale(1, 1)
+	rig.model.Parent = view
+	local center, size = rig.model:GetBoundingBox()
+	local yaw = math.rad(VIEW.yawDeg)
+	local direction = Vector3.new(math.sin(yaw), VIEW.pitchRatio, -math.cos(yaw)).Unit
+	local camera = Instance.new("Camera")
+	camera.CFrame = CFrame.lookAt(center.Position + direction * size.Y * VIEW.distanceRatio, center.Position)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	return view
+end
+
+-- Each panel owns one views set; rigs are built once per hero and re-parented on every rebuild.
+function IndexPanel.newViews()
+	return { pool = {}, used = {} }
+end
+cardViews = IndexPanel.newViews()
+
+-- Call before clearing the panel body, so the cached views are not destroyed with it.
+function IndexPanel.releaseViews(views)
+	for _, list in views.pool do
+		for _, view in list do
+			view.Parent = nil
+		end
+	end
+	table.clear(views.used)
+end
+
+-- A ViewportFrame (transparent, fills `parent`) showing one HeroRig posed toward its own Camera.
+function IndexPanel.heroView(parent, heroId, silhouette, views)
+	local key = if silhouette then heroId .. "#" else heroId
+	local list = views.pool[key] or {}
+	views.pool[key] = list
+	local n = (views.used[key] or 0) + 1
+	views.used[key] = n
+	local view = list[n]
+	if not view then
+		view = buildView(heroId, silhouette)
+		list[n] = view
+	end
+	view.Parent = parent
+	return view
 end
 
 local function text(parent, value, y, lines, color)
@@ -84,22 +159,26 @@ local function text(parent, value, y, lines, color)
 	label.TextXAlignment = Enum.TextXAlignment.Center
 end
 
-local function addCard(grid, hero, info, order)
+local function addCard(grid, heroId, info, order)
+	local hero = Heroes[heroId]
 	local card = Instance.new("Frame")
 	card.LayoutOrder = order
 	card.Parent = grid
-	Style.card(card)
 	local rarityColor = Theme.colors.rarity[Economy.odds[hero.rarity][1]] or Style.colors.text
-	Style.stroke(card, rarityColor)
+	Style.card(card, nil, rarityColor)
 
-	local skin = if info then Color3.fromHex(hero.palette.skin) else Style.colors.track
-	local shirt = if info then Color3.fromHex(hero.palette.primary) else Style.colors.track
-	block(card, Theme.sizes.paddingPx, LAYOUT.headPx, LAYOUT.headPx, skin, 0.5)
-	block(card, Theme.sizes.paddingPx + LAYOUT.headPx, LAYOUT.bodyWidthPx, LAYOUT.bodyHeightPx, shirt, 0.2)
+	local pad = Theme.sizes.paddingPx
+	local view = IndexPanel.heroView(card, heroId, info == nil, cardViews)
+	view.Position = UDim2.fromOffset(0, pad)
+	view.Size = UDim2.new(1, 0, 0, LAYOUT.viewHeightPx)
 
-	local y = Theme.sizes.paddingPx + LAYOUT.headPx + LAYOUT.bodyHeightPx
-	text(card, if info then hero.name else "???", y, 2, Style.colors.text)
-	y += 2 * Theme.sizes.titleTextPx
+	local y = pad + LAYOUT.viewHeightPx
+	text(card, if info then hero.name else "???", y, LAYOUT.nameLines, Style.colors.text)
+	y += LAYOUT.nameLines * Theme.sizes.titleTextPx
+	if info then
+		text(card, Strings.ultimates[heroId] or "Ultimate", y, LAYOUT.ultimateLines, Style.colors.mutedText)
+	end
+	y += LAYOUT.ultimateLines * Theme.sizes.titleTextPx
 	text(card, Strings.rarities[hero.rarity], y, 1, rarityColor)
 	if info then
 		local badges = {}
@@ -117,6 +196,7 @@ local function render()
 	if not window.isOpen() then
 		return
 	end
+	IndexPanel.releaseViews(cardViews)
 	HubMenu.clear(window.body)
 	local have = owned(ClientState.get())
 
@@ -141,7 +221,7 @@ local function render()
 		return a < b
 	end)
 	for order, id in ids do
-		addCard(grid, Heroes[id], have[id], order)
+		addCard(grid, id, have[id], order)
 	end
 	window.heading.Text = ("Index %d/%d"):format(count, total)
 end

@@ -16,9 +16,12 @@ local Theme = require(Client:WaitForChild("Theme"))
 local Style = require(Client:WaitForChild("Style"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 local SummonPanel = require(script.Parent:WaitForChild("SummonPanel"))
+local IndexPanel = require(script.Parent:WaitForChild("IndexPanel"))
 
 local LAYOUT = {
 	sideButtonPx = 76,
+	rowPx = 76, -- hero row: preview square on the left, three lines of text
+	thumbPx = 76,
 	traitColumnPx = 252,
 	retryS = 2, -- a trait button comes back if the server has not changed anything by then
 }
@@ -28,6 +31,7 @@ local WATCHED = { "Heroes", "Squad", "PendingTrait", "TraitScrolls", "Pity", "Pa
 local SquadPanel = {}
 
 local window
+local views = IndexPanel.newViews()
 local traitUid = nil -- nil = hero list, else the trait screen for that hero
 
 -- Owned heroes this client knows, strongest first then lowest uid (the Dojo's order, GDD 03).
@@ -150,29 +154,37 @@ local function renderList(state, owned)
 
 		local frame = Instance.new("Frame")
 		frame.BackgroundTransparency = 1
-		frame.Size = UDim2.new(1, 0, 0, Theme.sizes.recallSizePx)
+		frame.Size = UDim2.new(1, 0, 0, LAYOUT.rowPx)
 		frame.LayoutOrder = order
 		frame.Parent = list
 
+		local thumb = Instance.new("Frame")
+		thumb.Size = UDim2.fromOffset(LAYOUT.thumbPx, LAYOUT.rowPx)
+		thumb.Parent = frame
+		Style.card(thumb, nil, Theme.colors.rarity[Economy.odds[row.rarity][1]] or Style.colors.text)
+		IndexPanel.heroView(thumb, row.heroId, false, views)
+
 		local equip = HubMenu.button(
 			frame,
-			("%s\n%s · +%d%% · %s"):format(
+			("%s\n%s\n%s · +%d%% · %s"):format(
 				describe(row),
+				Strings.ultimates[row.heroId] or "Ultimate",
 				tag,
 				math.floor(row.bonus * 100 + 0.5),
 				traitName(row.trait)
 			),
 			if slot then Style.colors.primary else Style.colors.card,
 			0,
-			Theme.sizes.recallSizePx
+			LAYOUT.rowPx
 		)
-		equip.Size = UDim2.new(1, -2 * (side + gap), 1, 0)
+		equip.Position = UDim2.fromOffset(LAYOUT.thumbPx + gap, 0)
+		equip.Size = UDim2.new(1, -(2 * (side + gap) + LAYOUT.thumbPx + gap), 1, 0)
 		equip.Font = Theme.fonts.body
 		equip.Activated:Connect(function()
 			Remotes.get("SetSquad"):FireServer(SquadPanel.toggle(squad, row.uid, size, bonusOf))
 		end)
 
-		local lead = HubMenu.button(frame, "Make lead", Style.colors.secondary, side, Theme.sizes.recallSizePx)
+		local lead = HubMenu.button(frame, "Make lead", Style.colors.secondary, side, LAYOUT.rowPx)
 		lead.Position = UDim2.new(1, -(2 * side + gap), 0, 0)
 		lead.Visible = slot ~= nil and slot > 1
 		lead.Activated:Connect(function()
@@ -182,7 +194,7 @@ local function renderList(state, owned)
 			Remotes.get("SetSquad"):FireServer(uids)
 		end)
 
-		local trait = HubMenu.button(frame, "Trait", Style.colors.secondary, side, Theme.sizes.recallSizePx)
+		local trait = HubMenu.button(frame, "Trait", Style.colors.secondary, side, LAYOUT.rowPx)
 		trait.Position = UDim2.new(1, -side, 0, 0)
 		trait.Activated:Connect(function()
 			traitUid = row.uid
@@ -273,6 +285,7 @@ function render()
 	-- Keep the list where the player scrolled it.
 	local previous = window.body:FindFirstChildOfClass("ScrollingFrame")
 	local scrolled = if previous and traitUid == nil then previous.CanvasPosition else Vector2.zero
+	IndexPanel.releaseViews(views)
 	HubMenu.clear(window.body)
 
 	local state = ClientState.get()
@@ -294,6 +307,7 @@ end
 local function open(uid)
 	traitUid = uid
 	window.open()
+	IndexPanel.releaseViews(views)
 	HubMenu.clear(window.body)
 	render()
 end
