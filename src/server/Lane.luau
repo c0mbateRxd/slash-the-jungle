@@ -77,6 +77,7 @@ local POD_FIRST_M = Economy.pods.first_m
 local POD_SPACING_M = Economy.pods.spacing_m
 local POD_REACH_M = Economy.units.pod_reach_m
 local POD_CONFIRM_S = Economy.units.pod_confirm_s
+local DASH_GRACE_S = Economy.dash_grace_s
 local POD_GEMS_BASE = Economy.pods.gems_base
 local POD_GEMS_PER_20M = Economy.pods.gems_per_20m
 local POD_GEMS_MAX = Economy.pods.gems_max
@@ -547,11 +548,23 @@ local function resetLaneRun(state, profile, now)
 	state.nextWaveWarnAt = 0
 	state.lastAirborne = 0
 	state.dashGraceUntil = 0
+	state.fieldUntil = 0
 	state.bossHp = 0
 	state.weakStartUtc = 0
 	state.lastWeakWindow = -1
 	state.spore = getSporeCap(profile)
 	state.lastDeltaFlush = now
+end
+
+-- Dash (GDD 02): hits each column j from the start in order and stops at the front edge (j - 1) of the first
+-- survivor, never behind the start; hit(j) returns true when column j is dead afterwards.
+local function dashStopX(startX, targetX, hit)
+	for j = math.floor(startX) + 1, math.ceil(targetX) do
+		if not hit(j) then
+			return math.max(startX, j - 1)
+		end
+	end
+	return targetX
 end
 
 local function teleport(state, now, xM, z)
@@ -1184,6 +1197,43 @@ function Lane.damageColumns(player, firstCol, lastCol, dmg, isCrit)
 	end
 end
 
+-- Ultimate field (GDD 02): the caster's multiplier for `seconds`; a recast restarts it, no stacking.
+function Lane.setField(player, fieldMult, seconds)
+	local state = playerStates[player]
+	if not state or not state.inLane then
+		return
+	end
+	state.fieldMult = fieldMult
+	state.fieldUntil = getNow() + seconds
+end
+
+-- Ultimate dash (GDD 02): moves serverX and the character up to moveM forward through the columns it kills.
+function Lane.dash(player, moveM, dmg)
+	local state = playerStates[player]
+	local profile = PlayerData.get(player)
+	if not state or not profile or not state.inLane or state.spore <= 0 then
+		return
+	end
+	local now = getNow()
+	local zonesCleared = profile.Data.ZoneCleared or 0
+	local maxCol = getBossWallX(zonesCleared)
+	local startX = state.serverX
+	local targetX = math.min(startX + moveM, maxCol)
+	local stopX = dashStopX(startX, targetX, function(col)
+		if isColumnAlive(state, col, now) then
+			Lane.damageColumns(player, col, col, dmg, false)
+		end
+		return not isColumnAlive(state, col, now)
+	end)
+	if stopX >= maxCol and zonesCleared < MAX_ZONES then
+		Lane.damageBoss(player, dmg, { useCutWidth = true })
+	end
+	if stopX > startX then
+		teleport(state, now, stopX, 0)
+	end
+	state.dashGraceUntil = now + DASH_GRACE_S
+end
+
 -- True on the first Slam of an open weak-point window; also returns the window to remember.
 function Lane.weakHit(weakStartUtc, now, lastWindow)
 	local elapsed = math.max(0, now - weakStartUtc)
@@ -1294,7 +1344,7 @@ function Lane.onCutBatch(player, frontIndices)
 		zonesCleared = zonesCleared,
 		squad = getSquadHeroes(profile),
 		rebirths = profile.Data.Rebirths or 0,
-		fieldMult = 1,
+		fieldMult = if now < (state.fieldUntil or 0) then state.fieldMult else 1,
 		petDamage = Pets.buffs(profile).damage,
 	})
 	local yieldMult = LiveOps.current().yieldMult * (1 + Pets.buffs(profile).amber)
@@ -1674,6 +1724,16 @@ local function onHeartbeat(dt)
 end
 
 function Lane.selfTest()
+	local alive = { [13] = true }
+	assert(dashStopX(10.4, 20.4, function(j)
+		return not alive[j]
+	end) == 12, "dash stops at the front edge of the first survivor")
+	assert(dashStopX(10.4, 20.4, function()
+		return true
+	end) == 20.4, "dash runs its full distance through dead columns")
+	assert(dashStopX(10.4, 20.4, function()
+		return false
+	end) == 10.4, "dash never moves behind its start")
 	-- Token bucket refill and 2 s capacity cap.
 	local bucket = { tokens = 0, lastRefill = 100 }
 	assert(not consumeTokenFromBucket(bucket, 2, BUCKET_S, 100), "empty bucket must reject")

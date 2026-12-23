@@ -94,11 +94,21 @@ local function onUltimate(player)
 	player:SetAttribute("UltimateCastAt", now)
 
 	local template = Economy.ultimate.templates[hero.template]
+	local rarity = owned.rarity or hero.rarity
+	-- Dash and field used to spend the charge and do nothing (playtest 2026-12-23).
+	if hero.template == "field" then
+		local rarityMult = Economy.ultimate.rarity_mult[rarity] or 1
+		Lane.setField(player, template.damage_mult_plus_rarity + rarityMult, template.seconds)
+		return
+	end
+	local dmg = Formulas.ultimateDamage(hero.template, rarity, Lane.computeSwingDamage(player))
+	if hero.template == "dash" then
+		Lane.dash(player, Formulas.ultimateMove(owned.heroId), dmg)
+		return
+	end
 	if not template.range_m then
 		return
 	end
-	local rarity = owned.rarity or hero.rarity
-	local dmg = Formulas.ultimateDamage(hero.template, rarity, Lane.computeSwingDamage(player))
 	local first, last, hitsBoss = hitRange(serverX, template.range_m, profile.Data.ZoneCleared or 0)
 	Lane.damageColumns(player, first, last, dmg, false)
 	if hitsBoss then
