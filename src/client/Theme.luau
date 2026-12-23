@@ -71,6 +71,17 @@ Theme.sizes = {
 
 -- Summon panel and Hero Index layout and timing.
 Theme.summon = {
+	-- SummonStage hero: breathing bob, then the weapon arm is raised once and held.
+	heroPose = {
+		bobStuds = 0.12,
+		bobRadPerS = 2.4,
+		delayS = 0.2,
+		raiseS = 0.45,
+		raiseRad = math.rad(155),
+		overshoot = 0.1,
+		reducedScale = 0.5, -- of the raise with Reduced Motion on (no bob)
+		followStuds = 0.35, -- welded statues: parts this close to the arm (sleeve, weapon) move with it
+	},
 	buttonColumnPx = 252,
 	buttonWidthPx = 122,
 	toggleWidthPx = 104,
@@ -244,6 +255,35 @@ Theme.blade = {
 	trailBaseLifeS = 0.15,
 	trailLifePerStepS = 0.05,
 	swingTiltRad = math.rad(75),
+}
+
+-- Procedural limb swings per hero attackStyle (PlayerAnim). Angles are degrees { pitch, yaw, roll } in torso axes:
+-- pitch + raises the limb forward and up, yaw + sweeps it to the hero's left, roll + moves it to the hero's right.
+Theme.limbSwing = {
+	activeS = 0.3, -- strike + follow-through + settle after a swing, cut short by the next wind-up
+	easeRate = 40, -- 1/s, hides the snap when a swing had no wind-up or the swings stop
+	anticipationEnd = 0.25, -- shares of the whole swing curve
+	strikeEnd = 0.45,
+	followEnd = 0.65,
+	overshoot = 0.12, -- follow-through, as a share of the strike pose
+	reducedScale = 0.45, -- amplitude with Reduced Motion on
+	maxDeg = 180, -- self-test limit per axis, overshoot included for smaller poses
+	styles = {
+		slash = { { joint = "RightShoulder", wind = { 150, -30, 20 }, hit = { 35, 45, -10 } } },
+		cross_slash = { { joint = "RightShoulder", wind = { 145, -35, 20 }, hit = { 35, 50, -10 } } },
+		wave = { { joint = "RightShoulder", wind = { 90, -85, 0 }, hit = { 90, 70, 0 } } },
+		stab = { { joint = "RightShoulder", wind = { -55, 0, 10 }, hit = { 95, 0, 0 } } },
+		smash = {
+			{ joint = "RightShoulder", wind = { 160, 0, 10 }, hit = { 30, 0, 0 } },
+			{ joint = "LeftShoulder", wind = { 160, 0, -10 }, hit = { 30, 0, 0 } },
+		},
+		kick = {
+			{ joint = "RightHip", wind = { -40, 0, 0 }, hit = { 85, 0, 0 } },
+			{ joint = "RightShoulder", wind = { 30, 0, 10 }, hit = { -35, 0, 15 } },
+			{ joint = "LeftShoulder", wind = { -30, 0, -10 }, hit = { 45, 0, -15 } },
+		},
+	},
+	alternate = { cross_slash = true }, -- every other swing uses the mirrored limbs
 }
 
 Theme.fx = {

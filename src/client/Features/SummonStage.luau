@@ -23,6 +23,9 @@ local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 
 local V3 = Vector3.new
 local LEGENDARY, MYTHIC, SECRET = 3, 4, 5
+local POSE = Theme.summon.heroPose
+-- Weapon-arm joint: description R15, R6, and HeroRig (joints are named after the part they move).
+local ARM_JOINTS = { RightShoulder = true, ["Right Shoulder"] = true, RightUpperArm = true }
 
 local S = {
 	origin = V3(0, -500, 0), -- below the map; the hub/lane never reach it
@@ -118,6 +121,7 @@ local stage, gui, flashFrame, labels, catcher
 local sigil, pedestal, rimLights, holders, beams, orbiters, rings, shards, rocks, burstEmitter, glitterEmitter
 local bloom, correction
 local heroClones = {}
+local armRaisers = {} -- model -> function(radians) that lifts its weapon arm
 local run = nil -- the active play, nil when idle
 
 local function color(hex)
@@ -304,15 +308,74 @@ local function build()
 	end)
 end
 
+-- Only the root stays anchored, so joints and welds can move the arm.
 local function prepModel(model)
+	local root = model.PrimaryPart
 	for _, item in model:GetDescendants() do
 		if item:IsA("BasePart") then
-			item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery, item.CastShadow = true, false, false, false, false
+			item.Anchored = root == nil or item == root
+			item.CanCollide, item.CanTouch, item.CanQuery, item.CastShadow = false, false, false, false
 		elseif item:IsA("Humanoid") then
 			item.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		end
 	end
 	return model
+end
+
+-- PlayerAnim's joint layering, cut down: nothing else animates a statue, so the offset is the whole Transform.
+local function jointRaiser(joint)
+	local frame
+	if joint.ClassName == "AnimationConstraint" then
+		frame = joint.Attachment0 and joint.Attachment0.CFrame
+	else
+		frame = joint.C0
+	end
+	local rot = if frame then frame.Rotation else CFrame.identity
+	return function(angle)
+		joint.Transform = rot:Inverse() * CFrame.Angles(angle, 0, 0) * rot
+	end
+end
+
+-- Template statues have no joints, only Welds to the root (HeroModels): swing the arm's welds about the shoulder.
+-- shortcut: sleeve/weapon parts are picked by distance to the arm; name them in the template if one is left behind.
+local function weldRaiser(model, arm)
+	local reach = arm.Size / 2 + V3(POSE.followStuds, POSE.followStuds, POSE.followStuds)
+	local welds = {}
+	for _, item in model:GetDescendants() do
+		if item:IsA("Weld") and item.Part0 == model.PrimaryPart and item.Part1 then
+			local at = arm.CFrame:PointToObjectSpace(item.Part1.Position)
+			if math.abs(at.X) <= reach.X and math.abs(at.Y) <= reach.Y and math.abs(at.Z) <= reach.Z then
+				welds[item] = item.C0
+			end
+		end
+	end
+	local shoulder = arm.CFrame * V3(0, (arm.Size.Y - arm.Size.X) / 2, 0)
+	local pivot = CFrame.new(model.PrimaryPart.CFrame:PointToObjectSpace(shoulder))
+	return function(angle)
+		local turn = pivot * CFrame.Angles(angle, 0, 0) * pivot:Inverse()
+		for weld, rest in welds do
+			weld.C0 = turn * rest
+		end
+	end
+end
+
+local function armRaiser(model)
+	for _, item in model:GetDescendants() do
+		if (item:IsA("Motor6D") or item:IsA("AnimationConstraint")) and ARM_JOINTS[item.Name] then
+			return jointRaiser(item)
+		end
+	end
+	local arm = model:FindFirstChild("Right Arm")
+	if arm and model.PrimaryPart then
+		return weldRaiser(model, arm)
+	end
+	return function() end
+end
+
+-- 0 at rest, 1 fully raised and held, with a small overshoot on the way.
+local function raisePose(t)
+	local p = math.clamp((t - POSE.delayS) / POSE.raiseS, 0, 1)
+	return easeOut(p) + POSE.overshoot * math.sin(math.pi * p)
 end
 
 -- Cached per hero (built once, parked by Parent = nil), the server display model first, the part rig as fallback.
@@ -325,6 +388,7 @@ local function heroModel(heroId)
 	local template = models and models:WaitForChild(heroId, S.modelWaitS)
 	local model = if template then template:Clone() else HeroRig.build(heroId).model
 	heroClones[heroId] = prepModel(model)
+	armRaisers[model] = armRaiser(model) -- measured here, while the arm is still at rest
 	return model
 end
 
@@ -447,6 +511,7 @@ local function setup(r)
 	local box, size = model:GetBoundingBox()
 	model:PivotTo(model:GetPivot() + V3(0, top.Y - (box.Y - size.Y / 2), 0))
 	r.model, r.height, r.center = model, size.Y, top
+	r.base = model:GetPivot()
 
 	-- Pillars: [1] core, [2] bright rim (Mythic), [3][4] extra prism beams (Secret).
 	local used = if rarity == SECRET then 4 elseif rarity == MYTHIC then 2 else 1
@@ -511,6 +576,14 @@ end
 local function frame(r, t)
 	local rarity, H, C = r.result.rarity, r.height, r.center
 	local tier = TIER[rarity]
+
+	local raise = POSE.raiseRad * raisePose(t)
+	if r.motion then
+		r.model:PivotTo(r.base + V3(0, POSE.bobStuds * (1 - math.cos(t * POSE.bobRadPerS)) / 2, 0))
+	else
+		raise *= POSE.reducedScale
+	end
+	armRaisers[r.model](raise)
 
 	-- pillar width envelope
 	local env = math.min(t / S.pillarFadeInS, 1) * math.min((tier.stageS - t) / S.pillarFadeOutS, 1)
@@ -668,6 +741,8 @@ function SummonStage.selfTest()
 		assert(Economy.odds[rarity] and tier.stageS > 0 and tier.silenceS >= 0, "SummonStage: tier row")
 	end
 	assert(TIER[SECRET].stageS > TIER[MYTHIC].stageS and TIER[MYTHIC].stageS > TIER[LEGENDARY].stageS, "SummonStage: stage grows with rarity")
+	assert(raisePose(0) == 0 and math.abs(raisePose(POSE.delayS + POSE.raiseS) - 1) < 1e-9, "SummonStage: rest, then raised")
+	assert(raisePose(POSE.delayS + POSE.raiseS / 2) <= 1 + POSE.overshoot, "SummonStage: raise limit")
 	assert(thousands(10000) == "10,000" and thousands(182) == "182", "SummonStage: thousands")
 	assert(S.bannerY[4] < 0.4, "SummonStage: banner stays in the top 40%")
 	assert(S.oddsPx >= Theme.sizes.minTextPx, "SummonStage: text size")
