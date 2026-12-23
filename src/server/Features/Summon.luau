@@ -78,6 +78,10 @@ local function pushHeroes(player, data)
 		NextHeroUid = data.NextHeroUid,
 		Squad = data.Squad,
 		Pity = data.Pity,
+		SummonCount = data.SummonCount,
+		Elixirs = data.Elixirs,
+		LockedHeroes = data.LockedHeroes,
+		AutoConvert = data.AutoConvert,
 	})
 end
 
@@ -131,8 +135,21 @@ function Summon.addHero(profile, heroId, shiny, replaceWeakest)
 	return result, entry.uid
 end
 
-local function luckMods(player, profile)
+local function uniqueHeroes(data)
+	local seen, count = {}, 0
+	for _, entry in data.Heroes do
+		if not seen[entry.heroId] then
+			seen[entry.heroId] = true
+			count += 1
+		end
+	end
+	return count
+end
+
+-- bonus: this roll is the 10th; elixir: flat luck for this roll only. Paid luck (passes) is off when restricted.
+local function luckMods(player, profile, bonus, elixir)
 	local data = profile.Data
+	local paidOk = not PlayerData.isRestricted(player)
 	local now = workspace:GetServerTimeNow()
 	local potionAdd = 0
 	if data.Potions.luck100 > now then
@@ -142,11 +159,14 @@ local function luckMods(player, profile)
 	end
 	return {
 		rebirths = data.Rebirths,
+		indexAdd = SummonOdds.indexLuck(uniqueHeroes(data)),
+		bonus = bonus,
+		elixir = elixir,
 		potionAdd = potionAdd + Pets.buffs(profile).luck,
 		serverAdd = LiveOps.serverLuckAdd(),
 		eventAdd = LiveOps.current().luckAdd,
-		lucky = data.Passes.lucky,
-		vip = data.Passes.vip and not PlayerData.isRestricted(player),
+		lucky = data.Passes.lucky and paidOk,
+		vip = data.Passes.vip and paidOk,
 	}
 end
 
@@ -204,12 +224,47 @@ local function announce(player, result)
 	})
 end
 
-local function roll(player, profile, source)
+-- True when the player's Auto-Convert filter turns this roll into Gems: a plain duplicate of an unlocked hero
+-- at Rare/Epic/Legendary. Never Shiny, Mythic, Secret (no filter key), a new hero, or a locked one.
+local function autoConverts(data, heroId, shiny)
+	if shiny or not data.AutoConvert[Economy.odds[Heroes[heroId].rarity][1]:lower()] then
+		return false
+	end
+	for _, entry in data.Heroes do
+		if entry.heroId == heroId and entry.shiny == shiny then
+			return not data.LockedHeroes[tostring(entry.uid)]
+		end
+	end
+	return false
+end
+
+-- Takes one Elixir if asked for and allowed; returns its luck add (0 if none). Restricted players cannot use them.
+local function spendElixir(data, wanted, restricted)
+	if not wanted or restricted or not (data.Elixirs >= 1) then
+		return 0
+	end
+	data.Elixirs -= 1
+	return Economy.summon.elixir_luck
+end
+
+local function roll(player, profile, source, elixir)
 	local data = profile.Data
-	local rarity, pity = SummonOdds.roll(rng, SummonOdds.finalLuck(luckMods(player, profile)), data.Pity)
+	local bonus = SummonOdds.isBonusRoll(data.SummonCount)
+	data.SummonCount += 1
+	local luck = SummonOdds.finalLuck(luckMods(player, profile, bonus, elixir))
+	local rarity, pity = SummonOdds.roll(rng, luck, data.Pity)
 	data.Pity = pity
 	local shiny = SummonOdds.rollShiny(rng, LiveOps.current().shinyMult)
-	local result = Summon.addHero(profile, SummonOdds.rollHero(rng, rarity), shiny, false)
+	local banner = SummonOdds.banner(SummonOdds.bannerHour(workspace:GetServerTimeNow()))
+	local heroId = SummonOdds.rollHero(rng, rarity, banner)
+	local result
+	if autoConverts(data, heroId, shiny) then
+		local gems = Economy.dupe_overflow_gems[rarity]
+		data.Gems += gems
+		result = { heroId = heroId, shiny = shiny, rarity = rarity, starUp = false, overflowGems = gems }
+	else
+		result = Summon.addHero(profile, heroId, shiny, false)
+	end
 
 	Telemetry.log(player, "summon_roll", 1, { currency = source, rarity = rarity, shiny = shiny })
 	-- GDD 06 step 8: any summon or free summon after the first bank (the Epic is a grant, not a roll).
@@ -237,7 +292,7 @@ function Summon.rollOne(player, source)
 	return result
 end
 
-function Summon.summon(player, currency, count)
+function Summon.summon(player, currency, count, useElixir)
 	local field = if type(currency) == "string" then VALID_CURRENCIES[currency] else nil
 	if not field or type(count) ~= "number" or not VALID_COUNTS[count] then
 		return { ok = false, err = "invalid" }
@@ -254,11 +309,16 @@ function Summon.summon(player, currency, count)
 	if not (data[field] >= price) then
 		return { ok = false, err = "funds" }
 	end
+	if useElixir == true and (PlayerData.isRestricted(player) or not (data.Elixirs >= 1)) then
+		return { ok = false, err = "elixir" }
+	end
 
+	-- No yield from the checks above to the grants below.
 	data[field] -= price
+	local elixir = spendElixir(data, useElixir == true, false) -- one Elixir lifts the first roll of the batch only
 	local results = {}
 	for i = 1, count do
-		results[i] = roll(player, profile, currency)
+		results[i] = roll(player, profile, currency, if i == 1 then elixir else 0)
 	end
 	sendResults(player, data, results)
 	return { ok = true }
@@ -280,6 +340,33 @@ function Summon.claimFree(player)
 	profile.Data.LastFreeSummonUtc = now
 	PlayerData.pushState(player, { LastFreeSummonUtc = now })
 	Summon.rollOne(player, "free")
+	return true
+end
+
+-- Hero Lock: a locked hero is never touched by Auto-Convert. Keyed by tostring(uid).
+function Summon.setLocked(player, uid, locked)
+	local profile = activeProfile(player)
+	if not profile or type(uid) ~= "number" or type(locked) ~= "boolean" or not findByUid(profile.Data, uid) then
+		return false
+	end
+	profile.Data.LockedHeroes[tostring(uid)] = if locked then true else nil
+	PlayerData.pushState(player, { LockedHeroes = profile.Data.LockedHeroes })
+	return true
+end
+
+-- rarityKey: "rare", "epic" or "legendary" (the keys DataSchema defines); anything else is refused.
+function Summon.setAutoConvert(player, rarityKey, on)
+	local profile = activeProfile(player)
+	if
+		not profile
+		or type(rarityKey) ~= "string"
+		or type(on) ~= "boolean"
+		or type(profile.Data.AutoConvert[rarityKey]) ~= "boolean"
+	then
+		return false
+	end
+	profile.Data.AutoConvert[rarityKey] = on
+	PlayerData.pushState(player, { AutoConvert = profile.Data.AutoConvert })
 	return true
 end
 
@@ -492,6 +579,30 @@ function Summon.selfTest()
 	local wait4h = Economy.free_summon_h * SECONDS_PER_HOUR
 	assert(freeSummonReady(0, wait4h) and not freeSummonReady(1, wait4h), "Summon.selfTest: free summon timer")
 
+	-- Elixir: one per batch, never for a restricted player, nothing without stock.
+	local stock = { Elixirs = 2 }
+	assert(spendElixir(stock, true, false) == Economy.summon.elixir_luck and stock.Elixirs == 1, "Summon.selfTest: elixir spent once")
+	assert(spendElixir(stock, false, false) == 0 and stock.Elixirs == 1, "Summon.selfTest: elixir not asked for")
+	assert(spendElixir(stock, true, true) == 0 and stock.Elixirs == 1, "Summon.selfTest: restricted elixir")
+	assert(spendElixir({ Elixirs = 0 }, true, false) == 0, "Summon.selfTest: no elixir in stock")
+
+	-- Auto-Convert: duplicates of unlocked non-Shiny Rare/Epic/Legendary only.
+	local conv = {
+		AutoConvert = { rare = true, epic = true, legendary = true },
+		LockedHeroes = { ["2"] = true },
+		Heroes = {
+			{ uid = 1, heroId = "kenta_windstep", shiny = false },
+			{ uid = 2, heroId = "mira_sparkfist", shiny = false },
+		},
+	}
+	assert(autoConverts(conv, "kenta_windstep", false), "Summon.selfTest: duplicate must convert")
+	assert(not autoConverts(conv, "kenta_windstep", true), "Summon.selfTest: Shiny must not convert")
+	assert(not autoConverts(conv, "mira_sparkfist", false), "Summon.selfTest: locked hero must not convert")
+	assert(not autoConverts(conv, "yuki_frostbow", false), "Summon.selfTest: new hero must not convert")
+	assert(not autoConverts(conv, "rootking_eon", false), "Summon.selfTest: unfiltered rarity must not convert")
+	conv.AutoConvert.rare = false
+	assert(not autoConverts(conv, "kenta_windstep", false), "Summon.selfTest: filter off")
+
 	local ftue = { FtueStep = 4, FtueEpicGranted = true }
 	assert(#advanceFtue(ftue, true) == 0 and ftue.FtueStep == 4, "Summon.selfTest: FTUE must not skip client steps")
 	ftue.FtueStep = FTUE_STEP.first_upgrade
@@ -502,11 +613,11 @@ end
 function Summon.start()
 	local limits = Economy.limits
 
-	Remotes.get("Summon").OnServerInvoke = function(player, currency, count)
+	Remotes.get("Summon").OnServerInvoke = function(player, currency, count, useElixir)
 		if not allow(player, "summon", limits.summon_per_s) then
 			return { ok = false, err = "rate_limit" }
 		end
-		return Summon.summon(player, currency, count)
+		return Summon.summon(player, currency, count, useElixir)
 	end
 
 	local function on(name, perSecond, handler)
