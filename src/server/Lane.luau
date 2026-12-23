@@ -76,6 +76,7 @@ local MAX_ZONES = #Economy.zones
 local POD_FIRST_M = Economy.pods.first_m
 local POD_SPACING_M = Economy.pods.spacing_m
 local POD_REACH_M = Economy.units.pod_reach_m
+local POD_CONFIRM_S = Economy.units.pod_confirm_s
 local POD_GEMS_BASE = Economy.pods.gems_base
 local POD_GEMS_PER_20M = Economy.pods.gems_per_20m
 local POD_GEMS_MAX = Economy.pods.gems_max
@@ -1424,6 +1425,18 @@ function Lane.recall(player)
 	completeBank(player, state, profile, "recall", amount)
 end
 
+local function grantPod(player, state, profile, index, isAirborne)
+	local ok, gems = validateCollectPod(state, index, isAirborne)
+	if not ok then
+		return false
+	end
+	state.podsCollected[index] = true
+	state.pendingPod = nil
+	profile.Data.Gems += gems
+	PlayerData.pushState(player, { Gems = profile.Data.Gems })
+	return true
+end
+
 function Lane.onCollectPod(player, payload)
 	local state = playerStates[player]
 	local profile = PlayerData.get(player)
@@ -1442,14 +1455,10 @@ function Lane.onCollectPod(player, payload)
 	local humState = if hum and hum.Parent then hum:GetState() else nil
 	local isAirborne = humState == Enum.HumanoidStateType.Jumping or humState == Enum.HumanoidStateType.Freefall
 
-	local ok, gems = validateCollectPod(state, index, isAirborne)
-	if not ok then
-		return
+	if not grantPod(player, state, profile, index, isAirborne) and type(index) == "number" then
+		-- The remote outruns the replicated jump and position (server saw Running, 2 m short): retry each step briefly.
+		state.pendingPod = { index = index, untilT = now + POD_CONFIRM_S }
 	end
-
-	state.podsCollected[index] = true
-	profile.Data.Gems += gems
-	PlayerData.pushState(player, { Gems = profile.Data.Gems })
 end
 
 -- Ignores stale in-lane positions during teleport grace; waits at least LAG_WINDOW_S before
@@ -1599,10 +1608,21 @@ local function stepPlayer(player, state, dt, now)
 		local hum = state.humanoid
 		local humState = if hum and hum.Parent then hum:GetState() else nil
 		local isAirborne = humState == Enum.HumanoidStateType.Jumping or humState == Enum.HumanoidStateType.Freefall
+		local pod = state.pendingPod
+		if pod then
+			if now > pod.untilT then
+				state.pendingPod = nil
+			else
+				grantPod(player, state, profile, pod.index, isAirborne)
+			end
+		end
 		local hazardLoss = stepThornWaves(state, prevServerX, dt, now, isAirborne)
 		hazardLoss += checkHangingThornHit(state, rootY, now)
 		if hazardLoss > 0 then
 			state.spore = math.max(0, state.spore - hazardLoss)
+			if player.Parent == Players then
+				hazardRemote:FireClient(player, { kind = "hit", loss = hazardLoss })
+			end
 			if state.autoDelve ~= "off" then
 				state.autoHazardHits += 1
 			end

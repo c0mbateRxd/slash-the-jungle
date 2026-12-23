@@ -11,6 +11,7 @@ local Formulas = require(Shared.Formulas)
 local Remotes = require(Shared.Remotes)
 local Pools = require(script.Parent.Pools)
 local Fx = require(script.Parent.Fx)
+local Audio = require(script.Parent.Audio)
 local Theme = require(script.Parent.Theme)
 
 local heroesModule = Shared.Config:FindFirstChild("Heroes")
@@ -721,8 +722,10 @@ local function findSwingTarget(playerX, rootPart, humanoid, serverNow, autoOn)
 	local nextBossZone = if zoneCleared < MAX_ZONES then zoneCleared + 1 else nil
 	local maxCol = if nextBossZone then nextBossZone * ZONE_LENGTH_M else math.huge
 
+	-- Walking left only swings left: an ahead target made the blade slash backwards (owner report 2026-12-23).
+	local walkingLeft = rootPart.AssemblyLinearVelocity.X < -0.5 or humanoid.MoveDirection.X < -0.1
 	local aheadStart = math.max(1, math.floor(playerX) + 1)
-	local aheadEnd = math.min(maxCol, math.floor(playerX + REACH_M) + 1)
+	local aheadEnd = if walkingLeft then 0 else math.min(maxCol, math.floor(playerX + REACH_M) + 1)
 	for col = aheadStart, aheadEnd do
 		if (col - 1) <= playerX + REACH_M then
 			local entry = refreshColumnRegrowth(col, serverNow)
@@ -732,7 +735,7 @@ local function findSwingTarget(playerX, rootPart, humanoid, serverNow, autoOn)
 		end
 	end
 
-	if nextBossZone and not autoOn then
+	if nextBossZone and not autoOn and not walkingLeft then
 		local bossCol = nextBossZone * ZONE_LENGTH_M
 		local bossEntry = columnState[-nextBossZone]
 		if
@@ -745,7 +748,6 @@ local function findSwingTarget(playerX, rootPart, humanoid, serverNow, autoOn)
 		end
 	end
 
-	local walkingLeft = rootPart.AssemblyLinearVelocity.X < -0.5 or humanoid.MoveDirection.X < -0.1
 	if walkingLeft and not autoOn then
 		local backStart = math.min(math.floor(playerX), maxCol)
 		local backEnd = math.max(1, math.floor(playerX - REACH_M))
@@ -848,6 +850,16 @@ local function onLaneDelta(payload)
 end
 
 local function onHazard(payload)
+	if type(payload) == "table" and payload.kind == "hit" then
+		-- A thorn hit was silent (owner report 2026-12-23): shake, red burst and a hit sound on the hero.
+		local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+		Fx.impact("crit")
+		Audio.play("boss_hit")
+		if root then
+			Fx.burst(root.Position, Theme.colors.sporeDanger, true)
+		end
+		return
+	end
 	if type(payload) ~= "table" or payload.kind ~= "thorn_wave" then
 		return
 	end

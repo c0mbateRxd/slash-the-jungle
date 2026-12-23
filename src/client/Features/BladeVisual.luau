@@ -205,7 +205,7 @@ local function attach(player, character)
 	placeGrip(blade)
 	blade.grip.Part0 = hand
 	blade.root.Anchored = false
-	blade.trail.Enabled = isLocal
+	blade.trail.Enabled = false -- updateLocalSwing turns it on for the local swing only
 	owners[player] = blade
 end
 
@@ -217,6 +217,11 @@ local function updateLocalSwing(blade, now)
 	if tilt ~= blade.lastTilt then -- idle frames skip the joint write
 		blade.lastTilt = tilt
 		blade.grip.Transform = swingTransform(tilt)
+	end
+	-- Trail only during a swing: always on, walking dragged a ribbon behind the hand (owner report 2026-12-23).
+	local swinging = swingStartAt ~= nil
+	if blade.trail.Enabled ~= swinging then
+		blade.trail.Enabled = swinging
 	end
 end
 

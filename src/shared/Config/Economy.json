@@ -410,6 +410,7 @@
   "reach_m": 2,
   "slam_half_width_m": 1,
   "pod_reach_m": 1.5,
+  "pod_confirm_s": 0.8,
   "hub_x_m": [
    -15,
    0
