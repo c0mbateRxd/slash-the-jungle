@@ -169,6 +169,7 @@ Theme.fx = {
 	critShakeS = 0.12,
 	slamShakeS = 0.18,
 	shakeHz = 30,
+	shakeRadPerUnit = 0.03, -- shake intensity 1 = 0.03 rad (1.7 degrees) of pitch/yaw
 	shakeYFreqRatio = 1.3, -- Y runs faster than X so the shake is not a straight diagonal
 	-- Per-hero swing and Ultimate VFX (HeroSwingVfx). Kit meshes live in ReplicatedStorage.Assets.VFX, found by name prefix.
 	hero = {
@@ -208,6 +209,53 @@ Theme.fx = {
 		ultFieldHelixStuds = 12,
 		ultFieldHoldFrac = 0.8,
 		ultSweepS = 0.35,
+	},
+	-- Combat hit-feel (CombatFx): all pooled. Sizes in studs, times in seconds.
+	combat = {
+		hitstopCritS = 0.05,
+		hitstopSlamS = 0.08,
+		hitstopBossS = 0.04,
+		hitstopUltS = 0.07,
+		-- Impact frame: each step holds one rendered frame, then the effect is restored.
+		impactFrames = {
+			{ contrast = 2.5, saturation = -1, brightness = -0.3 },
+			{ contrast = 0, saturation = -1, brightness = 1 },
+		},
+		craterRocks = 8,
+		craterPoolSize = 2, -- craters alive at once
+		craterRadiusStuds = 5,
+		craterRiseStuds = 1.6,
+		craterRockStuds = Vector3.new(1.4, 1.2, 1.4),
+		craterS = 0.5,
+		craterRockColor = Color3.fromRGB(70, 62, 56),
+		groundRayUpStuds = 4,
+		groundRayLenStuds = 24,
+		groundLiftStuds = 0.15,
+		ringPoolSize = 4,
+		ringKit = "M1_04",
+		ringStartFrac = 0.2,
+		ringS = 0.35,
+		ringThickStuds = 0.5,
+		ringDarkGrow = 1.12, -- the dark base layer is a little larger than the bright one
+		ringDarkColor = Color3.fromRGB(20, 18, 28),
+		ringUltRadiusStuds = 12,
+		ringSlamRadiusStuds = 9,
+		sparkPoolSize = 4,
+		sparkCrit = 14,
+		sparkBoss = 10,
+		sparkDrag = NumberRange.new(5, 10),
+		sparkRotation = NumberRange.new(0, 360),
+		sparkZOffset = 1.5,
+		sparkSpeed = NumberRange.new(16, 30),
+		sparkSize = NumberSequence.new(0.7, 0),
+		sparkLife = NumberRange.new(0.2, 0.4),
+		sparkDarkColor = Color3.fromRGB(25, 20, 30),
+		streakPoolSize = 4,
+		streakCount = 3,
+		streakSpeed = NumberRange.new(60, 90),
+		streakLife = NumberRange.new(0.12, 0.2),
+		streakSize = NumberSequence.new(0.5, 0),
+		streakSpread = 6,
 	},
 	cutParticles = 8,
 	critParticles = 18,

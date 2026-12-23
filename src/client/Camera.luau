@@ -38,7 +38,7 @@ local shakeStart = 0
 local shakeDuration = 0
 local holdUntil = 0
 
--- Additive XY offset on top of the smoothed pose; decays linearly to zero.
+-- Pitch/yaw wobble (radians = value * shakeRadPerUnit) on top of the freshly computed pose; decays linearly to zero.
 local function shakeOffset(amp, elapsed, duration)
 	if elapsed >= duration then
 		return 0, 0
@@ -131,11 +131,11 @@ local function onRenderStep(dt)
 
 	local cframe, focus = cameraPose(Vector3.new(smoothedX, rootPosition.Y, rootPosition.Z), smoothedLead, smoothedY, depth)
 	local shakeX, shakeY = shakeOffset(shakeAmp, now - shakeStart, shakeDuration)
-	camera.CFrame = cframe * CFrame.new(shakeX, shakeY, 0)
+	camera.CFrame = cframe * CFrame.Angles(shakeY * Theme.fx.shakeRadPerUnit, shakeX * Theme.fx.shakeRadPerUnit, 0)
 	camera.Focus = CFrame.new(focus)
 end
 
--- A weaker request never cuts off a stronger shake that is still running.
+-- Rotation-only; intensity is in the old stud units (Theme.fx *ShakeStuds). A weaker request never cuts off a stronger shake that is still running.
 function Camera.shake(studs, seconds)
 	if GuiService.ReducedMotionEnabled then
 		return
