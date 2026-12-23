@@ -274,8 +274,12 @@ def diagnostics():
 def zone_at(i):  # 1-based column index, as Formulas.zoneAt
     return min(max(math.ceil(max(i, 1) / 100), 1), len(E["zones"]))
 
+def boss_dps(blade, speed):  # sim side of the boss fight: no squad, pets, combo or Slams
+    p = Player(); p.lv.update(blade=blade, speed=speed); return p.dps()
+
 def _parity():
     out = {
+        "bossDps": [{"blade": b, "speed": s, "output": boss_dps(b, s)} for b, s in ((33, 18), (47, 20))],
         "hp": [{"d": d, "output": hp(d)} for d in (0, 1, 10, 99, 199)],
         "coin": [{"d": d, "output": coin(d)} for d in (0, 1, 10, 99, 199)],
         "cost": [{"card": n, "level": l, "output": cost(n, l)} for n, l in (("blade", 0), ("blade", 20), ("lungs", 0), ("lungs", 10), ("speed", 19))],
