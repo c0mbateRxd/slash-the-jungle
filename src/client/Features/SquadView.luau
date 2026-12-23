@@ -15,13 +15,15 @@ local Client = script.Parent.Parent
 local Input = require(Client:WaitForChild("Input"))
 local Pools = require(Client:WaitForChild("Pools"))
 local Theme = require(Client:WaitForChild("Theme"))
+local ClientState = require(Client:WaitForChild("ClientState"))
 
 local ANIMATION_IDS = { Idle = 0, Run = 0, Slash = 0 } -- 0 = Motor6D fallback
 
 local TOKENS = {
 	rootY = 1.5, -- root height above the ground (feet sit at -rootY)
 	rimRarity = 2, -- Epic: first rarity index with the neon rim
-	followRate = 10,
+	followStiffness = 60, -- critically damped spring stiffness (1/s^2)
+	followDamping = 15.5, -- critically damped spring damping (1/s), ~2*sqrt(stiffness)
 	snapStuds = 20, -- a longer jump is a teleport
 	runStudsS = 2,
 	turnStudsS = 0.5,
@@ -48,6 +50,14 @@ local TOKENS = {
 	plain = { primary = "#9AA0AE", secondary = "#555B69", accent = "#FFFFFF", skin = "#F2C9A0" },
 	eye = Color3.fromHex("#14141C"),
 	glint = Color3.fromHex("#FFFFFF"),
+	-- Breathing / victory
+	idleBobStuds = 0.05, -- small root Y bob when idle
+	idleBobHz = 1.0,
+	hopHeight = 0.6, -- victory hop peak above ground
+	hopTime = 0.35, -- seconds to apex
+	shadowSize = Vector3.new(0.1, 2.2, 2.2), -- flat contact-shadow disc thickness and diameter
+	shadowTransparency = 0.6,
+	shadowLift = 0.05, -- disc centre above ground
 }
 
 -- Chibi proportions: the head is big, the body small. Hair, accessories and eyes scale with HEAD_K.
@@ -185,11 +195,18 @@ local function buildRig()
 	rig.rim.Transparency = 1
 	join("Weld", root, rig.rim, CFrame.new(0, -TOKENS.rootY, 0) * DISC, CFrame.identity)
 
+	-- Contact shadow: flat dark disc at ground level
+	rig.shadow = newPart(model, "Shadow", TOKENS.shadowSize)
+	rig.shadow.Shape = Enum.PartType.Cylinder
+	rig.shadow.Color = Color3.fromHex("#000000")
+	rig.shadow.Transparency = TOKENS.shadowTransparency
+	rig.shadow.CastShadow = false
+	join("Weld", root, rig.shadow, CFrame.new(0, -TOKENS.rootY + TOKENS.shadowLift, 0) * DISC, CFrame.identity)
+
 	local controller = Instance.new("AnimationController")
 	local animator = Instance.new("Animator")
 	animator.Parent = controller
 	controller.Parent = model
-	model.Parent = folder
 
 	for name, id in ANIMATION_IDS do
 		if id > 0 then
@@ -270,7 +287,25 @@ local function animate(rig, running, attacking, now)
 
 	if not loop then
 		local stride = if running then math.sin(now * TOKENS.strideHz * 2 * math.pi) * TOKENS.strideRad else 0
-		setPose(rig, "Torso", CFrame.new(0, math.sin(now * TOKENS.bobHz * 2 * math.pi) * TOKENS.bobStuds, 0))
+		-- Idle breathing: small root Y bob only when idle (not running, not attacking)
+		local bob = 0
+		if running then
+			bob = math.sin(now * TOKENS.bobHz * 2 * math.pi) * TOKENS.bobStuds
+		elseif not attacking then
+			bob = math.sin(now * TOKENS.idleBobHz * 2 * math.pi) * TOKENS.idleBobStuds
+		end
+		-- Victory hop: parabolic arc
+		local hopY = 0
+		if rig.hopEnd then
+			if now < rig.hopEnd then
+				local t = (now - rig.hopStart) / (rig.hopEnd - rig.hopStart)
+				hopY = TOKENS.hopHeight * 4 * t * (1 - t)
+			else
+				rig.hopStart = nil
+				rig.hopEnd = nil
+			end
+		end
+		setPose(rig, "Torso", CFrame.new(0, bob + hopY, 0))
 		setPose(rig, "LeftLeg", CFrame.Angles(stride, 0, 0))
 		setPose(rig, "RightLeg", CFrame.Angles(-stride, 0, 0))
 		setPose(rig, "LeftArm", CFrame.Angles(-stride, 0, 0))
@@ -303,13 +338,22 @@ end
 local function follow(rig, root, dir, slot, dt, now)
 	local target = V(root.Position.X - dir * SPACING * slot, TOKENS.rootY, root.Position.Z)
 	local pos = rig.pos
+	local vel = rig.vel
 	if not pos or (target - pos).Magnitude > TOKENS.snapStuds then
 		pos = target
+		vel = V(0, 0, 0)
 	end
-	local nextPos = pos:Lerp(target, 1 - math.exp(-TOKENS.followRate * dt))
-	rig.pos = nextPos
-	rig.root.CFrame = CFrame.lookAlong(nextPos, V(dir, 0, 0))
-	local running = dt > 0 and (nextPos - pos).Magnitude / dt > TOKENS.runStudsS
+	-- Critically damped spring: x'' + 2*zeta*omega*x' + omega^2*x = omega^2*target
+	-- For critical damping: zeta = 1, so damping = 2*omega, where omega = sqrt(stiffness)
+	local stiffness = TOKENS.followStiffness
+	local damping = TOKENS.followDamping
+	local disp = target - pos
+	vel += disp * stiffness * dt - vel * damping * dt
+	pos += vel * dt
+	rig.pos = pos
+	rig.vel = vel
+	rig.root.CFrame = CFrame.lookAlong(pos, V(dir, 0, 0))
+	local running = dt > 0 and vel.Magnitude > TOKENS.runStudsS
 	animate(rig, running, root.Position.X > 0 and not running, now)
 end
 
@@ -511,15 +555,39 @@ local function watch(player)
 	end)
 end
 
+-- Bank detection for victory hop: bag goes from >0 to 0 and coins increase
+local lastBag = 0
+local lastCoins = 0
+local function onStateChanged()
+	local bag = state.bag or 0
+	local coins = state.Coins or 0
+	if lastBag > 0 and bag == 0 and coins > lastCoins then
+		local now = os.clock()
+		for _, rig in own do
+			if rig.pos then
+				rig.hopStart = now
+				rig.hopEnd = now + TOKENS.hopTime * 2
+			end
+		end
+	end
+	lastBag, lastCoins = bag, coins
+end
+
 function SquadView.start(clientState)
 	state = clientState
 	folder = Instance.new("Folder")
 	folder.Name = "Squad"
 	folder.Parent = Workspace
 	for i = 1, MAX_SQUAD do
-		own[i] = buildRig()
+		local rig = buildRig()
+		rig.model.Parent = folder
+		own[i] = rig
 	end
-	proxyPool = Pools.new(TOKENS.proxyCount, buildRig, park)
+	proxyPool = Pools.new(TOKENS.proxyCount, function()
+		local rig = buildRig()
+		rig.model.Parent = folder
+		return rig
+	end, park)
 	effectPool = Pools.new(TOKENS.effectPoolSize, createEffect, function(e)
 		e.part.CFrame = Pools.PARK_CF
 	end)
@@ -534,11 +602,60 @@ function SquadView.start(clientState)
 		leads[player] = nil
 	end)
 
+	-- Initialize bank detection state
+	lastBag, lastCoins = state.bag or 0, state.Coins or 0
+	ClientState.Changed:Connect(onStateChanged)
+
 	RunService.Heartbeat:Connect(function(dt)
 		updateRigs(dt, os.clock())
 		updateEffects(dt)
 		updateButton()
 	end)
+end
+
+-- Build a fresh, dressed hero rig for ViewportFrame preview (summon reveal).
+-- Same buildRig + dress path as live rigs; unparented, anchored at origin, never touches the pools.
+function SquadView.previewRig(heroId)
+	local rig = buildRig()
+	rig.root.CFrame = CFrame.identity
+	rig.model.Name = "HeroPreview"
+	dress(rig, heroId)
+	return rig.model
+end
+
+function SquadView.selfTest()
+	-- Test previewRig returns a Model with a PrimaryPart
+	local preview = SquadView.previewRig("kaida_emberfang")
+	assert(typeof(preview) == "Instance" and preview:IsA("Model"), "selfTest: previewRig must return a Model")
+	assert(preview.PrimaryPart ~= nil, "selfTest: previewRig Model must have a PrimaryPart")
+	assert(preview.PrimaryPart.Name == "HumanoidRootPart", "selfTest: PrimaryPart must be HumanoidRootPart")
+	assert(preview.PrimaryPart.Anchored and preview.PrimaryPart.Position == Vector3.zero, "selfTest: preview root anchored at origin")
+	assert(preview.Parent == nil and preview:FindFirstChild("Shadow") ~= nil, "selfTest: preview is unparented and dressed")
+	preview:Destroy()
+
+	-- Test TOKENS constants exist
+	assert(TOKENS.rootY == 1.5, "selfTest: rootY token")
+	assert(TOKENS.followStiffness == 60, "selfTest: followStiffness token")
+	assert(TOKENS.followDamping == 15.5, "selfTest: followDamping token")
+	assert(TOKENS.idleBobStuds == 0.05, "selfTest: idleBobStuds token")
+	assert(TOKENS.hopHeight == 0.6, "selfTest: hopHeight token")
+	assert(TOKENS.hopTime == 0.35, "selfTest: hopTime token")
+
+	-- Test buildRig creates a valid rig with shadow and rim
+	local testRig = buildRig()
+	assert(testRig.model:IsA("Model"), "selfTest: buildRig returns a Model")
+	assert(testRig.shadow ~= nil and testRig.shadow:IsA("BasePart"), "selfTest: rig has shadow part")
+	assert(testRig.shadow.Shape == Enum.PartType.Cylinder, "selfTest: shadow is a Cylinder")
+	assert(testRig.shadow.Color == Color3.fromHex("#000000"), "selfTest: shadow color is #000000")
+	assert(testRig.shadow.Transparency == 0.6, "selfTest: shadow transparency is 0.6")
+	assert(testRig.shadow.CastShadow == false, "selfTest: shadow CastShadow is false")
+	assert(not testRig.shadow.CanCollide and not testRig.shadow.CanQuery and not testRig.shadow.CanTouch, "selfTest: shadow is non-solid")
+	assert(testRig.shadow.Size == TOKENS.shadowSize and testRig.shadow.Size.X == 0.1, "selfTest: shadow size token")
+	assert(testRig.rim ~= nil and testRig.rim:IsA("BasePart"), "selfTest: rig has rim part")
+	park(testRig)
+	testRig.model:Destroy()
+
+	print("SquadView.selfTest: all assertions passed")
 end
 
 return SquadView
