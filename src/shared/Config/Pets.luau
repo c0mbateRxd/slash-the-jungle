@@ -1,4 +1,4 @@
--- The 4 following pets (owner design 2026-12-23): one buff kind each. Numbers live in Economy.json "pets".
+-- The 6 following pets (owner design 2026-12-23): one buff kind each. Numbers live in Economy.json "pets".
 -- Owned pets are { uid, petId, tier, pct, rerolls }; tier and pct are rolled (see Pets.tierOdds, server Pets.luau).
 local Economy = require(script.Parent.Economy)
 
@@ -6,14 +6,16 @@ local P = Economy.pets
 
 local Pets = {}
 
--- model = Model under ReplicatedStorage.Assets.Pets; kind = what the rolled pct boosts.
+-- model = Model under ReplicatedStorage.Assets.Pets; kind = what the rolled pct boosts; archetype = Formulas.petStat row.
 Pets.items = {
-	fox = { id = "fox", name = "Foxy Ember", model = "Fox", kind = "amber", cost = P.cost.fox },
-	cat = { id = "cat", name = "Lucky Neko", model = "Cat", kind = "luck", cost = P.cost.cat },
-	panda = { id = "panda", name = "Pan-Pan Breath", model = "Panda", kind = "spore", cost = P.cost.panda },
-	tiger = { id = "tiger", name = "Tora Fang", model = "Tiger", kind = "damage", cost = P.cost.tiger },
+	fox = { id = "fox", name = "Foxy Ember", model = "Fox", kind = "amber", archetype = "greed", cost = P.cost.fox },
+	cat = { id = "cat", name = "Lucky Neko", model = "Cat", kind = "luck", archetype = "fortune", cost = P.cost.cat },
+	panda = { id = "panda", name = "Pan-Pan Breath", model = "Panda", kind = "spore", archetype = "endurance", cost = P.cost.panda },
+	tiger = { id = "tiger", name = "Tora Fang", model = "Tiger", kind = "damage", archetype = "ferocity", cost = P.cost.tiger },
+	wolf = { id = "wolf", name = "Reaper Wolf", model = "Wolf", kind = "damage", archetype = "slayer", cost = P.cost.wolf },
+	bunny = { id = "bunny", name = "Zippy Bunny", model = "Bunny", kind = "swing", archetype = "haste", cost = P.cost.bunny },
 }
-Pets.order = { "fox", "cat", "panda", "tiger" }
+Pets.order = { "fox", "cat", "panda", "tiger", "wolf", "bunny" }
 
 -- Probability of each tier, summing to 1. Luck multiplies the weights of tiers from luck_from_tier up,
 -- the same way SummonOdds.odds does for rarities (cap shared with summons).

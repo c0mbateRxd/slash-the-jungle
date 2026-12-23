@@ -1,4 +1,34 @@
 {
+ "math": {
+  "pet_scale_unbounded": [1.0, 1.8, 3.2, 6.0, 12.0],
+  "pet_scale_bounded": [1.0, 1.5, 2.2, 3.0, 4.2],
+  "pet_star_add": 0.2,
+  "pet_shiny_mult": 1.25,
+  "pet_archetypes": {
+   "ferocity": { "scale": "unbounded", "base": { "dmg": 0.05 } },
+   "greed": { "scale": "unbounded", "base": { "amber": 0.05 } },
+   "slayer": { "scale": "unbounded", "base": { "bossMult": 0.06, "armorPen": 4 } },
+   "endurance": { "scale": "bounded", "base": { "sporeCap": 0.03, "hazardResist": 0.02 } },
+   "fortune": { "scale": "bounded", "base": { "luck": 0.03 } },
+   "haste": { "scale": "bounded", "base": { "swingSpeed": 0.02, "critChance": 0.01 } }
+  },
+  "pet_stack_T": {
+   "dmg": 1.0, "amber": 1.0, "bossMult": 1.0, "armorPen": 30,
+   "sporeCap": 0.3, "hazardResist": 0.3, "luck": 0.3, "swingSpeed": 0.2, "critChance": 0.1
+  },
+  "armor_K": 100,
+  "damage_floor": 1,
+  "prd_iterations": 60,
+  "overkill_carry_frac": 0.5,
+  "retreat_speed": 2.0,
+  "combo_max": 0.5,
+  "combo_half": 25,
+  "combo_decay_s": 3.5,
+  "hazard_iframe_s": 0.75,
+  "hazard_resist_max": 0.99,
+  "sample_swings": 10000,
+  "sample_seed": 20261223
+ },
  "_note": "Single source of economy numbers, display units. Moves to src/shared/Config/Economy.json at M1 (Rojo syncs JSON as a ModuleScript). tools/econ_sim.py reads this file.",
  "walk_mps": 8.0,
  "vine_hp0": 60.0,
@@ -51,7 +81,7 @@
    "weights": [50, 30, 14, 5, 1],
    "ranges": [[2, 5], [5, 10], [10, 18], [18, 30], [30, 50]]
   },
-  "cost": { "fox": 100, "cat": 150, "panda": 200, "tiger": 300 }
+  "cost": { "fox": 100, "cat": 150, "panda": 200, "tiger": 300, "wolf": 400, "bunny": 500 }
  },
  "odds": [
   [
