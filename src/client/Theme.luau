@@ -110,6 +110,36 @@ Theme.summon = {
 	indexBarHeightPx = 24,
 }
 
+-- Summon VFX and per-rarity escalation (Features/SummonStage, SummonReveal). Per-rarity lists run Rare..Secret.
+Theme.summonFx = {
+	sparkleTexture = "rbxasset://textures/particles/sparkles_main.dds",
+	cues = { "summon_rare", "summon_epic", "summon_legendary", "summon_mythic", "summon_secret" },
+	pitchStep = { 0, 1, 2, 4, 6 }, -- semitones up, for the charge and the burst cue
+	boomCue = "boss_weak", -- layered under the cue from boomFromRarity up
+	boomFromRarity = 4,
+	implodeS = { 0.1, 0.12, 0.2, 0.25, 0.3 }, -- taken out of the tension beat, so totals do not grow
+	vignetteDepth = 0.22,
+	vignetteTransparency = { 0.8, 0.65, 0.5, 0.35, 0.2 },
+	starPx = 32,
+	starColor = Color3.fromHex("#FFE680"),
+	revealStarsY = 0.3,
+	stageStarsY = 0.38,
+	stageStarStepS = 0.12,
+	sigil = { innerRatio = 0.65, width = 0.7, radPerS = 0.9, liftStuds = 0.3 },
+	shock = { width = 2, liftStuds = 0.6 },
+	ringSegments = 12,
+	wallColor = "#1C1826",
+	roomLight = { x = 38, y = 20, z = 36, range = 60, brightness = 1.6 },
+	shimmerRate = 35, -- 3D stage, Shiny only
+	shimmerColors = { "#FF7A7A", "#FFE680", "#7CFF9B", "#7AC8FF", "#E29BFF" },
+	sparklePool = 50, -- 10 grid cards of sparklesPerCard
+	sparklesPerCard = 5,
+	sparklePx = 20,
+	twinkleS = 0.4,
+	rimSpinS = 2,
+	chimeStep = 7,
+}
+
 -- Gamepad selection ring (Features/GamepadNav).
 Theme.selection = {
 	color = Theme.colors.coins,

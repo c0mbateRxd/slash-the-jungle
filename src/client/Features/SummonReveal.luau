@@ -11,6 +11,7 @@ local Heroes = require(Shared:WaitForChild("Config"):WaitForChild("Heroes"))
 local Strings = require(Shared:WaitForChild("Config"):WaitForChild("Strings"))
 
 local Client = script.Parent.Parent
+local Audio = require(Client:WaitForChild("Audio"))
 local Fx = require(Client:WaitForChild("Fx"))
 local Style = require(Client:WaitForChild("Style"))
 local Theme = require(Client:WaitForChild("Theme"))
@@ -22,7 +23,7 @@ local revealViews = IndexPanel.newViews() -- hero ViewportFrames, built once per
 
 -- Beat lengths in seconds, indexed by rarity (Rare..Secret). Style contract 5.
 local TENSION_S = { 0.25, 0.5, 0.8, 1.0, 1.2 }
-local CUES = { "summon_rare", "summon_epic", "summon_legendary", "summon_mythic", "summon_secret" }
+local VFX = Theme.summonFx
 local SECRET_COLOR = Color3.fromHex("#E9F6FF")
 local EPIC, LEGENDARY, MYTHIC, SECRET = 2, 3, 4, 5
 
@@ -82,6 +83,9 @@ local taps = 0
 local action = nil -- "equip" | "again" when a results-grid button was pressed
 local actionRow
 local spin, pulse = nil, nil
+local starLabel, vignette
+local sparkles = {} -- pooled Shiny twinkles: { label, tween }
+local sparkleCursor = 0
 
 local function rarityColor(rarity)
 	local row = Economy.odds[rarity]
@@ -176,6 +180,37 @@ local function build()
 	flash.Size = UDim2.fromScale(1, 1)
 	flash.BackgroundColor3 = Color3.new(1, 1, 1)
 
+	vignette = SummonStage.vignette(gui, 2)
+	starLabel = Instance.new("TextLabel")
+	starLabel.Name = "Stars"
+	starLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	starLabel.Position = UDim2.fromScale(0.5, VFX.revealStarsY)
+	starLabel.Size = UDim2.new(1, 0, 0, VFX.starPx + Theme.sizes.paddingPx)
+	starLabel.BackgroundTransparency = 1
+	starLabel.Font = Theme.fonts.title
+	starLabel.TextSize = VFX.starPx
+	starLabel.TextColor3 = VFX.starColor
+	starLabel.TextStrokeTransparency = 0
+	starLabel.AutoLocalize = false
+	starLabel.ZIndex = 4
+	starLabel.Visible = false
+	starLabel.Parent = gui
+
+	for i = 1, VFX.sparklePool do
+		local s = Instance.new("TextLabel")
+		s.AnchorPoint = Vector2.new(0.5, 0.5)
+		s.Size = UDim2.fromOffset(VFX.sparklePx, VFX.sparklePx)
+		s.BackgroundTransparency = 1
+		s.Text = "✦"
+		s.TextSize = VFX.sparklePx
+		s.TextColor3 = Color3.fromHex(VFX.shimmerColors[(i - 1) % #VFX.shimmerColors + 1])
+		s.AutoLocalize = false
+		s.ZIndex = 3
+		-- three speeds, so neighbours drift out of step
+		local info = TweenInfo.new(VFX.twinkleS * (1 + (i % 3) * 0.35), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+		sparkles[i] = { label = s, tween = TweenService:Create(s, info, { TextTransparency = 1, Rotation = 90 }) }
+	end
+
 	hint = Instance.new("TextLabel")
 	hint.Name = "Hint"
 	hint.AnchorPoint = Vector2.new(0.5, 1)
@@ -248,9 +283,15 @@ local function resetEffects()
 	end
 	dim.BackgroundTransparency = 1
 	actionRow.Visible = false
+	starLabel.Visible = false
+	vignette()
 end
 
 local function clearCards()
+	for _, s in sparkles do
+		s.tween:Cancel()
+		s.label.Parent = nil -- pooled: survives the card
+	end
 	IndexPanel.releaseViews(revealViews) -- detach the pooled hero views before destroying the cards
 	for _, child in holder:GetChildren() do
 		child:Destroy()
@@ -283,7 +324,7 @@ local function burst(rarity, color, motion)
 		task.wait(L.hitStopS)
 		tween(flash, if rarity >= SECRET then L.secretFlashFadeS else L.flashFadeS, { BackgroundTransparency = 1 })
 	end
-	Fx.sound(CUES[rarity])
+	SummonStage.cue(rarity)
 	ring(ringA, color, if rarity >= EPIC then L.ringMaxPx else L.ringSmallPx, 0)
 	if rarity >= MYTHIC then
 		ring(ringB, color, L.ringMaxPx, L.ringDelayS)
@@ -341,11 +382,36 @@ local function ceremony(result)
 	orbScale.Scale = 0
 	orb.Visible = true
 	tween(orbScale, L.anticipationS, { Scale = 1 }, Enum.EasingStyle.Back)
-	Fx.sound("summon_charge")
+	Audio.play("summon_charge", VFX.pitchStep[rarity])
+	vignette(color, rarity)
 	if not pause(L.anticipationS, base) then
 		pulse = TweenService:Create(orbScale, TweenInfo.new(L.orbPulseS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, -1, true), { Scale = L.orbPulse })
 		pulse:Play()
-		if not pause(TENSION_S[rarity], base) then
+		-- stars light one by one up to the rolled rarity, then everything implodes into the orb
+		local motion = not GuiService.ReducedMotionEnabled
+		local implodeS = if motion then VFX.implodeS[rarity] else 0
+		local skipped = false
+		starLabel.Visible = true
+		for i = 1, rarity do
+			starLabel.Text = string.rep("★", i)
+			skipped = pause((TENSION_S[rarity] - implodeS) / rarity, base)
+			if skipped then
+				break
+			end
+		end
+		if not skipped and motion then
+			pulse:Cancel()
+			local stroke = ringA:FindFirstChildOfClass("UIStroke")
+			stroke.Color, stroke.Transparency = color, 0
+			ringA.Size = UDim2.fromOffset(L.ringMaxPx, L.ringMaxPx)
+			ringA.Visible = true
+			tween(ringA, implodeS, { Size = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			tween(orbScale, implodeS, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			skipped = pause(implodeS, base)
+			ringA.Visible = false
+		end
+		starLabel.Visible = false
+		if not skipped then
 			if rarity >= LEGENDARY and not GuiService.ReducedMotionEnabled then
 				playStage(result)
 			else
@@ -389,6 +455,49 @@ local function addArt(card, result)
 	view.Size = UDim2.fromScale(1, 1)
 end
 
+-- Shiny: a rainbow rim turning round the card, twinkles over it and a SHINY badge.
+local function shimmer(card)
+	local motion = not GuiService.ReducedMotionEnabled
+	local keys = {}
+	for i, hex in VFX.shimmerColors do
+		keys[i] = ColorSequenceKeypoint.new((i - 1) / (#VFX.shimmerColors - 1), Color3.fromHex(hex))
+	end
+	for _, stroke in card:GetChildren() do -- Style.card adds one stroke, buildCard another
+		if stroke:IsA("UIStroke") then
+			stroke.Color = Color3.new(1, 1, 1)
+			local rim = Instance.new("UIGradient")
+			rim.Color = ColorSequence.new(keys)
+			rim.Parent = stroke
+			if motion then
+				local info = TweenInfo.new(VFX.rimSpinS, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1)
+				TweenService:Create(rim, info, { Rotation = 360 }):Play()
+			end
+		end
+	end
+	for _ = 1, VFX.sparklesPerCard do
+		sparkleCursor = sparkleCursor % #sparkles + 1
+		local s = sparkles[sparkleCursor]
+		s.label.Position = UDim2.fromScale(0.1 + math.random() * 0.8, 0.08 + math.random() * 0.8)
+		s.label.TextTransparency, s.label.Rotation = 0, 0
+		s.label.Parent = card
+		if motion then
+			s.tween:Play()
+		end
+	end
+	local badge = label(card, "✦ " .. Strings.shiny:upper() .. " ✦", L.artTop, L.nameH, VFX.starColor, Theme.fonts.title)
+	badge.TextStrokeTransparency = 0
+	badge.ZIndex = 4
+end
+
+local function chime(results)
+	for _, result in results do
+		if result.shiny then
+			Audio.play("shiny", VFX.chimeStep)
+			return
+		end
+	end
+end
+
 -- A rarity-stroked card with art, hero name, rarity + stars and the NEW / +1 ★ tag.
 local function buildCard(parent, result)
 	local hero = Heroes[result.heroId]
@@ -423,6 +532,9 @@ local function buildCard(parent, result)
 		color,
 		Theme.fonts.body
 	)
+	if result.shiny then
+		shimmer(card)
+	end
 	return card
 end
 
@@ -439,6 +551,7 @@ local function showSingle(result, popS, style)
 	aspect.AspectRatio = L.cardAspect
 	aspect.Parent = frame
 	local card = buildCard(frame, result)
+	chime({ result })
 	if card and popS then
 		local scale = Instance.new("UIScale")
 		scale.Scale = L.popFromScale
@@ -467,7 +580,7 @@ local function spotlight(result, full, skipAll, holdS)
 		showSingle(result, L.bounceS, Enum.EasingStyle.Elastic)
 	else
 		dim.BackgroundTransparency = L.dimTransparency
-		Fx.sound(CUES[result.rarity])
+		SummonStage.cue(result.rarity)
 		showSingle(result, if skipAll then nil else L.popS, Enum.EasingStyle.Back)
 	end
 	waitTap(holdS)
@@ -491,6 +604,7 @@ local function showGrid(results, animate)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = frame
 
+	chime(results)
 	local base = taps
 	local skipped = not animate
 	for i, result in results do
@@ -532,7 +646,7 @@ function SummonReveal.play(results, skipAll, skipBelow, autoHoldS)
 			clearCards()
 			ceremony(best)
 		else
-			Fx.sound(CUES[best.rarity])
+			SummonStage.cue(best.rarity)
 		end
 		dim.BackgroundTransparency = L.dimTransparency
 		showGrid(results, not skipAll)
@@ -551,7 +665,10 @@ function SummonReveal.play(results, skipAll, skipBelow, autoHoldS)
 end
 
 function SummonReveal.selfTest()
-	assert(#TENSION_S == #Economy.odds and #CUES == #Economy.odds, "SummonReveal: one beat length and cue per rarity")
+	assert(#TENSION_S == #Economy.odds, "SummonReveal: one beat length per rarity")
+	for i = 1, #TENSION_S do
+		assert(VFX.implodeS[i] < TENSION_S[i], "SummonReveal: the implosion fits inside the tension beat")
+	end
 	for i = 2, #TENSION_S do
 		assert(TENSION_S[i] > TENSION_S[i - 1], "SummonReveal: tension grows with rarity")
 	end

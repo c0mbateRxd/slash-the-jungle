@@ -14,6 +14,7 @@ local Heroes = require(Shared:WaitForChild("Config"):WaitForChild("Heroes"))
 local Strings = require(Shared:WaitForChild("Config"):WaitForChild("Strings"))
 
 local Client = script.Parent.Parent
+local Audio = require(Client:WaitForChild("Audio"))
 local Camera = require(Client:WaitForChild("Camera"))
 local Fx = require(Client:WaitForChild("Fx"))
 local HeroRig = require(Client:WaitForChild("HeroRig"))
@@ -24,13 +25,14 @@ local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 local V3 = Vector3.new
 local LEGENDARY, MYTHIC, SECRET = 3, 4, 5
 local POSE = Theme.summon.heroPose
+local VFX = Theme.summonFx
+local KAPPA = 0.5523 -- Bezier handle / radius for a quarter circle
 -- Weapon-arm joint: description R15, R6, and HeroRig (joints are named after the part they move).
 local ARM_JOINTS = { RightShoulder = true, ["Right Shoulder"] = true, RightUpperArm = true }
 
 local S = {
 	origin = V3(0, -500, 0), -- below the map; the hub/lane never reach it
 	roomSize = 140,
-	wallColor = "#07050D",
 	floorY = 0,
 	sigilDiameter = 16,
 	sigilThickness = 0.2,
@@ -56,10 +58,8 @@ local S = {
 	ringCount = 2,
 	ringStartDiameter = 4,
 	ringEndDiameter = 70,
-	ringThickness = 0.4,
 	ringS = 0.7,
 	ringDelayS = 0.14,
-	ringTransparency = 0.15,
 	orbiterCount = 3,
 	orbitRadius = 5.5,
 	orbitHeightRatio = 0.5, -- of hero height
@@ -107,18 +107,19 @@ local S = {
 	guiOrder = 4,
 }
 
--- Per rarity: silence before the flash, stage length, cue.
+-- Per rarity: silence before the flash, stage length.
 local TIER = {
-	[LEGENDARY] = { silenceS = 0, stageS = 1.35, cue = "summon_legendary" },
-	[MYTHIC] = { silenceS = 0.25, stageS = 2.1, cue = "summon_mythic" },
-	[SECRET] = { silenceS = 0.5, stageS = 2.85, cue = "summon_secret" },
+	[LEGENDARY] = { silenceS = 0, stageS = 1.35 },
+	[MYTHIC] = { silenceS = 0.25, stageS = 2.1 },
+	[SECRET] = { silenceS = 0.5, stageS = 2.85 },
 }
 
 local SummonStage = {}
 
 local built = false
 local stage, gui, flashFrame, labels, catcher
-local sigil, pedestal, rimLights, holders, beams, orbiters, rings, shards, rocks, burstEmitter, glitterEmitter
+local sigil, pedestal, rimLights, holders, beams, orbiters, shards, rocks, burstEmitter, glitterEmitter
+local sigilRings, shockRings, roomLights, burstPart, shimmerEmitter, vignette
 local bloom, correction
 local heroClones = {}
 local armRaisers = {} -- model -> function(radians) that lifts its weapon arm
@@ -155,6 +156,7 @@ local function emitter(parent, rate, speed, lifetime, spread)
 	e.Lifetime = NumberRange.new(lifetime * 0.6, lifetime)
 	e.SpreadAngle = Vector2.new(spread, spread)
 	e.LightEmission = 1
+	e.Texture = VFX.sparkleTexture
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) })
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
 	e.Parent = parent
@@ -172,6 +174,93 @@ local function beam(holder, attach0, attach1)
 	b.Enabled = false
 	b.Parent = holder
 	return b
+end
+
+-- A flat circle of four curved Beams; shapeRing resizes it without creating anything.
+local function beamRing(name)
+	local ring = { part = part(name, V3(0.2, 0.2, 0.2)), attachments = {}, beams = {} }
+	ring.part.Transparency = 1
+	for i = 1, 4 do
+		local a = Instance.new("Attachment")
+		a.Parent = ring.part
+		ring.attachments[i] = a
+	end
+	for i = 1, 4 do
+		local b = beam(ring.part, ring.attachments[i], ring.attachments[i % 4 + 1])
+		b.Segments = VFX.ringSegments
+		ring.beams[i] = b
+	end
+	return ring
+end
+
+local function shapeRing(ring, center, radius, width)
+	ring.part.CFrame = CFrame.new(center)
+	for i = 1, 4 do
+		local a = (i - 1) * math.pi / 2
+		local out, tangent = V3(math.cos(a), 0, math.sin(a)), V3(-math.sin(a), 0, math.cos(a))
+		ring.attachments[i].CFrame = CFrame.fromMatrix(out * radius, tangent, Vector3.yAxis)
+		local b = ring.beams[i]
+		b.CurveSize0, b.CurveSize1 = KAPPA * radius, KAPPA * radius
+		b.Width0, b.Width1 = width, width
+		b.Enabled = width > 0
+	end
+end
+
+local function colorRing(ring, seq)
+	for _, b in ring.beams do
+		b.Color = seq
+	end
+end
+
+local function parkRing(ring)
+	Pools.parkPart(ring.part)
+	for _, b in ring.beams do
+		b.Enabled = false
+	end
+end
+
+-- Rarity-coloured edge glow (also used by SummonReveal). Returns set(color, rarity).
+function SummonStage.vignette(parent, z)
+	local edges = {}
+	local depth = VFX.vignetteDepth
+	for i, spec in
+		{
+			{ Vector2.new(0.5, 0), UDim2.fromScale(1, depth), 90 },
+			{ Vector2.new(0.5, 1), UDim2.fromScale(1, depth), -90 },
+			{ Vector2.new(0, 0.5), UDim2.fromScale(depth, 1), 0 },
+			{ Vector2.new(1, 0.5), UDim2.fromScale(depth, 1), 180 },
+		}
+	do
+		local f = Instance.new("Frame")
+		f.AnchorPoint, f.Position = spec[1], UDim2.fromScale(spec[1].X, spec[1].Y)
+		f.Size = spec[2]
+		f.BorderSizePixel = 0
+		f.BackgroundTransparency = 1
+		f.ZIndex = z
+		local g = Instance.new("UIGradient")
+		g.Rotation = spec[3]
+		g.Transparency = NumberSequence.new(0, 1)
+		g.Parent = f
+		f.Parent = parent
+		edges[i] = f
+	end
+	return function(edgeColor, rarity)
+		for _, f in edges do
+			f.Visible = rarity ~= nil
+			if rarity then
+				f.BackgroundColor3 = edgeColor
+				f.BackgroundTransparency = VFX.vignetteTransparency[rarity]
+			end
+		end
+	end
+end
+
+-- The rarity's cue, pitched by tier, with a boom layered under the top tiers.
+function SummonStage.cue(rarity)
+	Audio.play(VFX.cues[rarity], VFX.pitchStep[rarity])
+	if rarity >= VFX.boomFromRarity then
+		Audio.play(VFX.boomCue)
+	end
 end
 
 local function uiLabel(name, px, y)
@@ -213,7 +302,7 @@ local function build()
 			{ V3(R, R, T), V3(0, R / 2, R / 2) },
 		}
 	do
-		local p = part("Wall" .. i, spec[1], nil, S.wallColor)
+		local p = part("Wall" .. i, spec[1], nil, VFX.wallColor)
 		p.CFrame = CFrame.new(S.origin + spec[2])
 	end
 
@@ -221,6 +310,33 @@ local function build()
 	local light = Instance.new("PointLight")
 	light.Range, light.Brightness, light.Enabled = S.sigilLightRange, S.sigilLightBrightness, false
 	light.Parent = sigil
+	sigil.Transparency = 1 -- the visible sigil is the two beam rings
+	sigilRings = { beamRing("SigilOuter"), beamRing("SigilInner") }
+	for _, ring in sigilRings do
+		for _, b in ring.beams do
+			b.Transparency = NumberSequence.new(0, 0.85) -- comet tails, so the spin reads
+		end
+	end
+	shockRings = {}
+	for i = 1, S.ringCount do
+		shockRings[i] = beamRing("Shock" .. i)
+	end
+	local anchor = part("RoomLights", V3(0.2, 0.2, 0.2))
+	anchor.Transparency = 1
+	anchor.CFrame = CFrame.new(S.origin)
+	roomLights = {}
+	local room = VFX.roomLight
+	for _, x in { -room.x, room.x } do
+		for _, z in { -room.z, room.z } do
+			local a = Instance.new("Attachment")
+			a.Position = V3(x, room.y, z)
+			a.Parent = anchor
+			local l = Instance.new("PointLight")
+			l.Range, l.Brightness, l.Enabled = room.range, room.brightness, false
+			l.Parent = a
+			table.insert(roomLights, l)
+		end
+	end
 	pedestal = part("Pedestal", V3(S.pedestalHeight, S.pedestalDiameter, S.pedestalDiameter), Enum.PartType.Cylinder, "#14101C")
 	rimLights = {}
 	for i = 1, 2 do
@@ -249,15 +365,17 @@ local function build()
 		p.Transparency = 1
 		orbiters[i] = { part = p, emitter = emitter(p, S.sparkRate, 6, 1, 180) }
 	end
-	local center = part("Burst", V3(0.2, 0.2, 0.2), nil, "#FFFFFF")
-	center.Transparency = 1
-	burstEmitter = emitter(center, 0, 30, 1.2, 180)
-	glitterEmitter = emitter(center, 0, 14, 1.8, 180)
+	burstPart = part("Burst", V3(0.2, 0.2, 0.2), nil, "#FFFFFF")
+	burstPart.Transparency = 1
+	burstEmitter = emitter(burstPart, 0, 30, 1.2, 180)
+	glitterEmitter = emitter(burstPart, 0, 14, 1.8, 180)
 	glitterEmitter.Color = ColorSequence.new(color(S.glitterColor))
-
-	rings = Pools.new(S.ringCount, function(i)
-		return part("Ring" .. i, V3(S.ringThickness, S.ringStartDiameter, S.ringStartDiameter), Enum.PartType.Cylinder, "#FFFFFF", Enum.Material.Neon)
-	end, Pools.parkPart)
+	shimmerEmitter = emitter(burstPart, VFX.shimmerRate, 5, 1.4, 180)
+	local rainbow = {}
+	for i, hex in VFX.shimmerColors do
+		rainbow[i] = ColorSequenceKeypoint.new((i - 1) / (#VFX.shimmerColors - 1), color(hex))
+	end
+	shimmerEmitter.Color = ColorSequence.new(rainbow)
 	shards = {}
 	for i = 1, S.shardCount do
 		shards[i] = part("Shard" .. i, S.shardSize, nil, "#FFFFFF", Enum.Material.Neon)
@@ -287,12 +405,16 @@ local function build()
 	flashFrame.BorderSizePixel = 0
 	flashFrame.ZIndex = 3
 	flashFrame.Parent = gui
+	vignette = SummonStage.vignette(gui, 1)
 	labels = {
 		title = uiLabel("Title", S.titlePx, S.bannerY[1]),
 		name = uiLabel("Name", S.namePx, S.bannerY[2]),
 		odds = uiLabel("Odds", S.oddsPx, S.bannerY[3]),
 		tags = uiLabel("Tags", S.tagPx, S.bannerY[4]),
+		stars = uiLabel("Stars", VFX.starPx, VFX.stageStarsY),
 	}
+	labels.stars.TextColor3 = VFX.starColor
+	labels.stars.AutoLocalize = false
 	-- The title is a static rarity name and stays translatable; the rest is per-hero or per-roll.
 	labels.name.AutoLocalize = false
 	labels.odds.AutoLocalize = false
@@ -419,10 +541,20 @@ local function cleanup(r)
 	for _, rock in rocks do
 		Pools.parkPart(rock.part)
 	end
-	for _, ring in r.rings do
-		rings.release(ring.part)
+	for _, ring in sigilRings do
+		parkRing(ring)
 	end
-	table.clear(r.rings)
+	for _, ring in shockRings do
+		parkRing(ring)
+	end
+	for _, l in roomLights do
+		l.Enabled = false
+	end
+	shimmerEmitter.Enabled = false
+	for _, e in { burstEmitter, glitterEmitter, shimmerEmitter } do
+		e:Clear()
+	end
+	Pools.parkPart(burstPart)
 	if r.model then
 		r.model.Parent = nil
 	end
@@ -530,16 +662,23 @@ local function setup(r)
 		o.emitter.Enabled = true
 	end
 	burstEmitter.Color = sparkSeq
-	for i = 1, S.ringCount do
-		local ring = rings.acquire()
-		if ring then
-			ring.Color = rarityColor
-			r.rings[i] = { part = ring, start = (i - 1) * S.ringDelayS }
-			if rarity < MYTHIC then
-				break -- one shock ring below Mythic
-			end
-		end
+	burstPart.CFrame = CFrame.new(top + V3(0, size.Y / 2, 0))
+	shimmerEmitter.Enabled = result.shiny == true
+	r.ringUsed = if rarity >= MYTHIC then S.ringCount else 1 -- one shock ring below Mythic
+	for _, ring in shockRings do
+		colorRing(ring, ColorSequence.new(rarityColor))
 	end
+	local outer = S.sigilDiameter / 2
+	for i, ring in sigilRings do
+		colorRing(ring, if rarity == SECRET then coreSeq else ColorSequence.new(rarityColor))
+		local radius = if i == 1 then outer else outer * VFX.sigil.innerRatio
+		shapeRing(ring, O + V3(0, VFX.sigil.liftStuds, 0), radius, VFX.sigil.width)
+	end
+	for _, l in roomLights do
+		l.Color, l.Enabled = rarityColor, true
+	end
+	vignette(rarityColor, rarity)
+	labels.stars.Text = ""
 	if rarity >= SECRET then
 		for _, p in shards do
 			p.Color = Color3.fromHSV(math.random(), S.prismSat, 1)
@@ -592,13 +731,19 @@ local function frame(r, t)
 		local w = S.pillarWidth * env * (if i == 2 then S.pillarRimScale else 1)
 		b.Width0, b.Width1 = w, w
 	end
-	for _, ring in r.rings do
-		local p = math.clamp((t - ring.start) / S.ringS, 0, 1)
+	for i = 1, r.ringUsed do
+		local p = math.clamp((t - (i - 1) * S.ringDelayS) / S.ringS, 0, 1)
 		local d = S.ringStartDiameter + (S.ringEndDiameter - S.ringStartDiameter) * easeOut(p)
-		ring.part.Size = V3(S.ringThickness, d, d)
-		ring.part.CFrame = CFrame.new(S.origin + V3(0, S.floorY + S.ringThickness, 0)) * FLAT
-		ring.part.Transparency = S.ringTransparency + (1 - S.ringTransparency) * p
+		shapeRing(shockRings[i], S.origin + V3(0, S.floorY + VFX.shock.liftStuds, 0), d / 2, VFX.shock.width * (1 - p))
 	end
+	if r.motion then
+		for i, ring in sigilRings do
+			local turn = t * VFX.sigil.radPerS * (if i == 1 then 1 else -1)
+			ring.part.CFrame = CFrame.new(ring.part.Position) * CFrame.Angles(0, turn, 0)
+		end
+	end
+	local stars = math.clamp(math.floor((t - S.bannerDelayS) / VFX.stageStarStepS) + 1, 0, rarity)
+	labels.stars.Text = string.rep("★", stars)
 	for i, o in orbiters do
 		local a = t * S.orbitRadPerS + (i - 1) * 2 * math.pi / S.orbiterCount
 		o.part.CFrame = CFrame.new(C + V3(math.cos(a) * S.orbitRadius, H * S.orbitHeightRatio, math.sin(a) * S.orbitRadius))
@@ -686,7 +831,7 @@ local function sequence(r)
 	if r.skipped then
 		return
 	end
-	Fx.sound(tier.cue)
+	SummonStage.cue(r.result.rarity)
 	if r.result.rarity >= MYTHIC then
 		Fx.impact("crit")
 	end
@@ -694,18 +839,17 @@ local function sequence(r)
 	if r.result.shiny then
 		glitterEmitter:Emit(S.glitterBurst)
 	end
-	if r.motion and r.result.rarity >= SECRET then
-		correction.Brightness = 1
-		correction.Enabled = true
-		for _ = 1, S.correctionFlashFrames do
-			RunService.RenderStepped:Wait()
-		end
-		correction.Enabled = false
-	end
 	t0 = os.clock()
+	local flashes = if r.motion and r.result.rarity >= SECRET then S.correctionFlashFrames else 0
 	repeat
 		local t = os.clock() - t0
 		frame(r, t)
+		-- only once the white frame has faded: under it the colour flash cannot be seen
+		if t >= S.flashFadeS then
+			correction.Brightness = 1
+			correction.Enabled = flashes > 0
+			flashes -= 1
+		end
 		RunService.RenderStepped:Wait()
 	until r.skipped or t >= tier.stageS
 end
@@ -719,7 +863,7 @@ function SummonStage.play(result, onDone, onCovered)
 	if run then
 		finish(run) -- a new roll replaces the running ceremony
 	end
-	local r = { result = result, onDone = onDone, onCovered = onCovered, rings = {}, hidden = {}, ended = false, skipped = false }
+	local r = { result = result, onDone = onDone, onCovered = onCovered, hidden = {}, ended = false, skipped = false }
 	run = r
 	task.spawn(function()
 		local ok, err = pcall(sequence, r)
@@ -743,6 +887,11 @@ function SummonStage.selfTest()
 	assert(TIER[SECRET].stageS > TIER[MYTHIC].stageS and TIER[MYTHIC].stageS > TIER[LEGENDARY].stageS, "SummonStage: stage grows with rarity")
 	assert(raisePose(0) == 0 and math.abs(raisePose(POSE.delayS + POSE.raiseS) - 1) < 1e-9, "SummonStage: rest, then raised")
 	assert(raisePose(POSE.delayS + POSE.raiseS / 2) <= 1 + POSE.overshoot, "SummonStage: raise limit")
+	assert(S.flashFadeS < TIER[SECRET].stageS, "SummonStage: the Secret flash fires inside the stage")
+	assert(VFX.stageStarsY < 0.4 and VFX.starPx >= Theme.sizes.minTextPx, "SummonStage: stars")
+	for _, list in { VFX.cues, VFX.pitchStep, VFX.implodeS, VFX.vignetteTransparency } do
+		assert(#list == #Economy.odds, "SummonStage: one VFX entry per rarity")
+	end
 	assert(thousands(10000) == "10,000" and thousands(182) == "182", "SummonStage: thousands")
 	assert(S.bannerY[4] < 0.4, "SummonStage: banner stays in the top 40%")
 	assert(S.oddsPx >= Theme.sizes.minTextPx, "SummonStage: text size")
