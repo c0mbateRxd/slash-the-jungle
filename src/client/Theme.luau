@@ -111,6 +111,20 @@ Theme.world = {
 	narrowAspectMaxScale = 1.85,
 	backdropZ = { -20, -45, -80 },
 	backdropZStagger = 0.35, -- studs each zone's backdrop sits behind the previous one (anti z-fighting)
+	-- Share of the zone Atmosphere colour mixed in by depth. Backdrop layers: near, mid, far.
+	depthBlend = { 0.15, 0.35, 0.6 },
+	-- The 3D hills, peaks and rear cliff rocks sit in front of the backdrop, so they take less than depthBlend near.
+	hillBlend = 0.08,
+	peakBlend = 0.12,
+	sinkStuds = 0.65, -- trunks, rocks, ferns, pillars and posts reach this far into the ground (0.5 to 1)
+	-- Tuft and pebble at tree and rock bases.
+	skirtPerBase = 2,
+	skirtBudget = 70,
+	skirtSize = { 0.8, 1.4 },
+	skirtRadius = 1.4, -- from a trunk's centre
+	skirtShade = 0.18, -- zone ground tone darkened by this much
+	-- Bank hut: the door clears the ~5.5 stud hero with room to spare.
+	hut = { bodyHeight = 9.5, doorHeight = 7, roofRise = 1.6, signDrop = 1.3 },
 	cameraFollowRate = 8, -- 1/s, smoothing of camera X toward the player (filters stop-start jitter at vines)
 	cameraLeadRate = 1.2, -- 1/s, slow lead turn so the view does not swing on every stop
 	cameraTurnThreshold = 0.5, -- MoveDirection.X needed to flip the lead side
