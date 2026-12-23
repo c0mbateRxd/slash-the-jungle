@@ -106,16 +106,40 @@ Theme.world = {
 	},
 	atmoStartStuds = 30,
 	zonePollS = 0.2,
-	zoneTweenS = 0.6,
+	zoneTweenS = 1.5,
 	ccBase = {
 		saturation = 0.2,
 		contrast = 0.08,
 		brightness = 0.02,
 	},
 	bloom = {
-		threshold = 1.0,
+		threshold = 0.9,
 		intensity = 0.4,
 		size = 18,
+	},
+	-- World motion (World): backdrop parallax, drifting mist cards, foliage wind sway.
+	motion = {
+		parallaxRate = { 0.04, 0.08, 0.12 }, -- near, mid, far: share of camera X the layer follows
+		parallaxWindowStuds = 450,
+		swayCap = 150,
+		swayWindowStuds = 160,
+		swayRefreshS = 0.5,
+		swayNames = { Canopy = true, Bush = true, Fern = true, PropFern = true, CliffBush = true },
+		swayAmpStuds = 0.12,
+		swayTiltRad = 0.04,
+		swayHz = 0.35,
+		swayPhasePerStud = 0.15,
+		lowGfxTag = "LowGfxHide",
+		mist = {
+			count = 8,
+			color = Color3.fromHex("#FFF1DC"),
+			transparency = 0.88,
+			size = Vector3.new(36, 3.5, 0.5),
+			y = { 1.5, 4 },
+			z = { -34, -14 },
+			spanStuds = 260,
+			speed = { 0.6, 1.6 },
+		},
 	},
 	lighting = {
 		clockTime = 14.5,

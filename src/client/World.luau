@@ -1,6 +1,9 @@
 -- Client world dressing (GDD 16): grass ground, three -z depth layers, end cliffs, hub, depth markers, boss gates.
 -- Built once; no per-frame work. The side camera sits at +z, so only flat ground art may pass z = 2.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -9,6 +12,8 @@ local Economy = require(Config:WaitForChild("Economy"))
 local Zones = require(Config:WaitForChild("Zones"))
 local Format = require(Shared:WaitForChild("Format"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local ZoneLighting = require(script.Parent:WaitForChild("ZoneLighting"))
 
 local STUDS_PER_M = Economy.units.studs_per_m
 local LANDMARK_DEEP_MARSH_M = 150
@@ -815,6 +820,134 @@ local function buildEmitter(parent, name, startX, endX, look)
 	emitter.Parent = box
 end
 
+-- ONE Heartbeat loop: backdrop parallax, mist cards, wind sway on <= swayCap foliage parts near the camera.
+-- shortcut: template tree models do not sway (their pivots vary); only Canopy/Bush/Fern parts do.
+local function startMotion(folder)
+	local m = Theme.world.motion
+	local layers = {}
+	for i = 1, #m.parallaxRate do
+		layers[i] = {}
+	end
+	local candidates = {}
+	for _, d in folder:GetDescendants() do
+		if d:IsA("BasePart") then
+			if m.swayNames[d.Name] then
+				table.insert(candidates, { part = d, base = d.CFrame, phase = d.Position.X * m.swayPhasePerStud })
+			end
+		end
+	end
+	for _, d in folder:GetChildren() do
+		local layer = tonumber(d.Name:match("_Backdrop_(%d)_") or d.Name:match("_Horizon_(%d)"))
+		if layer and d:IsA("BasePart") then
+			table.insert(layers[layer], { part = d, base = d.CFrame, half = d.Size.X * 0.5 })
+		end
+	end
+
+	local mist = {}
+	local mp = m.mist
+	local rng = Random.new(LOOK.seed + 2)
+	for i = 1, mp.count do
+		local part = makePart(folder, "MistCard", mp.size, CFrame.new(), mp.color, nil, Enum.PartType.Ball)
+		part.Transparency = mp.transparency
+		mist[i] = {
+			part = part,
+			x = between(rng, { -mp.spanStuds, mp.spanStuds }),
+			y = between(rng, mp.y),
+			z = between(rng, mp.z),
+			speed = between(rng, mp.speed) * (if i % 2 == 0 then 1 else -1),
+		}
+	end
+
+	local active, low = {}, false
+	local hidden = false
+	local function setHidden(inst, on)
+		local parts = if inst:IsA("BasePart") then { inst } else inst:GetDescendants()
+		for _, p in parts do
+			if p:IsA("BasePart") then
+				p.LocalTransparencyModifier = if on then 1 else 0
+			end
+		end
+	end
+	for _, inst in CollectionService:GetTagged(m.lowGfxTag) do
+		setHidden(inst, hidden)
+	end
+	CollectionService:GetInstanceAddedSignal(m.lowGfxTag):Connect(function(inst)
+		setHidden(inst, hidden)
+	end)
+
+	local function refresh(camX)
+		local state = ClientState.get()
+		low = ZoneLighting.isLow(state and state.Settings and state.Settings.lowGfx, UserInputService.PreferredInput)
+		if low ~= hidden then
+			hidden = low
+			for _, inst in CollectionService:GetTagged(m.lowGfxTag) do
+				setHidden(inst, hidden)
+			end
+		end
+		for _, e in active do
+			e.part.CFrame = e.base
+		end
+		table.clear(active)
+		if low then
+			return
+		end
+		for _, e in candidates do
+			e.dist = math.abs(e.base.X - camX)
+			if e.dist < m.swayWindowStuds then
+				table.insert(active, e)
+			end
+		end
+		if #active > m.swayCap then
+			table.sort(active, function(a, b)
+				return a.dist < b.dist
+			end)
+			for i = #active, m.swayCap + 1, -1 do
+				active[i] = nil
+			end
+		end
+	end
+
+	local t, sinceRefresh = 0, math.huge
+	RunService.Heartbeat:Connect(function(dt)
+		local camera = Workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local camX = camera.CFrame.Position.X
+		t += dt
+		sinceRefresh += dt
+		if sinceRefresh >= m.swayRefreshS then
+			sinceRefresh = 0
+			refresh(camX)
+		end
+
+		for layer, list in layers do
+			local offset = Vector3.new(camX * m.parallaxRate[layer], 0, 0)
+			for _, e in list do
+				if math.abs(e.base.X - camX) < m.parallaxWindowStuds + e.half then
+					e.part.CFrame = e.base + offset
+				end
+			end
+		end
+
+		for _, c in mist do
+			c.x += c.speed * dt
+			if c.x - camX > mp.spanStuds then
+				c.x -= 2 * mp.spanStuds
+			elseif c.x - camX < -mp.spanStuds then
+				c.x += 2 * mp.spanStuds
+			end
+			c.part.CFrame = CFrame.new(c.x, c.y, c.z)
+		end
+
+		local w = t * m.swayHz * 2 * math.pi
+		for _, e in active do
+			local s = math.sin(w + e.phase)
+			e.part.CFrame = e.base * CFrame.Angles(0, 0, s * m.swayTiltRad) + Vector3.new(s * m.swayAmpStuds, 0, 0)
+		end
+	end)
+end
+
 function World.start()
 	if builtFolder and builtFolder.Parent then
 		return builtFolder
@@ -897,6 +1030,7 @@ function World.start()
 	if addedCount > LOOK.backdrop.maxAddedParts then
 		warn(("World terrain detail budget exceeded: %d > %d"):format(addedCount, LOOK.backdrop.maxAddedParts))
 	end
+	startMotion(folder)
 	builtFolder = folder
 	return folder
 end
