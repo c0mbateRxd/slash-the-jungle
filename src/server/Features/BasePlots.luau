@@ -17,6 +17,8 @@ local BasePlots = {}
 
 local lastCall = {} -- [player] = { [remote name] = time }
 
+local RemoteGuard = require(script.Parent.Parent:WaitForChild("Security"):WaitForChild("RemoteGuard"))
+
 local function allow(player, key, perSecond)
 	local calls = lastCall[player]
 	if not calls then
@@ -226,15 +228,16 @@ end
 
 function BasePlots.start()
 	local limits = Economy.limits
-	local function on(name, handler)
-		Remotes.get(name).OnServerEvent:Connect(function(player, a, b)
+	local function on(name, schema, handler)
+		Remotes.get(name).OnServerEvent:Connect(RemoteGuard.wrap(name, schema, function(player, a, b)
 			if allow(player, name, limits.default_remote_per_s) then
 				handler(player, a, b)
 			end
-		end)
+		end))
 	end
-	on("PlaceHero", BasePlots.place)
-	on("UnlockPlot", BasePlots.unlock)
+	local slot = { t = "number", int = true, min = 1 }
+	on("PlaceHero", { slot, { t = "number", int = true, min = 0 } }, BasePlots.place)
+	on("UnlockPlot", { slot }, BasePlots.unlock)
 	PlayerData.onLoaded:Connect(onLoaded)
 	Players.PlayerRemoving:Connect(function(player)
 		lastCall[player] = nil

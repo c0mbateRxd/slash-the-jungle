@@ -17,6 +17,8 @@ local Lane = require(Server:WaitForChild("Lane"))
 require(Server:WaitForChild("Combat"))
 local MegaPod = require(Server:WaitForChild("MegaPod"))
 local Economy = require(Server:WaitForChild("Economy"))
+local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("RemoteGuard"))
+local Enforcement = require(Server:WaitForChild("Security"):WaitForChild("Enforcement"))
 
 local PLAYERS_GROUP = "Players"
 if not PhysicsService:IsCollisionGroupRegistered(PLAYERS_GROUP) then
@@ -38,7 +40,9 @@ local VALID_UPGRADE_MODES = { one = true, max = true }
 local buyUpgradeInterval = 1 / EconomyConfig.limits.default_remote_per_s
 local lastBuyUpgrade = {}
 
-Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player, card, mode)
+local BUY_UPGRADE_SCHEMA = { { t = "string" }, { t = "string" } }
+
+Remotes.get("BuyUpgrade").OnServerEvent:Connect(RemoteGuard.wrap("BuyUpgrade", BUY_UPGRADE_SCHEMA, function(player, card, mode)
 	if
 		type(card) ~= "string"
 		or not VALID_UPGRADE_CARDS[card]
@@ -53,7 +57,14 @@ Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player, card, mode)
 	end
 	lastBuyUpgrade[player] = now
 	Economy.buyUpgrade(player, card, mode)
-end)
+end))
+
+-- Decoys: no client code references these, so any call is a modified client.
+for _, name in { "AdminGrantCurrency", "UnlockAllHeroes", "SkipZoneBoss" } do
+	Remotes.get(name).OnServerEvent:Connect(function(player)
+		Enforcement.strike(player, "honeypot")
+	end)
+end
 
 Players.PlayerAdded:Connect(PlayerData.start)
 for _, player in Players:GetPlayers() do

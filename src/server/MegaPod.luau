@@ -12,6 +12,7 @@ local Server = script.Parent
 local Telemetry = require(Server:WaitForChild("Telemetry"))
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local LiveOps = require(Server:WaitForChild("LiveOps"))
+local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("RemoteGuard"))
 local Lane = require(Server:WaitForChild("Lane"))
 
 local CFG = Economy.megapod
@@ -330,7 +331,9 @@ function MegaPod.selfTest()
 end
 
 buildFloor()
-actionRemote.OnServerEvent:Connect(onAction)
+actionRemote.OnServerEvent:Connect(RemoteGuard.wrap("MegaPodAction", {
+	{ t = "table", fields = { action = { t = "string" }, index = { t = "number", int = true, min = 0 } } },
+}, onAction))
 Lane.onMegaPodLeave:Connect(MegaPod.exitMegaPod)
 Players.PlayerRemoving:Connect(onPlayerRemoving)
 RunService.Heartbeat:Connect(onHeartbeat)

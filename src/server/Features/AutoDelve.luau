@@ -7,6 +7,7 @@ local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Server = script.Parent.Parent
+local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("RemoteGuard"))
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local LiveOps = require(Server:WaitForChild("LiveOps"))
 local Lane = require(Server:WaitForChild("Lane"))
@@ -59,7 +60,9 @@ function AutoDelve.selfTest()
 end
 
 function AutoDelve.start()
-	Remotes.get("AutoDelve").OnServerEvent:Connect(onRequest)
+	Remotes.get("AutoDelve").OnServerEvent:Connect(
+		RemoteGuard.wrap("AutoDelve", { { t = "table", fields = { on = { t = "boolean" } } } }, onRequest)
+	)
 	Lane.onBossKill:Connect(unlock) -- every boss kill means zone 1 is behind the player
 	PlayerData.onLoaded:Connect(function(player)
 		local profile = PlayerData.get(player)
