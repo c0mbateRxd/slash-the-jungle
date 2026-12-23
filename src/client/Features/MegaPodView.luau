@@ -32,6 +32,7 @@ local LOOK = {
 	portalPostSize = Vector3.new(1, 10, 1),
 	portalTopSize = Vector3.new(9, 1, 1),
 	portalHalfWidth = 4,
+	portalTransparency = 0.35,
 	labelWidthPx = 300,
 	labelHeightPx = 28,
 	warnS = 60, -- the countdown shows this long before an event
@@ -197,7 +198,9 @@ local function build()
 
 	local x = CFG.portal_x_m * STUDS_PER_M
 	local function addPortalPart(size, offset)
-		local part = makePart("MegaPortal", size, Color3.fromHex(zone.accent), Enum.Material.Neon)
+		-- Glass, not Neon: flat neon strips read as goofy against the wooden hub (owner, style contract 2).
+		local part = makePart("MegaPortal", size, Color3.fromHex(zone.accent), Enum.Material.Glass)
+		part.Transparency = LOOK.portalTransparency
 		table.insert(portal, { part = part, cframe = CFrame.new(Vector3.new(x, 0, LOOK.portalZ) + offset) })
 	end
 	local post = LOOK.portalPostSize

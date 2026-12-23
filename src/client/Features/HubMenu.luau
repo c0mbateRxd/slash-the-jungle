@@ -18,7 +18,7 @@ local LAYOUT = {
 	clearPollS = 0.25,
 }
 local ORDER = { Summon = 1, Squad = 2, Index = 3, Shop = 4, More = 5, Invite = 6 }
-local ICONS = { Summon = "✦", Squad = "⚔", Index = "▦", Shop = "◆", More = "≡", Invite = "✚" }
+local ICONS = { Summon = "★", Squad = "⚔", Index = "▦", Shop = "◆", More = "≡", Invite = "✚" }
 
 local HubMenu = {}
 
