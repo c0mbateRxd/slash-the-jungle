@@ -169,6 +169,45 @@ Theme.fx = {
 	slamShakeS = 0.18,
 	shakeHz = 30,
 	shakeYFreqRatio = 1.3, -- Y runs faster than X so the shake is not a straight diagonal
+	-- Per-hero swing and Ultimate VFX (HeroSwingVfx). Kit meshes live in ReplicatedStorage.Assets.VFX, found by name prefix.
+	hero = {
+		swingLifeS = 0.22,
+		startTransparency = 0.2,
+		accentTransparency = 0.5,
+		accentScale = 1.25,
+		startScale = 0.4,
+		swingEmit = 6,
+		forwardStuds = 4,
+		minStreakStuds = 0.5,
+		spinRadPerS = math.rad(900),
+		assetWaitS = 5,
+		-- poolSize = records per kit; orient turns the mesh into lane space (guess: check in Studio when the asset changes).
+		kits = {
+			crescent = { prefix = "M1_01", poolSize = 8, orient = CFrame.new() },
+			cross = { prefix = "M1_02", poolSize = 4, orient = CFrame.new() },
+			ring = { prefix = "M1_04", poolSize = 6, orient = CFrame.Angles(0, 0, math.rad(90)) },
+			dome = { prefix = "M1_05", poolSize = 2, orient = CFrame.new() },
+			helix = { prefix = "M1_07", poolSize = 2, orient = CFrame.new() },
+			halo = { prefix = "M1_09", poolSize = 6, orient = CFrame.new() },
+			cone = { prefix = "M1_10", poolSize = 6, alignLongest = true },
+		},
+		-- Basic swing per hero vfx.shape: kit, size of the longest side, roll, and how thin the non-long axes are (1 = uniform).
+		shapes = {
+			arc = { kit = "crescent", studs = 7, rollRad = math.rad(-20), thin = 1 },
+			crescent = { kit = "crescent", studs = 10, rollRad = math.rad(-40), thin = 1 },
+			stab = { kit = "cone", studs = 9, rollRad = 0, thin = 0.3 },
+			punch = { kit = "ring", studs = 6, rollRad = 0, thin = 1 },
+			orb = { kit = "halo", studs = 5, rollRad = 0, thin = 1, spin = true },
+		},
+		-- Ultimates (SquadView): sizes in studs; the dash streak is this thick, fields hold full strength for holdFrac of their time.
+		ultSlashStuds = 8,
+		ultWaveStuds = 12,
+		ultStreakThickStuds = 3,
+		ultFieldDomeStuds = 14,
+		ultFieldHelixStuds = 12,
+		ultFieldHoldFrac = 0.8,
+		ultSweepS = 0.35,
+	},
 	cutParticles = 8,
 	critParticles = 18,
 	maxEmitters = 40,
