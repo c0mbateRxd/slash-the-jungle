@@ -35,6 +35,11 @@ local LAYOUT = {
 	maxDtS = 0.1,
 	assetsWaitS = 10,
 	buttonWidthPx = 96,
+	iconPx = 40,
+	badgePx = 28,
+	cameraDistance = 2.4, -- x the model's longest side
+	cameraFov = 40,
+	cameraTilt = Vector3.new(0.6, 0.35, 1), -- direction from the model centre to the camera
 }
 local KIND_TEXT = { amber = "Amber", luck = "Luck", spore = "Spore", damage = "Damage" }
 
@@ -143,7 +148,47 @@ local function oddsText()
 	return "Tier odds: " .. table.concat(parts, "  ") .. "\nBuff by tier: " .. table.concat(ranges, "  ") .. "\nLuck raises A, S and SS odds."
 end
 
-local function row(order, text, color)
+-- One ViewportFrame per row: the model is cloned once into it and framed by the camera.
+local function addIcon(frame, petId)
+	local source = ReplicatedStorage:FindFirstChild("Assets")
+	source = source and source:FindFirstChild("Pets")
+	source = source and source:FindFirstChild(PetConfig.items[petId].model)
+	if not source then
+		return
+	end
+	local view = Instance.new("ViewportFrame")
+	view.Name = "PetIcon"
+	view.AnchorPoint = Vector2.new(0, 0.5)
+	view.Position = UDim2.fromScale(0, 0.5)
+	view.Size = UDim2.fromOffset(LAYOUT.iconPx, LAYOUT.iconPx)
+	view.BackgroundTransparency = 1
+	view.Parent = frame
+	local model = source:Clone()
+	model.Parent = view
+	local center, size = model:GetBoundingBox()
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = LAYOUT.cameraFov
+	camera.CFrame = CFrame.lookAt(center.Position + LAYOUT.cameraTilt.Unit * math.max(size.X, size.Y, size.Z) * LAYOUT.cameraDistance, center.Position)
+	camera.Parent = view
+	view.CurrentCamera = camera
+end
+
+local function addBadge(frame, tier)
+	local badge = Instance.new("TextLabel")
+	badge.Name = "TierBadge"
+	badge.AnchorPoint = Vector2.new(0, 0.5)
+	badge.Position = UDim2.new(0, LAYOUT.iconPx + Theme.sizes.gapPx, 0.5, 0)
+	badge.Size = UDim2.fromOffset(LAYOUT.badgePx + Theme.sizes.gapPx, LAYOUT.badgePx)
+	badge.BackgroundColor3 = Theme.colors.petTier[tier]
+	badge.Font = Theme.fonts.title
+	badge.TextSize = Theme.sizes.minTextPx
+	badge.TextColor3 = Theme.colors.stroke
+	badge.Text = Economy.pets.tiers[tier]
+	Style.corner(badge)
+	badge.Parent = frame
+end
+
+local function row(order, text, color, petId, tier)
 	local frame = Instance.new("Frame")
 	frame.BackgroundTransparency = 1
 	frame.Size = UDim2.new(1, 0, 0, Theme.sizes.minTouchPx)
@@ -152,6 +197,16 @@ local function row(order, text, color)
 	local label = HubMenu.label(frame, text, color)
 	label.AutomaticSize = Enum.AutomaticSize.None
 	label.Size = UDim2.new(1, -2 * (LAYOUT.buttonWidthPx + Theme.sizes.gapPx), 1, 0)
+	if petId then
+		addIcon(frame, petId)
+		local inset = LAYOUT.iconPx + Theme.sizes.gapPx
+		if tier then
+			addBadge(frame, tier)
+			inset += LAYOUT.badgePx + 2 * Theme.sizes.gapPx
+		end
+		label.Position = UDim2.fromOffset(inset, 0)
+		label.Size = UDim2.new(1, -(2 * (LAYOUT.buttonWidthPx + Theme.sizes.gapPx) + inset), 1, 0)
+	end
 	return frame
 end
 
@@ -182,7 +237,7 @@ local function render()
 
 	for _, id in PetConfig.order do
 		local item = PetConfig.items[id]
-		local frame = row(nextOrder(), ("%s: boosts %s\n%s %s"):format(item.name, KIND_TEXT[item.kind], Format.short(item.cost), Strings.gems))
+		local frame = row(nextOrder(), ("%s: boosts %s\n%s %s"):format(item.name, KIND_TEXT[item.kind], Format.short(item.cost), Strings.gems), nil, id)
 		addButton(frame, 1, "Buy", Style.colors.primary, gems >= item.cost and #owned < Economy.pets.max_owned, function()
 			Remotes.get("BuyPet"):FireServer(id)
 		end)
@@ -193,7 +248,7 @@ local function render()
 	for _, entry in owned do
 		local isOut = table.find(equipped, entry.uid) ~= nil
 		local cost = Formulas.round3(Economy.pets.reroll_amber * Economy.pets.reroll_growth ^ entry.rerolls)
-		local frame = row(nextOrder(), ("%s\nReroll: %s %s"):format(buffText(entry), Format.short(cost), Strings.coins))
+		local frame = row(nextOrder(), ("%s\nReroll: %s %s"):format(buffText(entry), Format.short(cost), Strings.coins), nil, entry.petId, entry.tier)
 		addButton(frame, 1, if isOut then "Put away" else "Equip", Style.colors.primary, isOut or #equipped < Economy.pets.max_equipped, function()
 			Audio.play("pet_equip")
 			Remotes.get("EquipPet"):FireServer(entry.uid, not isOut)

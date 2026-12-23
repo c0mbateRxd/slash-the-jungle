@@ -17,6 +17,13 @@ Theme.colors = {
 	sporeSafe = Color3.fromHex("#22C55E"),
 	sporeWarn = Color3.fromHex("#F59E0B"),
 	sporeDanger = Color3.fromHex("#EF4444"),
+	petTier = { -- indexed like Economy.pets.tiers: C, B, A, S, SS
+		Color3.fromHex("#9CA3AF"),
+		Color3.fromHex("#22C55E"),
+		Color3.fromHex("#3B82F6"),
+		Color3.fromHex("#A855F7"),
+		Color3.fromHex("#F5B700"),
+	},
 	rarity = {
 		Rare = Color3.fromHex("#3B82F6"),
 		Epic = Color3.fromHex("#A855F7"),
@@ -251,10 +258,11 @@ Theme.vines = {
 	tipSize = Vector3.new(0.4, 0.5, 0.4),
 	tipWhiten = 0.15,
 	tipDepthWhiten = 0.45, -- added across one zone
-	stubbleHeight = 0.4,
-	stubbleWidthFrac = 0.9, -- of the column width; the gap keeps neighbours from z-fighting
+	stubbleHeight = 0.2, -- below the uncut blades
+	stubbleWidthFrac = 1, -- of the column width: touching slabs leave no gaps (only side faces meet)
 	stubbleDepth = 1.6,
-	stubbleGroundBlend = 0.8,
+	stubbleGroundBlend = 0.4,
+	stubbleDarken = 0.35, -- toward black: reads as cut, natural grass
 	debrisCount = 24,
 	debrisHeightFrac = 0.45, -- of the blade that is sliced off
 	debrisLifeS = NumberRange.new(0.4, 0.6),

@@ -1,5 +1,6 @@
 -- Unlock banner: slides down from the top on a new zone, Blade Tier or hero (GDD 06, 12).
 -- One Frame built once and reused; overlapping unlocks queue.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -26,6 +27,8 @@ local LAYOUT = {
 	zoneTitle = "New Zone: ",
 	bladeTitle = "Blade Tier ",
 	heroTitle = "New Hero: ",
+	revealGui = "SummonReveal",
+	revealGraceS = 0.4, -- the hero patch can land just before the reveal card opens
 }
 
 local UnlockBanner = {}
@@ -69,7 +72,19 @@ local function buildBanner()
 	bannerLabel.Parent = banner
 end
 
+-- The reveal card already says NEW, so a hero banner is dropped while it is up.
+local function revealShowing()
+	local gui = Players.LocalPlayer.PlayerGui:FindFirstChild(LAYOUT.revealGui)
+	return gui ~= nil and gui.Enabled
+end
+
 local function present(text)
+	if text:sub(1, #LAYOUT.heroTitle) == LAYOUT.heroTitle then
+		task.wait(LAYOUT.revealGraceS)
+		if revealShowing() then
+			return
+		end
+	end
 	bannerLabel.Text = text
 	local hidden = UDim2.new(0.5, 0, 0, -LAYOUT.heightPx)
 	local shown = UDim2.new(0.5, 0, 0, LAYOUT.topPx)
