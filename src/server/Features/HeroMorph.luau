@@ -1,5 +1,7 @@
--- The player's own R15 character is their lead hero (owner override 2026-12-23): Heroes[id].avatar is applied as a
--- HumanoidDescription on spawn and whenever LeadHeroId changes, then the upright lock is enforced.
+-- The player's own R15 character is their lead hero (owner override 2026-12-23): on spawn and whenever LeadHeroId
+-- changes it is dressed from the R6 template ReplicatedStorage.Assets.Heroes.<id> (saved in the place), or from
+-- Heroes[id].avatar as a HumanoidDescription when there is no template. Then the upright lock is enforced.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -7,6 +9,16 @@ local Heroes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 
 local APPLY_TRIES = 2 -- one retry
 local APPEARANCE_FALLBACK = "#F2C9A0" -- hero without avatar.skin keeps a neutral skin tone
+local PART_TAG = "HeroMorphPart"
+local R15_PART = { -- R6 template part -> the player's R15 part
+	Head = "Head",
+	Torso = "UpperTorso",
+	["Left Arm"] = "LeftUpperArm",
+	["Right Arm"] = "RightUpperArm",
+	["Left Leg"] = "LeftUpperLeg",
+	["Right Leg"] = "RightUpperLeg",
+	HumanoidRootPart = "HumanoidRootPart",
+}
 local DISABLED_STATES = {
 	Enum.HumanoidStateType.FallingDown,
 	Enum.HumanoidStateType.Ragdoll,
@@ -47,6 +59,156 @@ function HeroMorph.describe(heroId)
 	return desc
 end
 
+function HeroMorph.template(heroId)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("Heroes")
+	return folder and heroId and folder:FindFirstChild(heroId)
+end
+
+local function isJoint(item)
+	return item:IsA("JointInstance") or item:IsA("WeldConstraint")
+end
+
+-- The templates name their head "hhead" and similar: it is the non-limb part on the torso's Motor6D.
+local function templateHead(template)
+	local head = template:FindFirstChild("Head")
+	if head then
+		return head
+	end
+	for _, joint in template:GetDescendants() do
+		if joint:IsA("Motor6D") and joint.Part0 and joint.Part0.Name == "Torso" and joint.Part1 and not R15_PART[joint.Part1.Name] then
+			return joint.Part1
+		end
+	end
+	return nil
+end
+
+-- [template part] = the R6 limb name it hangs from, following the joints outward from the limbs.
+local function partOwners(template, head)
+	local owners = {}
+	for name in R15_PART do
+		local limb = template:FindFirstChild(name)
+		if limb then
+			owners[limb] = name
+		end
+	end
+	if head then
+		owners[head] = "Head"
+	end
+	local joints = {}
+	for _, item in template:GetDescendants() do
+		if isJoint(item) and item.Part0 and item.Part1 then
+			table.insert(joints, item)
+		end
+	end
+	local grew = true
+	while grew do
+		grew = false
+		for _, joint in joints do
+			local a, b = joint.Part0, joint.Part1
+			if owners[a] and not owners[b] then
+				owners[b], grew = owners[a], true
+			elseif owners[b] and not owners[a] then
+				owners[a], grew = owners[b], true
+			end
+		end
+	end
+	return owners
+end
+
+local function clearParts(character)
+	for _, item in character:GetChildren() do
+		if CollectionService:HasTag(item, PART_TAG) then
+			item:Destroy()
+		end
+	end
+end
+
+-- Hair, capes, weapons: every template part that is not a limb, welded at its offset from the template's limb.
+local function addParts(character, template, head)
+	local owners = partOwners(template, head)
+	for _, source in template:GetDescendants() do
+		if not source:IsA("BasePart") or source == head or (source.Parent == template and R15_PART[source.Name]) then
+			continue
+		end
+		local limbName = owners[source] or "Head" -- the few unjointed parts are all hair
+		local from = if limbName == "Head" then head else template:FindFirstChild(limbName)
+		local to = character:FindFirstChild(R15_PART[limbName])
+		if not from or not to then
+			continue
+		end
+		local part = source:Clone()
+		for _, item in part:GetDescendants() do
+			if item:IsA("BasePart") or isJoint(item) then
+				item:Destroy()
+			end
+		end
+		part.Anchored = false
+		part.Massless = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = false
+		part.CFrame = to.CFrame * from.CFrame:ToObjectSpace(source.CFrame)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = to, part
+		weld.Parent = part
+		CollectionService:AddTag(part, PART_TAG)
+		part.Parent = character
+	end
+end
+
+local function bodyColorsOf(template, head)
+	local existing = template:FindFirstChildOfClass("BodyColors")
+	if existing then
+		return existing:Clone()
+	end
+	-- Most templates colour their parts directly.
+	local colors = Instance.new("BodyColors")
+	local function copy(property, part)
+		if part then
+			colors[property] = part.Color
+		end
+	end
+	copy("HeadColor3", head)
+	copy("TorsoColor3", template:FindFirstChild("Torso"))
+	copy("LeftArmColor3", template:FindFirstChild("Left Arm"))
+	copy("RightArmColor3", template:FindFirstChild("Right Arm"))
+	copy("LeftLegColor3", template:FindFirstChild("Left Leg"))
+	copy("RightLegColor3", template:FindFirstChild("Right Leg"))
+	return colors
+end
+
+function HeroMorph.dress(character, template)
+	clearParts(character)
+	for _, item in character:GetChildren() do
+		if item:IsA("Accessory") or item:IsA("Shirt") or item:IsA("Pants") or item:IsA("ShirtGraphic") or item:IsA("BodyColors") then
+			item:Destroy()
+		end
+	end
+	local head = templateHead(template)
+	local characterHead = character:FindFirstChild("Head")
+	if characterHead then
+		for _, item in characterHead:GetChildren() do
+			if item:IsA("Decal") then
+				item:Destroy()
+			end
+		end
+		for _, item in if head then head:GetChildren() else {} do
+			if item:IsA("Decal") then
+				item:Clone().Parent = characterHead
+			end
+		end
+	end
+	for _, item in template:GetChildren() do
+		if item:IsA("Shirt") or item:IsA("Pants") then
+			item:Clone().Parent = character
+		end
+	end
+	bodyColorsOf(template, head).Parent = character
+	addParts(character, template, head)
+end
+
 local function lock(character, humanoid)
 	humanoid.UseJumpPower = false
 	for _, state in DISABLED_STATES do
@@ -69,10 +231,21 @@ end
 local function apply(player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local desc = HeroMorph.describe(player:GetAttribute("LeadHeroId"))
-	if not humanoid or not desc then
+	local heroId = player:GetAttribute("LeadHeroId")
+	if not humanoid then
 		return
 	end
+	local template = HeroMorph.template(heroId)
+	if template then
+		HeroMorph.dress(character, template)
+		lock(character, humanoid)
+		return
+	end
+	local desc = HeroMorph.describe(heroId)
+	if not desc then
+		return
+	end
+	clearParts(character)
 	-- ApplyDescription can reset these; Lane owns the values, so put back what it set.
 	local walkSpeed, jumpHeight, hipHeight = humanoid.WalkSpeed, humanoid.JumpHeight, humanoid.HipHeight
 	local ok = false
@@ -136,9 +309,49 @@ function HeroMorph.start()
 	end)
 end
 
+-- Dresses a stand-in R15 character twice: clothing and colours arrive, nothing stacks up.
+local function testDress(id, template)
+	local character = Instance.new("Model")
+	for _, name in R15_PART do
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Parent = character
+	end
+	Instance.new("Accessory").Parent = character
+	HeroMorph.dress(character, template)
+	local count = #character:GetChildren()
+	HeroMorph.dress(character, template)
+	assert(#character:GetChildren() == count, "HeroMorph.selfTest: re-dress stacks on " .. id)
+	assert(not character:FindFirstChildOfClass("Accessory"), "HeroMorph.selfTest: accessory left on " .. id)
+	assert(character:FindFirstChildOfClass("BodyColors"), "HeroMorph.selfTest: body colors on " .. id)
+	assert(
+		(character:FindFirstChildOfClass("Shirt") ~= nil) == (template:FindFirstChildOfClass("Shirt") ~= nil),
+		"HeroMorph.selfTest: shirt on " .. id
+	)
+	local extras = 0
+	for _, item in template:GetDescendants() do
+		if item:IsA("BasePart") and item ~= templateHead(template) and not (item.Parent == template and R15_PART[item.Name]) then
+			extras += 1
+		end
+	end
+	local added = 0
+	for _, item in character:GetChildren() do
+		if CollectionService:HasTag(item, PART_TAG) then
+			added += 1
+		end
+	end
+	assert(added == extras, "HeroMorph.selfTest: extra parts on " .. id)
+	character:Destroy()
+end
+
 function HeroMorph.selfTest()
 	assert(HeroMorph.describe("no_such_hero") == nil, "HeroMorph.selfTest: unknown hero")
 	for id, hero in Heroes do
+		local template = HeroMorph.template(id)
+		if template then
+			testDress(id, template)
+			continue
+		end
 		local avatar = hero.avatar
 		local desc = HeroMorph.describe(id)
 		if avatar then
