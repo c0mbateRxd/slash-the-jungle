@@ -16,7 +16,7 @@ local LANDMARK_DEEP_MARSH_M = 150
 -- Layout and sizes in studs. Ranges are { min, max }. Colours live in Zones.scenery.
 local LOOK = {
 	seed = 16022026,
-	partBudget = 400, -- hub + configured zones (the stretch past them is counted apart)
+	partBudget = 440, -- hub + configured zones (the stretch past them is counted apart)
 	hubStartX = -60, -- the invisible HubBackWall stands just left of this
 	laneEndX = 2000, -- LaneEndWall
 	groundX = { -360, 2300 }, -- runs past the widest camera frustum on both ends

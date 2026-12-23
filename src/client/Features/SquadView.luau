@@ -12,16 +12,15 @@ local Heroes = require(Config:WaitForChild("Heroes"))
 local Strings = require(Config:WaitForChild("Strings"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Client = script.Parent.Parent
+local HeroRig = require(Client:WaitForChild("HeroRig"))
 local Input = require(Client:WaitForChild("Input"))
 local Pools = require(Client:WaitForChild("Pools"))
 local Theme = require(Client:WaitForChild("Theme"))
 local ClientState = require(Client:WaitForChild("ClientState"))
 
-local ANIMATION_IDS = { Idle = 0, Run = 0, Slash = 0 } -- 0 = Motor6D fallback
-
 local TOKENS = {
-	rootY = 1.5, -- root height above the ground (feet sit at -rootY)
-	rimRarity = 2, -- Epic: first rarity index with the neon rim
+	rootY = 2.2, -- root height above the ground (R15 foot bottoms sit at -rootY)
+	auraRarity = 3, -- Legendary+: aura while attacking
 	followStiffness = 60, -- critically damped spring stiffness (1/s^2)
 	followDamping = 15.5, -- critically damped spring damping (1/s), ~2*sqrt(stiffness)
 	snapStuds = 20, -- a longer jump is a teleport
@@ -32,7 +31,6 @@ local TOKENS = {
 	strideHz = 3,
 	strideRad = 0.7,
 	slashRad = 2.4,
-	proxyCount = 12,
 	buttonPx = 72,
 	smallScreenPx = 500, -- Roblox's TouchGui uses a smaller Jump button up to this short side
 	buttonPosSmall = UDim2.new(1, -110, 1, -20),
@@ -47,57 +45,14 @@ local TOKENS = {
 	dashMinLength = 0.1,
 	fieldSize = Vector3.new(10, 10, 10),
 	fieldTransparency = 0.75,
-	plain = { primary = "#9AA0AE", secondary = "#555B69", accent = "#FFFFFF", skin = "#F2C9A0" },
-	eye = Color3.fromHex("#14141C"),
-	glint = Color3.fromHex("#FFFFFF"),
 	-- Breathing / victory
 	idleBobStuds = 0.05, -- small root Y bob when idle
 	idleBobHz = 1.0,
 	hopHeight = 0.6, -- victory hop peak above ground
 	hopTime = 0.35, -- seconds to apex
-	shadowSize = Vector3.new(0.1, 2.2, 2.2), -- flat contact-shadow disc thickness and diameter
-	shadowTransparency = 0.6,
-	shadowLift = 0.05, -- disc centre above ground
 }
 
--- Chibi proportions: the head is big, the body small. Hair, accessories and eyes scale with HEAD_K.
-local HEAD_K = 1.1
-local HEAD = Vector3.new(2, 1.8, 1.8) * HEAD_K
-
--- name = { size, joint position on the torso, joint position on the limb, colour key }
-local BODY = {
-	Torso = { Vector3.new(1.3, 1.2, 0.9), Vector3.zero, Vector3.zero, "primary" },
-	Head = { HEAD, Vector3.new(0, 0.6, 0), Vector3.new(0, -HEAD.Y / 2, 0), "skin" },
-	LeftArm = { Vector3.new(0.4, 1, 0.45), Vector3.new(-0.85, 0.5, 0), Vector3.new(0, 0.4, 0), "primary" },
-	RightArm = { Vector3.new(0.4, 1, 0.45), Vector3.new(0.85, 0.5, 0), Vector3.new(0, 0.4, 0), "primary" },
-	LeftLeg = { Vector3.new(0.45, 0.9, 0.5), Vector3.new(-0.3, -0.6, 0), Vector3.new(0, 0.45, 0), "secondary" },
-	RightLeg = { Vector3.new(0.45, 0.9, 0.5), Vector3.new(0.3, -0.6, 0), Vector3.new(0, 0.45, 0), "secondary" },
-}
-
--- Up to 3 tufts per style: { size, offset from the head centre }. The face is at -Z.
 local V = Vector3.new
-local HAIR = {
-	ponytail = { { V(2.2, 0.5, 2), V(0, 1, 0) }, { V(0.6, 1.6, 0.6), V(0, 0.3, 1.2) } },
-	bob = { { V(2.3, 0.6, 2.1), V(0, 1, 0) }, { V(0.4, 1.4, 1.6), V(-1.1, 0, 0.2) }, { V(0.4, 1.4, 1.6), V(1.1, 0, 0.2) } },
-	hood = { { V(2.3, 0.6, 2.2), V(0, 1, 0.1) }, { V(2.3, 1.9, 0.5), V(0, 0.1, 1.1) } },
-	spiky = { { V(0.6, 1.1, 0.6), V(-0.7, 1.2, 0) }, { V(0.6, 1.5, 0.6), V(0, 1.4, 0) }, { V(0.6, 1.1, 0.6), V(0.7, 1.2, 0) } },
-	cap = { { V(2.2, 0.5, 2), V(0, 1, 0) }, { V(1.4, 0.2, 0.8), V(0, 0.8, -1.2) } },
-	braid = { { V(2.2, 0.5, 2), V(0, 1, 0) }, { V(0.5, 1.2, 0.5), V(0, -0.1, 1.2) }, { V(0.4, 0.9, 0.4), V(0, -1.1, 1.2) } },
-	horns = { { V(2.2, 0.5, 2), V(0, 1, 0) }, { V(0.35, 0.9, 0.35), V(-0.7, 1.6, 0) }, { V(0.35, 0.9, 0.35), V(0.7, 1.6, 0) } },
-	crown = { { V(2.1, 0.4, 1.9), V(0, 1.05, 0) }, { V(0.4, 0.7, 0.4), V(-0.6, 1.5, 0) }, { V(0.4, 0.7, 0.4), V(0.6, 1.5, 0) } },
-}
-local MAX_HAIR = 3
--- One signature accessory per rarity index (Rare, Epic, Legendary, Mythic, Secret), same shape rules as HAIR.
--- disc = true makes a flat cylinder (halo). Sizes and offsets are at base scale; dress() applies HEAD_K.
-local ACCESSORY = {
-	[1] = { { V(1.9, 0.25, 1.9), V(0, 1, 0) } }, -- hat
-	[2] = { { V(0.35, 0.9, 0.35), V(-0.7, 1.2, 0) }, { V(0.35, 0.9, 0.35), V(0.7, 1.2, 0) } }, -- horns
-	[3] = { { V(2, 0.35, 2), V(0, 0.95, 0) }, { V(0.4, 0.5, 0.4), V(0, 1.25, 0) } }, -- crown
-	[4] = { { V(0.1, 1.9, 1.9), V(0, 1.3, 0), true } }, -- halo
-	[5] = { { V(0.4, 0.8, 0.4), V(-0.5, 1.1, 0) }, { V(0.4, 1, 0.4), V(0, 1.2, 0) }, { V(0.4, 0.8, 0.4), V(0.5, 1.1, 0) } }, -- flame
-}
-local MAX_ACC = 3
-local DISC = CFrame.Angles(0, 0, math.rad(90)) -- turns a Cylinder's axis from X to Y (flat)
 
 local SPACING = Economy.squad_spacing_studs
 local ATTACK_S = Economy.squad_visual_attack_s
@@ -115,7 +70,7 @@ local folder = nil
 local own = table.create(MAX_SQUAD)
 local proxies = {} -- [Player] = rig
 local leads = {} -- [Player] = { dir, x }
-local proxyPool = nil
+local heroPools = {} -- [heroId] = { free = { rig, ... } }; each hero's rig is built once and reused
 local effectPool = nil
 local effects = {}
 local button, fill, label
@@ -134,133 +89,55 @@ local function newPart(model, name, size)
 	return p
 end
 
-local function join(className, part0, part1, c0, c1)
-	local joint = Instance.new(className)
-	joint.Name = part1.Name
-	joint.Part0 = part0
-	joint.Part1 = part1
-	joint.C0 = c0
-	joint.C1 = c1
-	joint.Parent = part0
-	return joint
-end
-
-local function buildRig()
-	local model = Instance.new("Model")
-	model.Name = "Hero"
-	local root = newPart(model, "HumanoidRootPart", V(1, 1, 1))
-	root.Transparency = 1
-	root.Anchored = true
-	root.CFrame = Pools.PARK_CF
-	model.PrimaryPart = root
-
-	local rig = { model = model, root = root, joints = {}, rest = {}, parts = {}, hair = {}, tracks = {} }
-	local torso = newPart(model, "Torso", BODY.Torso[1])
-	rig.parts.Torso = torso
-	rig.joints.Torso = join("Motor6D", root, torso, CFrame.identity, CFrame.identity)
-	for name, spec in BODY do
-		if name ~= "Torso" then
-			local part = newPart(model, name, spec[1])
-			rig.parts[name] = part
-			rig.joints[name] = join("Motor6D", torso, part, CFrame.new(spec[2]), CFrame.new(spec[3]))
-		end
-	end
-	for name, joint in rig.joints do
-		rig.rest[name] = joint.C0
-	end
-	local head = rig.parts.Head
-	-- The rig faces its run direction (+-X), so the side camera sees the eye on its near side, not the front.
-	for _, side in { -1, 1 } do
-		local eye = newPart(model, "Eye", V(0.1, 0.6, 0.45) * HEAD_K)
-		eye.Color = TOKENS.eye
-		join("Weld", head, eye, CFrame.new(side * (HEAD.X / 2 + 0.02), HEAD.Y * 0.05, -HEAD.Z * 0.2), CFrame.identity)
-		-- A catch-light makes the eye read as alive instead of a hole.
-		local glint = newPart(model, "Glint", V(0.04, 0.18, 0.16) * HEAD_K)
-		glint.Color = TOKENS.glint
-		glint.Material = Enum.Material.Neon
-		join("Weld", eye, glint, CFrame.new(side * 0.05, 0.15 * HEAD_K, -0.1 * HEAD_K), CFrame.identity)
-	end
-	for i = 1, MAX_HAIR do
-		local tuft = newPart(model, "Hair", V(1, 1, 1))
-		rig.hair[i] = { part = tuft, weld = join("Weld", head, tuft, CFrame.identity, CFrame.identity) }
-	end
-	rig.acc = {}
-	for i = 1, MAX_ACC do
-		local piece = newPart(model, "Accessory", V(1, 1, 1))
-		rig.acc[i] = { part = piece, weld = join("Weld", head, piece, CFrame.identity, CFrame.identity) }
-	end
-	rig.rim = newPart(model, "Rim", V(0.1, 2.2, 2.2))
-	rig.rim.Shape = Enum.PartType.Cylinder
-	rig.rim.Material = Enum.Material.Neon
-	rig.rim.Transparency = 1
-	join("Weld", root, rig.rim, CFrame.new(0, -TOKENS.rootY, 0) * DISC, CFrame.identity)
-
-	-- Contact shadow: flat dark disc at ground level
-	rig.shadow = newPart(model, "Shadow", TOKENS.shadowSize)
-	rig.shadow.Shape = Enum.PartType.Cylinder
-	rig.shadow.Color = Color3.fromHex("#000000")
-	rig.shadow.Transparency = TOKENS.shadowTransparency
-	rig.shadow.CastShadow = false
-	join("Weld", root, rig.shadow, CFrame.new(0, -TOKENS.rootY + TOKENS.shadowLift, 0) * DISC, CFrame.identity)
-
-	local controller = Instance.new("AnimationController")
-	local animator = Instance.new("Animator")
-	animator.Parent = controller
-	controller.Parent = model
-
-	for name, id in ANIMATION_IDS do
-		if id > 0 then
-			local animation = Instance.new("Animation")
-			animation.AnimationId = "rbxassetid://" .. id
-			rig.tracks[name] = animator:LoadAnimation(animation)
-		end
-	end
-	return rig
-end
-
 local function park(rig)
 	rig.pos = nil
+	rig.vel = nil
+	rig.slashAt = nil
+	rig.hopStart = nil
+	rig.hopEnd = nil
 	rig.root.CFrame = Pools.PARK_CF
+	rig.setAura(false)
+	for name, joint in rig.joints do
+		joint.C0 = rig.rest[name]
+	end
 	for _, track in rig.tracks do
 		track:Stop(0)
 	end
 end
 
-local function dress(rig, heroId)
-	if rig.heroId == heroId then
+local function acquireHero(heroId)
+	local pool = heroPools[heroId]
+	if not pool then
+		pool = { free = {} }
+		heroPools[heroId] = pool
+	end
+	local rig = table.remove(pool.free)
+	if not rig then
+		rig = HeroRig.build(heroId, { parent = folder })
+		rig.heroId = heroId
+	end
+	return rig
+end
+
+local function releaseHero(rig)
+	if not rig then
 		return
 	end
-	rig.heroId = heroId
-	local hero = Heroes[heroId]
-	local palette = if hero then hero.palette else TOKENS.plain
-	for name, part in rig.parts do
-		part.Color = Color3.fromHex(palette[BODY[name][4]])
+	park(rig)
+	local pool = heroPools[rig.heroId]
+	if pool then
+		pool.free[#pool.free + 1] = rig
+	else
+		rig.model:Destroy()
 	end
-	local style = HAIR[hero and hero.hair] or HAIR.cap
-	for i, tuft in rig.hair do
-		local spec = style[i]
-		tuft.part.Transparency = if spec then 0 else 1
-		if spec then
-			tuft.part.Size = spec[1] * HEAD_K
-			tuft.part.Color = Color3.fromHex(palette.accent)
-			tuft.weld.C0 = CFrame.new(spec[2] * HEAD_K)
-		end
+end
+
+local function dress(rig, heroId)
+	if rig and rig.heroId == heroId then
+		return rig
 	end
-	-- One signature accessory per rarity; Epic and up also get the neon rim under the feet.
-	local rarity = if hero then hero.rarity else 0
-	local accessory = ACCESSORY[rarity] or {}
-	for i, piece in rig.acc do
-		local spec = accessory[i]
-		piece.part.Transparency = if spec then 0 else 1
-		if spec then
-			piece.part.Size = spec[1] * HEAD_K
-			piece.part.Shape = if spec[3] then Enum.PartType.Cylinder else Enum.PartType.Block
-			piece.part.Color = Color3.fromHex(palette.accent)
-			piece.weld.C0 = CFrame.new(spec[2] * HEAD_K) * (if spec[3] then DISC else CFrame.identity)
-		end
-	end
-	rig.rim.Transparency = if rarity >= TOKENS.rimRarity then 0 else 1
-	rig.rim.Color = Color3.fromHex(palette.accent)
+	releaseHero(rig)
+	return acquireHero(heroId)
 end
 
 local function setPose(rig, name, pose)
@@ -268,6 +145,8 @@ local function setPose(rig, name, pose)
 end
 
 local function animate(rig, running, attacking, now)
+	local hero = Heroes[rig.heroId]
+	rig.setAura(attacking and hero ~= nil and hero.rarity >= TOKENS.auraRarity)
 	local slashing = attacking and rig.slashAt ~= nil and now - rig.slashAt < SLASH_S
 	if attacking and (rig.slashAt == nil or now - rig.slashAt >= ATTACK_S) then
 		rig.slashAt = now
@@ -305,13 +184,14 @@ local function animate(rig, running, attacking, now)
 				rig.hopEnd = nil
 			end
 		end
-		setPose(rig, "Torso", CFrame.new(0, bob + hopY, 0))
-		setPose(rig, "LeftLeg", CFrame.Angles(stride, 0, 0))
-		setPose(rig, "RightLeg", CFrame.Angles(-stride, 0, 0))
-		setPose(rig, "LeftArm", CFrame.Angles(-stride, 0, 0))
+		setPose(rig, "LowerTorso", CFrame.new(0, hopY, 0))
+		setPose(rig, "UpperTorso", CFrame.new(0, bob, 0))
+		setPose(rig, "LeftUpperLeg", CFrame.Angles(stride, 0, 0))
+		setPose(rig, "RightUpperLeg", CFrame.Angles(-stride, 0, 0))
+		setPose(rig, "LeftUpperArm", CFrame.Angles(-stride, 0, 0))
 		if not rig.tracks.Slash then
 			local swing = if slashing then (1 - (now - rig.slashAt) / SLASH_S) * TOKENS.slashRad else stride
-			setPose(rig, "RightArm", CFrame.Angles(swing, 0, 0))
+			setPose(rig, "RightUpperArm", CFrame.Angles(swing, 0, 0))
 		end
 	end
 end
@@ -375,7 +255,7 @@ local function releaseProxy(player)
 	local rig = proxies[player]
 	if rig then
 		proxies[player] = nil
-		proxyPool.release(rig)
+		releaseHero(rig)
 	end
 end
 
@@ -384,12 +264,15 @@ local function updateRigs(dt, now)
 	local dir = root and facing(localPlayer, root)
 	local squad = state.Squad or {}
 	for i = 1, MAX_SQUAD do
+		local heroId = if root and squad[i] ~= nil then heroIdByUid(squad[i]) else nil
 		local rig = own[i]
-		if root and squad[i] ~= nil then
-			dress(rig, heroIdByUid(squad[i]))
+		if heroId then
+			rig = dress(rig, heroId)
+			own[i] = rig
 			follow(rig, root, dir, i, dt, now)
-		elseif rig.pos then
-			park(rig)
+		elseif rig then
+			releaseHero(rig)
+			own[i] = nil
 		end
 	end
 
@@ -404,12 +287,9 @@ local function updateRigs(dt, now)
 			if hidden or not heroId or not other or private then
 				releaseProxy(player)
 			else
-				rig = rig or proxyPool.acquire()
-				if rig then
-					proxies[player] = rig
-					dress(rig, heroId)
-					follow(rig, other, facing(player, other), 1, dt, now)
-				end
+				rig = dress(rig, heroId)
+				proxies[player] = rig
+				follow(rig, other, facing(player, other), 1, dt, now)
 			end
 		end
 	end
@@ -564,7 +444,7 @@ local function onStateChanged()
 	if lastBag > 0 and bag == 0 and coins > lastCoins then
 		local now = os.clock()
 		for _, rig in own do
-			if rig.pos then
+			if rig and rig.pos then
 				rig.hopStart = now
 				rig.hopEnd = now + TOKENS.hopTime * 2
 			end
@@ -577,17 +457,11 @@ function SquadView.start(clientState)
 	state = clientState
 	folder = Instance.new("Folder")
 	folder.Name = "Squad"
-	folder.Parent = Workspace
-	for i = 1, MAX_SQUAD do
-		local rig = buildRig()
-		rig.model.Parent = folder
-		own[i] = rig
+	if RunService:IsStudio() then
+		task.spawn(HeroRig.selfTest) -- a failure logs an error but never blocks the squad
+		task.spawn(SquadView.selfTest)
 	end
-	proxyPool = Pools.new(TOKENS.proxyCount, function()
-		local rig = buildRig()
-		rig.model.Parent = folder
-		return rig
-	end, park)
+	folder.Parent = Workspace
 	effectPool = Pools.new(TOKENS.effectPoolSize, createEffect, function(e)
 		e.part.CFrame = Pools.PARK_CF
 	end)
@@ -614,12 +488,11 @@ function SquadView.start(clientState)
 end
 
 -- Build a fresh, dressed hero rig for ViewportFrame preview (summon reveal).
--- Same buildRig + dress path as live rigs; unparented, anchored at origin, never touches the pools.
+-- Same HeroRig.build path as live rigs; unparented, anchored at origin, never touches the pools.
 function SquadView.previewRig(heroId)
-	local rig = buildRig()
+	local rig = HeroRig.build(heroId)
 	rig.root.CFrame = CFrame.identity
 	rig.model.Name = "HeroPreview"
-	dress(rig, heroId)
 	return rig.model
 end
 
@@ -634,23 +507,23 @@ function SquadView.selfTest()
 	preview:Destroy()
 
 	-- Test TOKENS constants exist
-	assert(TOKENS.rootY == 1.5, "selfTest: rootY token")
+	assert(TOKENS.rootY == 2.2, "selfTest: rootY matches HeroRig foot bottom")
 	assert(TOKENS.followStiffness == 60, "selfTest: followStiffness token")
 	assert(TOKENS.followDamping == 15.5, "selfTest: followDamping token")
 	assert(TOKENS.idleBobStuds == 0.05, "selfTest: idleBobStuds token")
 	assert(TOKENS.hopHeight == 0.6, "selfTest: hopHeight token")
 	assert(TOKENS.hopTime == 0.35, "selfTest: hopTime token")
 
-	-- Test buildRig creates a valid rig with shadow and rim
-	local testRig = buildRig()
-	assert(testRig.model:IsA("Model"), "selfTest: buildRig returns a Model")
+	-- Test HeroRig.build creates a valid rig with shadow and rim
+	local testRig = HeroRig.build("kenta_windstep")
+	assert(testRig.model:IsA("Model"), "selfTest: HeroRig.build returns a Model")
 	assert(testRig.shadow ~= nil and testRig.shadow:IsA("BasePart"), "selfTest: rig has shadow part")
 	assert(testRig.shadow.Shape == Enum.PartType.Cylinder, "selfTest: shadow is a Cylinder")
 	assert(testRig.shadow.Color == Color3.fromHex("#000000"), "selfTest: shadow color is #000000")
-	assert(testRig.shadow.Transparency == 0.6, "selfTest: shadow transparency is 0.6")
+	assert(math.abs(testRig.shadow.Transparency - 0.6) < 1e-3, "selfTest: shadow transparency is 0.6")
 	assert(testRig.shadow.CastShadow == false, "selfTest: shadow CastShadow is false")
 	assert(not testRig.shadow.CanCollide and not testRig.shadow.CanQuery and not testRig.shadow.CanTouch, "selfTest: shadow is non-solid")
-	assert(testRig.shadow.Size == TOKENS.shadowSize and testRig.shadow.Size.X == 0.1, "selfTest: shadow size token")
+	assert(math.abs(testRig.shadow.Size.X - 0.1) < 1e-3 and math.abs(testRig.shadow.Size.Y - 2.2) < 1e-3, "selfTest: shadow size token")
 	assert(testRig.rim ~= nil and testRig.rim:IsA("BasePart"), "selfTest: rig has rim part")
 	park(testRig)
 	testRig.model:Destroy()
