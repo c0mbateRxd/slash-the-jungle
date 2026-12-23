@@ -22,6 +22,7 @@ local WINDOW_M = Economy.lane_view.window_m
 local REGROW_S = Economy.regrow_s
 local REGROW_HP = Economy.regrow_hp
 local CUT_FLUSH_S = Economy.cut_flush_s
+local CUT_CONFIRM_S = Economy.cut_confirm_s
 local MIN_BATCH_INTERVAL_S = 1 / Economy.limits.cut_batches_per_s
 local MAX_BATCH_ENTRIES = Economy.limits.cut_entries_max
 local ZONE_LENGTH_M = Economy.zone_length_m
@@ -86,7 +87,7 @@ local pendingCuts = table.create(MAX_BATCH_ENTRIES)
 
 local freeEntries = table.create(ENTRY_POOL_SIZE)
 for i = 1, ENTRY_POOL_SIZE do
-	freeEntries[i] = { dead = false, regrowAt = 0, hpFraction = 1, regrown = false, tiltUntil = 0 }
+	freeEntries[i] = { dead = false, regrowAt = 0, hpFraction = 1, regrown = false, tiltUntil = 0, predictedAt = 0 }
 end
 
 local squadSlots = table.create(MAX_SQUAD)
@@ -145,6 +146,7 @@ local function acquireEntry()
 	entry.hpFraction = 1
 	entry.regrown = false
 	entry.tiltUntil = 0
+	entry.predictedAt = 0
 	return entry
 end
 
@@ -283,6 +285,13 @@ end
 
 local function refreshColumnRegrowth(index, serverNow)
 	local entry = columnState[index]
+	-- A predicted kill the server never confirmed was rejected: revive it so it is cut again (and blocks again).
+	if entry and entry.dead and entry.predictedAt > 0 and serverNow - entry.predictedAt > CUT_CONFIRM_S then
+		entry.dead = false
+		entry.predictedAt = 0
+		entry.hpFraction = 1
+		entry.regrowAt = 0
+	end
 	if entry and entry.dead and entry.regrowAt > 0 and serverNow >= entry.regrowAt then
 		entry.dead = false
 		entry.regrown = true
@@ -502,16 +511,24 @@ local function updateBarrier(playerX, serverNow)
 	end
 
 	local frontCol = nil
+	local unconfirmedCol = nil
 	for col = startCol, maxSearch do
 		local entry = refreshColumnRegrowth(col, serverNow)
 		if entry == nil or (not entry.dead and not entry.regrown) then
 			frontCol = col
 			break
 		end
+		-- The server lets the player walk REACH_M past the first column it still holds alive.
+		if entry.dead and entry.predictedAt > 0 and not unconfirmedCol then
+			unconfirmedCol = col
+		end
 	end
 
 	local target
-	if frontCol then
+	if unconfirmedCol and (not frontCol or unconfirmedCol < frontCol) then
+		local edgeStuds = (unconfirmedCol - 1 + REACH_M) * STUDS_PER_M
+		target = CFrame.new(edgeStuds + BARRIER_SIZE.X * 0.5, GROUND_Y + BARRIER_SIZE.Y * 0.5, 0)
+	elseif frontCol then
 		local edgeStuds = (frontCol - 1) * STUDS_PER_M
 		target = CFrame.new(edgeStuds + BARRIER_SIZE.X * 0.5, GROUND_Y + BARRIER_SIZE.Y * 0.5, 0)
 	elseif bossWallCol then
@@ -690,6 +707,7 @@ local function predictSwing(frontIndex, serverNow, now, autoOn)
 			Fx.damage(pos, dmg, false, combatParams.bladeL, idx)
 			if newFrac <= 0 then
 				entry.dead = true
+				entry.predictedAt = serverNow
 				entry.regrowAt = serverNow + REGROW_S
 				Fx.orbs(pos)
 			end
@@ -769,6 +787,7 @@ local function applyDeltaItem(delta, serverNow, now)
 		columnState[idx] = entry
 	end
 	local wasDead = entry.dead
+	entry.predictedAt = 0
 	local frac = delta.hpFraction
 	if frac == nil then
 		frac = 1
@@ -1189,12 +1208,15 @@ function LaneView.selfTest()
 		if not HeroesConfig then
 			assert(#combatParams.squad == 1 and combatParams.squad[1].rarity == 2, "LaneView.selfTest: squad resolve mismatch")
 		end
-		predictSwing(1, 0, 10, false)
+		predictSwing(1, 1, 10, false)
 		assert(columnState[1] ~= nil and columnState[1].tiltUntil > 10, "LaneView.selfTest: hit tilt not set")
-		predictSwing(1, 0, 11, false)
-		predictSwing(1, 0, 12, false)
+		predictSwing(1, 1, 11, false)
+		predictSwing(1, 1, 12, false)
 		-- The 2nd hit kills the column (52+52 >= 60), so the lethal tilt is set at now=11; the 3rd call is a no-op.
 		assert(columnState[1].dead and columnState[1].tiltUntil > 11, "LaneView.selfTest: lethal hit tilt not set")
+		-- An unconfirmed predicted kill is revived after CUT_CONFIRM_S so a rejected cut is retried, not walked over.
+		assert(refreshColumnRegrowth(1, 1 + CUT_CONFIRM_S).dead, "LaneView.selfTest: confirm window not open")
+		assert(not refreshColumnRegrowth(1, 2 + CUT_CONFIRM_S).dead, "LaneView.selfTest: unconfirmed kill not revived")
 		releaseAllEntries()
 		table.clear(activeSquad)
 		clientState = prevState
