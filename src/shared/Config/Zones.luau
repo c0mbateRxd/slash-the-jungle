@@ -21,6 +21,7 @@ return {
 			peak = "#9C92C4",
 			pebble = "#D6C8B0",
 			flowers = { "#FF6FA5", "#FFD23F", "#FFFFFF" },
+			mote = "#FFE9A8",
 		},
 		lighting = {
 			ambient = "#8A7E70",
@@ -59,6 +60,7 @@ return {
 			peak = "#86B6CC",
 			pebble = "#CFC9B4",
 			flowers = { "#FF8A1F", "#FFE14D", "#FFF4E0" },
+			mote = "#FFF27A",
 		},
 		lighting = {
 			ambient = "#62805F",
@@ -97,6 +99,7 @@ return {
 			peak = "#6F74A8",
 			pebble = "#8F88AE",
 			flowers = { "#E0349B", "#7CF5E0", "#C58BFF" },
+			mote = "#E58BFF",
 		},
 		lighting = {
 			ambient = "#6F6C94",
@@ -116,6 +119,22 @@ return {
 			cloudCover = 0.6,
 		},
 		assetIds = { boss = 0 },
+	},
+	-- Deep Marsh (150 m on, inside zone 2): world dressing colours only.
+	deep = {
+		scenery = {
+			grass = "#2F6660",
+			dirt = "#24343A",
+			leaves = { "#2FA37A", "#3C6E8F", "#6BD1A8" },
+			trunk = "#3B3A40",
+			rock = "#6E8486",
+			hill = "#3A6B72",
+			peak = "#6C8C9C",
+			pebble = "#7E9A98",
+			flowers = { "#7CF5E0", "#B8FF6A", "#E0F7FF" },
+			mote = "#B8FF6A",
+		},
+		lighting = { atmoColor = "#D6EDE6" },
 	},
 	darknessMaskId = 0,
 }
