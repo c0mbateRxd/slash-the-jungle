@@ -51,6 +51,9 @@ local REMOTES = {
 	MegaPodState = "RemoteEvent",
 	InitState = "RemoteEvent",
 	State = "RemoteEvent",
+
+	-- client -> server, owner-only QA panel (AdminQA.luau)
+	AdminCommand = "RemoteEvent",
 }
 
 local Remotes = {}

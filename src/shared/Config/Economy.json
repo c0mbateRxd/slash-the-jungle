@@ -643,6 +643,10 @@
    "shrine_names": ["SummonShrine", "UpgradeShrine", "Shrine", "SummonAltar"],
    "shrine_fallback": [-25, 0, -4],
    "plot_fallback": [-57, 0, -2]
-  }
+  },
+  "admin_amount_max": 1000000000000000,
+  "admin_grant_amount": 1000000,
+  "admin_command_max_len": 24,
+  "admin_arg_max_len": 32
  }
 }
