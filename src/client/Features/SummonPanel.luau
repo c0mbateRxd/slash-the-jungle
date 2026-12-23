@@ -11,6 +11,7 @@ local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local Heroes = require(Shared:WaitForChild("Config"):WaitForChild("Heroes"))
 local Strings = require(Shared:WaitForChild("Config"):WaitForChild("Strings"))
 local Format = require(Shared:WaitForChild("Format"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local SummonOdds = require(Shared:WaitForChild("SummonOdds"))
 
@@ -323,6 +324,30 @@ local function runAuto()
 	end)
 end
 
+-- Uids of the `size` strongest heroes, strongest (the lead) first.
+function SummonPanel.bestSquad(heroes, size)
+	local sorted = table.clone(heroes)
+	table.sort(sorted, function(a, b)
+		local x, y = Formulas.heroBonus(a), Formulas.heroBonus(b)
+		if x ~= y then
+			return x > y
+		end
+		return a.uid < b.uid
+	end)
+	local uids = {}
+	for i = 1, math.min(size, #sorted) do
+		uids[i] = sorted[i].uid
+	end
+	return uids
+end
+
+local function equipBest()
+	local state = ClientState.get()
+	local extra = if state.Passes and state.Passes.extra_slot then Economy.passes.extra_slot.squad_add else 0
+	Remotes.get("SetSquad"):FireServer(SummonPanel.bestSquad(state.Heroes or {}, Economy.squad_size + extra))
+	status.Text = "Best squad equipped."
+end
+
 local function showNextReveal()
 	local entry = table.remove(revealQueue, 1)
 	if not entry then
@@ -335,7 +360,15 @@ local function showNextReveal()
 		local results = entry.results
 		local skipAll = not entry.qa and ((state.Passes and state.Passes.skip_anim) or GuiService.ReducedMotionEnabled)
 		local skipBelow = if entry.qa then 1 else (state.Settings and state.Settings.skipBelow) or Economy.skip_below_free_max
-		SummonReveal.play(results, skipAll, skipBelow)
+		local holdS = if autoOn and not entry.qa then Economy.summon.auto_hold_s else nil
+		local pressed = SummonReveal.play(results, skipAll, skipBelow, holdS)
+		if pressed == "stop" then
+			stopAuto(S.autoStopped)
+		elseif pressed == "equip" then
+			equipBest()
+		elseif pressed == "again" and not busy then
+			task.spawn(summon, lastBuy.currency, lastBuy.count)
+		end
 		showNextReveal()
 	end)
 end
@@ -492,6 +525,12 @@ function SummonPanel.selfTest()
 	assert(SummonPanel.percent(0.000666) == "0.06660%", "SummonPanel: percent Secret")
 	assert(SummonPanel.percent(0.01) == "1.000%", "SummonPanel: percent Shiny")
 	assert(Economy.odds[STOP_RARITY][1] == "Mythic" and #CONVERT_KEYS == STOP_RARITY - 1, "SummonPanel: stop rarity")
+	local squad = SummonPanel.bestSquad({
+		{ uid = 1, rarity = 1 },
+		{ uid = 2, rarity = 3 },
+		{ uid = 3, rarity = 1, stars = 1 },
+	}, 2)
+	assert(#squad == 2 and squad[1] == 2 and squad[2] == 3, "SummonPanel: best squad")
 end
 
 function SummonPanel.start(_state)

@@ -426,7 +426,8 @@ local function buildCard(parent, result)
 	return card
 end
 
-local function showSingle(result, animate)
+-- popS: length of the card's pop-in; nil shows it at once.
+local function showSingle(result, popS, style)
 	clearCards()
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -438,31 +439,38 @@ local function showSingle(result, animate)
 	aspect.AspectRatio = L.cardAspect
 	aspect.Parent = frame
 	local card = buildCard(frame, result)
-	if card and animate then
+	if card and popS then
 		local scale = Instance.new("UIScale")
 		scale.Scale = L.popFromScale
 		scale.Parent = card
-		tween(scale, L.bounceS, { Scale = 1 }, Enum.EasingStyle.Elastic)
+		tween(scale, popS, { Scale = 1 }, style)
 	end
 end
 
-local function waitTap()
+-- holdS: Auto-Summon closes the result by itself after this long.
+local function waitTap(holdS)
+	hint.Text = if holdS then "Tap to stop Auto-Summon" else "Tap to continue"
 	hint.Visible = true
-	local base = taps
-	while taps == base do
-		task.wait()
+	local base, elapsed = taps, 0
+	while taps == base and not (holdS and elapsed >= holdS) do
+		elapsed += task.wait()
 	end
 	hint.Visible = false
 end
 
--- Plays one hero as ceremony (when animate) then its card; returns after a tap.
-local function spotlight(result, animate)
+-- Plays one hero: the ceremony then its card, or below skipBelow just a short card pop with the rarity's sound.
+-- Returns after a tap (or holdS).
+local function spotlight(result, full, skipAll, holdS)
 	clearCards()
-	if animate then
+	if full then
 		ceremony(result)
+		showSingle(result, L.bounceS, Enum.EasingStyle.Elastic)
+	else
+		dim.BackgroundTransparency = L.dimTransparency
+		Fx.sound(CUES[result.rarity])
+		showSingle(result, if skipAll then nil else L.popS, Enum.EasingStyle.Back)
 	end
-	showSingle(result, animate)
-	waitTap()
+	waitTap(holdS)
 	resetEffects()
 end
 
@@ -500,15 +508,18 @@ local function showGrid(results, animate)
 end
 
 -- results: SummonResult list. skipAll: Skip Animations pass or reduced motion. skipBelow: lowest rarity that gets a ceremony.
--- Yields until the player has seen everything. Returns "equip" or "again" when a results-grid button ended it, else nil.
-function SummonReveal.play(results, skipAll, skipBelow)
+-- autoHoldS: set while Auto-Summon runs; nothing waits for a tap.
+-- Yields until the player has seen everything. Returns "equip" or "again" when a results-grid button ended it,
+-- "stop" when the player tapped during Auto-Summon, else nil.
+function SummonReveal.play(results, skipAll, skipBelow, autoHoldS)
 	if not gui then
 		build()
 	end
 	gui.Enabled = true
 	resetEffects()
+	local startTaps = taps
 	if #results == 1 then
-		spotlight(results[1], not skipAll and results[1].rarity >= skipBelow)
+		spotlight(results[1], not skipAll and results[1].rarity >= skipBelow, skipAll, autoHoldS)
 	else
 		-- One ceremony for the best pull, then the grid with its staggered flip-in.
 		local best = results[1]
@@ -520,17 +531,22 @@ function SummonReveal.play(results, skipAll, skipBelow)
 		if not skipAll and best.rarity >= math.max(EPIC, skipBelow) then
 			clearCards()
 			ceremony(best)
+		else
+			Fx.sound(CUES[best.rarity])
 		end
 		dim.BackgroundTransparency = L.dimTransparency
 		showGrid(results, not skipAll)
-		actionRow.Visible = true
-		waitTap()
+		actionRow.Visible = autoHoldS == nil
+		waitTap(autoHoldS)
 	end
 	resetEffects()
 	clearCards()
 	gui.Enabled = false
 	local pressed = action
 	action = nil
+	if autoHoldS and taps ~= startTaps then
+		return "stop"
+	end
 	return pressed
 end
 

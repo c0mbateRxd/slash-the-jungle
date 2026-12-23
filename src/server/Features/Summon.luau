@@ -177,10 +177,9 @@ function Summon.luck(player, profile)
 	return SummonOdds.finalLuck(luckMods(player, profile))
 end
 
--- shortcut: "1 in 1M or rarer" is only a Shiny of the top rarity in V1 (GDD 03); add a Config
--- threshold when a rarer result ships.
-local function isAnnounceable(rarity, shiny)
-	return shiny and rarity == #Economy.odds
+-- Every Mythic and Secret pull, Shiny or not.
+local function isAnnounceable(rarity)
+	return rarity >= Economy.launch.announce_min_rarity
 end
 
 -- Ftue.luau accepts only FtueStep + 1, so writing 7 or 8 early would reject the client's later
@@ -214,7 +213,7 @@ end
 
 local function announce(player, result)
 	local now = workspace:GetServerTimeNow()
-	if not isAnnounceable(result.rarity, result.shiny) or now - lastAnnounce < 1 / Economy.limits.announce_per_s then
+	if not isAnnounceable(result.rarity) or now - lastAnnounce < 1 / Economy.limits.announce_per_s then
 		return
 	end
 	lastAnnounce = now
@@ -226,15 +225,15 @@ local function announce(player, result)
 	})
 end
 
--- True when the player's Auto-Convert filter turns this roll into Gems: a plain duplicate of an unlocked hero
--- at Rare/Epic/Legendary. Never Shiny, Mythic, Secret (no filter key), a new hero, or a locked one.
+-- True when the player's Auto-Convert filter turns this roll into Gems: a plain duplicate of an unlocked, fully
+-- starred hero at Rare/Epic/Legendary (a duplicate that can still star up goes to stars). Never Shiny, Mythic, Secret (no filter key), a new hero, or a locked one.
 local function autoConverts(data, heroId, shiny)
 	if shiny or not data.AutoConvert[Economy.odds[Heroes[heroId].rarity][1]:lower()] then
 		return false
 	end
 	for _, entry in data.Heroes do
 		if entry.heroId == heroId and entry.shiny == shiny then
-			return not data.LockedHeroes[tostring(entry.uid)]
+			return entry.stars >= Economy.awaken_max and not data.LockedHeroes[tostring(entry.uid)]
 		end
 	end
 	return false
@@ -580,8 +579,8 @@ function Summon.selfTest()
 	local _, fullUid = Summon.addHero(full, "kenta_windstep", false, false)
 	assert(fullUid == nil and full.Data.Gems > 0 and #full.Data.Heroes == Economy.hero_storage_max, "Summon.selfTest: storage cap")
 
-	assert(isAnnounceable(5, true) and not isAnnounceable(5, false), "Summon.selfTest: announce threshold")
-	assert(not isAnnounceable(4, true), "Summon.selfTest: a Shiny Mythic is not announced")
+	assert(isAnnounceable(4) and isAnnounceable(5), "Summon.selfTest: Mythic and Secret are announced")
+	assert(not isAnnounceable(3), "Summon.selfTest: Legendary is not announced")
 	local wait4h = Economy.free_summon_h * SECONDS_PER_HOUR
 	assert(freeSummonReady(0, wait4h) and not freeSummonReady(1, wait4h), "Summon.selfTest: free summon timer")
 
@@ -597,8 +596,8 @@ function Summon.selfTest()
 		AutoConvert = { rare = true, epic = true, legendary = true },
 		LockedHeroes = { ["2"] = true },
 		Heroes = {
-			{ uid = 1, heroId = "kenta_windstep", shiny = false },
-			{ uid = 2, heroId = "mira_sparkfist", shiny = false },
+			{ uid = 1, heroId = "kenta_windstep", shiny = false, stars = Economy.awaken_max },
+			{ uid = 2, heroId = "mira_sparkfist", shiny = false, stars = Economy.awaken_max },
 		},
 	}
 	assert(autoConverts(conv, "kenta_windstep", false), "Summon.selfTest: duplicate must convert")
@@ -606,6 +605,9 @@ function Summon.selfTest()
 	assert(not autoConverts(conv, "mira_sparkfist", false), "Summon.selfTest: locked hero must not convert")
 	assert(not autoConverts(conv, "yuki_frostbow", false), "Summon.selfTest: new hero must not convert")
 	assert(not autoConverts(conv, "rootking_eon", false), "Summon.selfTest: unfiltered rarity must not convert")
+	conv.Heroes[1].stars = Economy.awaken_max - 1
+	assert(not autoConverts(conv, "kenta_windstep", false), "Summon.selfTest: duplicate that can star up must not convert")
+	conv.Heroes[1].stars = Economy.awaken_max
 	conv.AutoConvert.rare = false
 	assert(not autoConverts(conv, "kenta_windstep", false), "Summon.selfTest: filter off")
 
