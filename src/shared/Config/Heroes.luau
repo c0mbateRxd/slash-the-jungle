@@ -6,13 +6,15 @@
 -- rarity = index into Economy.odds (1 Rare ... 5 Secret), which is what Formulas.heroBonus reads; shiny, stars
 -- and trait come from the owned entry. template = key of Economy.ultimate.templates (names in Strings.ultimates).
 -- hair = shared model in Assets.Hair; palette tints the part rig and accent also tints trails and particles (GDD 12).
-return {
+local Heroes = {
 	kenta_windstep = {
 		id = "kenta_windstep",
 		name = "Ember Breather",
 		rarity = 1,
 		template = "slash",
 		vfx = { primary = "#FF7A1A", accent = "#FFD23F", shape = "arc" },
+		weaponId = "katana", attackStyle = "slash", slamStyle = "shockwave", ultimateStyle = "wave", auraTier = "motes", element = "Flame",
+		vfxPalette = { dark = "#7F3D0D", mid = "#FF7A1A", core = "#FFD23F" },
 		hair = "ponytail",
 		palette = { primary = "#1E5C3A", secondary = "#141414", accent = "#E2483A", skin = "#F2C9A0" },
 		look = { hair = { style = "messy", color = "#5A1E16" }, outfit = "haori", pattern = "check", marks = "scar", weapon = { kind = "katana", count = 1 }, aura = "#5EC8FF" },
@@ -23,6 +25,8 @@ return {
 		rarity = 1,
 		template = "field",
 		vfx = { primary = "#E8403A", accent = "#FFE3B0", shape = "punch" },
+		weaponId = "gauntlets", attackStyle = "smash", slamStyle = "stomp", ultimateStyle = "domain", auraTier = "motes", element = "Solar",
+		vfxPalette = { dark = "#74201D", mid = "#E8403A", core = "#FFE3B0" },
 		hair = "bob",
 		palette = { primary = "#2E8B3E", secondary = "#2B4FA0", accent = "#F2A33A", skin = "#F0C090" },
 		look = { hair = { style = "short", color = "#141414" }, outfit = "vest", headwear = "straw_hat", marks = "scar", weapon = { kind = "none", count = 0 }, aura = nil },
@@ -33,6 +37,8 @@ return {
 		rarity = 1,
 		template = "projectile",
 		vfx = { primary = "#2E9BFF", accent = "#FFFFFF", shape = "orb" },
+		weaponId = "bow", attackStyle = "wave", slamStyle = "pierce", ultimateStyle = "beam", auraTier = "motes", element = "Frost",
+		vfxPalette = { dark = "#174D7F", mid = "#2E9BFF", core = "#FFFFFF" },
 		hair = "hood",
 		palette = { primary = "#F07A1A", secondary = "#1C1C24", accent = "#3FA0FF", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#F5D23A" }, outfit = "tracksuit", headwear = "headband", marks = "whiskers", weapon = { kind = "none", count = 0 }, aura = "#3FA0FF" },
@@ -43,6 +49,8 @@ return {
 		rarity = 2,
 		template = "dash",
 		vfx = { primary = "#FFF35C", accent = "#6FD3FF", shape = "stab" },
+		weaponId = "twin_daggers", attackStyle = "stab", slamStyle = "pierce", ultimateStyle = "dash", auraTier = "ring", element = "Volt",
+		vfxPalette = { dark = "#7F792E", mid = "#FFF35C", core = "#6FD3FF" },
 		hair = "spiky",
 		palette = { primary = "#F2B21E", secondary = "#1C1C24", accent = "#FFF27A", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#F2C230" }, outfit = "haori", pattern = "triangle", weapon = { kind = "katana", count = 1 }, aura = "#FFE34D" },
@@ -53,6 +61,8 @@ return {
 		rarity = 2,
 		template = "field",
 		vfx = { primary = "#6FD3FF", accent = "#E8F4FF", shape = "stab" },
+		weaponId = "energy_blade", attackStyle = "stab", slamStyle = "shockwave", ultimateStyle = "domain", auraTier = "ring", element = "Volt",
+		vfxPalette = { dark = "#37697F", mid = "#6FD3FF", core = "#E8F4FF" },
 		hair = "cap",
 		palette = { primary = "#4E6B3A", secondary = "#1F2A44", accent = "#9AD8FF", skin = "#E8BF98" },
 		look = { hair = { style = "spiky_tilt", color = "#D8DCE2" }, outfit = "vest", headwear = "mask", weapon = { kind = "none", count = 0 }, aura = "#9AD8FF" },
@@ -63,6 +73,8 @@ return {
 		rarity = 3,
 		template = "slash",
 		vfx = { primary = "#2FCB6A", accent = "#E8F8EE", shape = "crescent" },
+		weaponId = "katana", attackStyle = "cross_slash", slamStyle = "shockwave", ultimateStyle = "wave", auraTier = "ring", element = "Wind",
+		vfxPalette = { dark = "#176535", mid = "#2FCB6A", core = "#E8F8EE" },
 		hair = "braid",
 		palette = { primary = "#F2F2EE", secondary = "#1F5A2E", accent = "#7CE08A", skin = "#D9A877" },
 		look = { hair = { style = "short", color = "#3FA34D" }, outfit = "shirt", weapon = { kind = "katana", count = 3 }, aura = "#7CE08A" },
@@ -73,6 +85,8 @@ return {
 		rarity = 3,
 		template = "projectile",
 		vfx = { primary = "#FF6A1A", accent = "#FFE066", shape = "punch" },
+		weaponId = "bow", attackStyle = "wave", slamStyle = "crater", ultimateStyle = "beam", auraTier = "ring", element = "Flame",
+		vfxPalette = { dark = "#7F350D", mid = "#FF6A1A", core = "#FFE066" },
 		hair = "horns",
 		palette = { primary = "#D9A877", secondary = "#2B2B2B", accent = "#FF6A1F", skin = "#D9A877" },
 		look = { hair = { style = "messy", color = "#141414" }, outfit = "bare", headwear = "cowboy_hat", weapon = { kind = "none", count = 0 }, aura = "#FF6A1F" },
@@ -83,6 +97,8 @@ return {
 		rarity = 3,
 		template = "dash",
 		vfx = { primary = "#1A0F1F", accent = "#E8203C", shape = "punch" },
+		weaponId = "chain", attackStyle = "smash", slamStyle = "crater", ultimateStyle = "dash", auraTier = "ring", element = "Blood",
+		vfxPalette = { dark = "#0D070F", mid = "#1A0F1F", core = "#E8203C" },
 		hair = "ponytail",
 		palette = { primary = "#22242C", secondary = "#B5462E", accent = "#E04F4F", skin = "#F2C9A0" },
 		look = { hair = { style = "undercut", color = "#E89AAA" }, outfit = "uniform", headwear = "hood", marks = "eye_lines", weapon = { kind = "none", count = 0 }, aura = "#E04F4F" },
@@ -93,6 +109,8 @@ return {
 		rarity = 4,
 		template = "field",
 		vfx = { primary = "#7A5CFF", accent = "#FF4D4D", shape = "orb" },
+		weaponId = "staff", attackStyle = "wave", slamStyle = "shockwave", ultimateStyle = "domain", auraTier = "layered", element = "Void",
+		vfxPalette = { dark = "#3D2E7F", mid = "#7A5CFF", core = "#FF4D4D" },
 		hair = "bob",
 		palette = { primary = "#1B2235", secondary = "#11131C", accent = "#6FC8FF", skin = "#F6DCC2" },
 		look = { hair = { style = "spiky_up", color = "#F4F6FA" }, outfit = "uniform", headwear = "blindfold", weapon = { kind = "none", count = 0 }, aura = "#6FC8FF" },
@@ -103,6 +121,8 @@ return {
 		rarity = 4,
 		template = "slash",
 		vfx = { primary = "#FF9ACB", accent = "#FFFFFF", shape = "arc" },
+		weaponId = "war_fan", attackStyle = "slash", slamStyle = "shockwave", ultimateStyle = "wave", auraTier = "layered", element = "Sakura",
+		vfxPalette = { dark = "#7F4D65", mid = "#FF9ACB", core = "#FFFFFF" },
 		hair = "braid",
 		palette = { primary = "#141418", secondary = "#2A1F3D", accent = "#A855F7", skin = "#E8C4A0" },
 		look = { hair = { style = "messy", color = "#15151C" }, outfit = "coat", marks = "glow_eyes", weapon = { kind = "dagger", count = 2 }, aura = "#A855F7" },
@@ -113,6 +133,8 @@ return {
 		rarity = 5,
 		template = "dash",
 		vfx = { primary = "#7A3FD1", accent = "#D8C7FF", shape = "crescent" },
+		weaponId = "scythe", attackStyle = "slash", slamStyle = "crater", ultimateStyle = "dash", auraTier = "layered", element = "Shadow",
+		vfxPalette = { dark = "#3D1F68", mid = "#7A3FD1", core = "#D8C7FF" },
 		hair = "crown",
 		palette = { primary = "#F2EEE6", secondary = "#8E1F2A", accent = "#FF3B3B", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky_up", color = "#E8909C" }, outfit = "kimono", marks = "curse_marks", weapon = { kind = "none", count = 0 }, aura = "#FF3B3B" },
@@ -123,6 +145,8 @@ return {
 		rarity = 1,
 		template = "dash",
 		vfx = { primary = "#3DDC6B", accent = "#1B5E2E", shape = "punch" },
+		weaponId = "gauntlets", attackStyle = "smash", slamStyle = "crater", ultimateStyle = "dash", auraTier = "motes", element = "Venom",
+		vfxPalette = { dark = "#1E6E35", mid = "#3DDC6B", core = "#1B5E2E" },
 		hair = "spiky",
 		palette = { primary = "#2F8F5B", secondary = "#1C1C24", accent = "#E04040", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#E04040" },
@@ -133,6 +157,8 @@ return {
 		rarity = 1,
 		template = "projectile",
 		vfx = { primary = "#3CCB7C", accent = "#F2F2F2", shape = "stab" },
+		weaponId = "spear", attackStyle = "stab", slamStyle = "pierce", ultimateStyle = "beam", auraTier = "motes", element = "Tide",
+		vfxPalette = { dark = "#1E653E", mid = "#3CCB7C", core = "#F2F2F2" },
 		hair = "spiky",
 		palette = { primary = "#2E7D3A", secondary = "#1C1C24", accent = "#F2C230", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#F2C230" },
@@ -143,6 +169,8 @@ return {
 		rarity = 1,
 		template = "field",
 		vfx = { primary = "#FF8FB8", accent = "#FFFFFF", shape = "punch" },
+		weaponId = "war_fan", attackStyle = "wave", slamStyle = "stomp", ultimateStyle = "domain", auraTier = "motes", element = "Sakura",
+		vfxPalette = { dark = "#7F475C", mid = "#FF8FB8", core = "#FFFFFF" },
 		hair = "spiky",
 		palette = { primary = "#C0392B", secondary = "#1C1C24", accent = "#FF8FB8", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#FF8FB8" },
@@ -153,6 +181,8 @@ return {
 		rarity = 1,
 		template = "dash",
 		vfx = { primary = "#2FBF4A", accent = "#FFF176", shape = "arc" },
+		weaponId = "kicks", attackStyle = "kick", slamStyle = "stomp", ultimateStyle = "dash", auraTier = "motes", element = "Wind",
+		vfxPalette = { dark = "#175F25", mid = "#2FBF4A", core = "#FFF176" },
 		hair = "spiky",
 		palette = { primary = "#2E8B57", secondary = "#1C1C24", accent = "#F07A1A", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#F07A1A" },
@@ -163,6 +193,8 @@ return {
 		rarity = 1,
 		template = "projectile",
 		vfx = { primary = "#FF5A1F", accent = "#FFC24A", shape = "punch" },
+		weaponId = "staff", attackStyle = "wave", slamStyle = "crater", ultimateStyle = "beam", auraTier = "motes", element = "Flame",
+		vfxPalette = { dark = "#7F2D0F", mid = "#FF5A1F", core = "#FFC24A" },
 		hair = "spiky",
 		palette = { primary = "#F2EEE6", secondary = "#1C1C24", accent = "#FF6A1F", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#FF6A1F" },
@@ -173,6 +205,8 @@ return {
 		rarity = 2,
 		template = "field",
 		vfx = { primary = "#8FE3FF", accent = "#FF6A3D", shape = "arc" },
+		weaponId = "katana", attackStyle = "slash", slamStyle = "shockwave", ultimateStyle = "domain", auraTier = "ring", element = "Frost",
+		vfxPalette = { dark = "#47717F", mid = "#8FE3FF", core = "#FF6A3D" },
 		hair = "spiky",
 		palette = { primary = "#1F3B73", secondary = "#1C1C24", accent = "#9AD8FF", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#9AD8FF" },
@@ -183,6 +217,8 @@ return {
 		rarity = 2,
 		template = "dash",
 		vfx = { primary = "#B80F2A", accent = "#1A1A1A", shape = "stab" },
+		weaponId = "spear", attackStyle = "stab", slamStyle = "pierce", ultimateStyle = "dash", auraTier = "ring", element = "Blood",
+		vfxPalette = { dark = "#5C0715", mid = "#B80F2A", core = "#1A1A1A" },
 		hair = "spiky",
 		palette = { primary = "#1C1C24", secondary = "#1C1C24", accent = "#E04F4F", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#E04F4F" },
@@ -193,6 +229,8 @@ return {
 		rarity = 2,
 		template = "slash",
 		vfx = { primary = "#1A1A1F", accent = "#9B59FF", shape = "crescent" },
+		weaponId = "greatsword", attackStyle = "slash", slamStyle = "crater", ultimateStyle = "wave", auraTier = "ring", element = "Void",
+		vfxPalette = { dark = "#0D0D0F", mid = "#1A1A1F", core = "#9B59FF" },
 		hair = "spiky",
 		palette = { primary = "#22242C", secondary = "#1C1C24", accent = "#3B3B3B", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#3B3B3B" },
@@ -203,6 +241,8 @@ return {
 		rarity = 2,
 		template = "slash",
 		vfx = { primary = "#2D9CFF", accent = "#101018", shape = "crescent" },
+		weaponId = "odachi", attackStyle = "slash", slamStyle = "crater", ultimateStyle = "wave", auraTier = "ring", element = "Tide",
+		vfxPalette = { dark = "#164E7F", mid = "#2D9CFF", core = "#101018" },
 		hair = "spiky",
 		palette = { primary = "#141418", secondary = "#1C1C24", accent = "#5EC8FF", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#5EC8FF" },
@@ -213,6 +253,8 @@ return {
 		rarity = 2,
 		template = "field",
 		vfx = { primary = "#E8C547", accent = "#FFFFFF", shape = "punch" },
+		weaponId = "gauntlets", attackStyle = "smash", slamStyle = "stomp", ultimateStyle = "domain", auraTier = "ring", element = "Volt",
+		vfxPalette = { dark = "#746223", mid = "#E8C547", core = "#FFFFFF" },
 		hair = "spiky",
 		palette = { primary = "#6B4F3A", secondary = "#1C1C24", accent = "#2E7D3A", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#2E7D3A" },
@@ -223,6 +265,8 @@ return {
 		rarity = 3,
 		template = "projectile",
 		vfx = { primary = "#FF9A1F", accent = "#FFF2B0", shape = "orb" },
+		weaponId = "chain", attackStyle = "wave", slamStyle = "crater", ultimateStyle = "beam", auraTier = "ring", element = "Flame",
+		vfxPalette = { dark = "#7F4D0F", mid = "#FF9A1F", core = "#FFF2B0" },
 		hair = "spiky",
 		palette = { primary = "#1C1C24", secondary = "#1C1C24", accent = "#FF8A1F", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#FF8A1F" },
@@ -233,6 +277,8 @@ return {
 		rarity = 3,
 		template = "slash",
 		vfx = { primary = "#FF4B1F", accent = "#FFD36B", shape = "crescent" },
+		weaponId = "odachi", attackStyle = "cross_slash", slamStyle = "pierce", ultimateStyle = "wave", auraTier = "ring", element = "Flame",
+		vfxPalette = { dark = "#7F250F", mid = "#FF4B1F", core = "#FFD36B" },
 		hair = "spiky",
 		palette = { primary = "#F2EEE6", secondary = "#1C1C24", accent = "#FF6A1F", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#FF6A1F" },
@@ -243,6 +289,8 @@ return {
 		rarity = 3,
 		template = "dash",
 		vfx = { primary = "#3A6BFF", accent = "#B7C9FF", shape = "stab" },
+		weaponId = "twin_daggers", attackStyle = "stab", slamStyle = "pierce", ultimateStyle = "dash", auraTier = "ring", element = "Star",
+		vfxPalette = { dark = "#1D357F", mid = "#3A6BFF", core = "#B7C9FF" },
 		hair = "spiky",
 		palette = { primary = "#2A2F4A", secondary = "#1C1C24", accent = "#6FC8FF", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#6FC8FF" },
@@ -253,6 +301,8 @@ return {
 		rarity = 4,
 		template = "dash",
 		vfx = { primary = "#F2D44A", accent = "#FFFFFF", shape = "punch" },
+		weaponId = "gauntlets", attackStyle = "smash", slamStyle = "crater", ultimateStyle = "dash", auraTier = "layered", element = "Star",
+		vfxPalette = { dark = "#796A25", mid = "#F2D44A", core = "#FFFFFF" },
 		hair = "spiky",
 		palette = { primary = "#F2C230", secondary = "#1C1C24", accent = "#F2F2EE", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#F2F2EE" },
@@ -263,6 +313,8 @@ return {
 		rarity = 4,
 		template = "slash",
 		vfx = { primary = "#C9D6E3", accent = "#5E7BA8", shape = "arc" },
+		weaponId = "katana", attackStyle = "slash", slamStyle = "shockwave", ultimateStyle = "wave", auraTier = "layered", element = "Wind",
+		vfxPalette = { dark = "#646B71", mid = "#C9D6E3", core = "#5E7BA8" },
 		hair = "spiky",
 		palette = { primary = "#6B4F3A", secondary = "#1C1C24", accent = "#2E7D3A", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#2E7D3A" },
@@ -273,6 +325,8 @@ return {
 		rarity = 4,
 		template = "projectile",
 		vfx = { primary = "#4A7BFF", accent = "#FFD84A", shape = "orb" },
+		weaponId = "energy_blade", attackStyle = "wave", slamStyle = "crater", ultimateStyle = "beam", auraTier = "layered", element = "Solar",
+		vfxPalette = { dark = "#253D7F", mid = "#4A7BFF", core = "#FFD84A" },
 		hair = "spiky",
 		palette = { primary = "#1F3B73", secondary = "#1C1C24", accent = "#FFE34D", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#FFE34D" },
@@ -283,6 +337,8 @@ return {
 		rarity = 5,
 		template = "projectile",
 		vfx = { primary = "#FFD93A", accent = "#FFFFFF", shape = "punch" },
+		weaponId = "kicks", attackStyle = "kick", slamStyle = "stomp", ultimateStyle = "beam", auraTier = "layered", element = "Solar",
+		vfxPalette = { dark = "#7F6C1D", mid = "#FFD93A", core = "#FFFFFF" },
 		hair = "spiky",
 		palette = { primary = "#F07A1A", secondary = "#1C1C24", accent = "#6FC8FF", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#6FC8FF" },
@@ -293,6 +349,8 @@ return {
 		rarity = 5,
 		template = "field",
 		vfx = { primary = "#F5F5FF", accent = "#6FA8FF", shape = "punch" },
+		weaponId = "greatsword", attackStyle = "smash", slamStyle = "shockwave", ultimateStyle = "domain", auraTier = "layered", element = "Tide",
+		vfxPalette = { dark = "#7A7A7F", mid = "#F5F5FF", core = "#6FA8FF" },
 		hair = "spiky",
 		palette = { primary = "#F2EEE6", secondary = "#1C1C24", accent = "#9AD8FF", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#9AD8FF" },
@@ -303,8 +361,50 @@ return {
 		rarity = 5,
 		template = "field",
 		vfx = { primary = "#D9B3FF", accent = "#FFD84A", shape = "arc" },
+		weaponId = "scythe", attackStyle = "cross_slash", slamStyle = "pierce", ultimateStyle = "domain", auraTier = "layered", element = "Void",
+		vfxPalette = { dark = "#6C597F", mid = "#D9B3FF", core = "#FFD84A" },
 		hair = "spiky",
 		palette = { primary = "#F2C230", secondary = "#1C1C24", accent = "#A855F7", skin = "#F2C9A0" },
 		look = { hair = { style = "spiky", color = "#1C1C24" }, outfit = "uniform", weapon = { kind = "none", count = 0 }, aura = "#A855F7" },
 	},
 }
+
+-- Signature-matrix rules (weapon, attack, element, ult, aura per rarity). Runs at require time, so a bad edit fails loudly.
+local WEAPONS = { katana = true, odachi = true, twin_daggers = true, greatsword = true, scythe = true, spear = true, gauntlets = true, war_fan = true, bow = true, staff = true, chain = true, energy_blade = true, kicks = true }
+local ATTACKS = { slash = true, cross_slash = true, stab = true, smash = true, kick = true, wave = true }
+local SLAMS = { crater = true, shockwave = true, pierce = true, stomp = true }
+local ULTS = { dash = "dash", field = "domain", slash = "wave", projectile = "beam" }
+local AURAS = { [1] = "motes", [2] = "ring", [3] = "ring", [4] = "layered", [5] = "layered" }
+local ELEMENTS = { Flame = true, Volt = true, Wind = true, Frost = true, Tide = true, Shadow = true, Star = true, Sakura = true, Venom = true, Solar = true, Blood = true, Void = true }
+
+local function selfTest()
+	local triples, weaponUses, attackUses, count = {}, {}, {}, 0
+	for id, hero in Heroes do
+		count += 1
+		assert(WEAPONS[hero.weaponId], id .. ": weaponId")
+		assert(ATTACKS[hero.attackStyle], id .. ": attackStyle")
+		assert(SLAMS[hero.slamStyle], id .. ": slamStyle")
+		assert(ELEMENTS[hero.element], id .. ": element")
+		assert(hero.ultimateStyle == ULTS[hero.template], id .. ": ultimateStyle must follow template")
+		assert(hero.auraTier == AURAS[hero.rarity], id .. ": auraTier must follow rarity")
+		assert(hero.vfxPalette.mid == hero.vfx.primary and hero.vfxPalette.core == hero.vfx.accent, id .. ": vfxPalette mid/core must match vfx")
+		for _, hex in { hero.vfxPalette.dark, hero.vfxPalette.mid, hero.vfxPalette.core } do
+			assert(string.match(hex, "^#%x%x%x%x%x%x$"), id .. ": palette hex " .. hex)
+		end
+		local triple = hero.weaponId .. "|" .. hero.attackStyle .. "|" .. hero.element
+		assert(not triples[triple], id .. ": duplicate triple " .. triple)
+		triples[triple] = true
+		weaponUses[hero.weaponId] = (weaponUses[hero.weaponId] or 0) + 1
+		attackUses[hero.attackStyle] = (attackUses[hero.attackStyle] or 0) + 1
+	end
+	assert(count == 30, "expected 30 heroes")
+	for weapon in WEAPONS do
+		assert((weaponUses[weapon] or 0) >= 2, "weapon used fewer than twice: " .. weapon)
+	end
+	for attack in ATTACKS do
+		assert((attackUses[attack] or 0) >= 2, "attackStyle used fewer than twice: " .. attack)
+	end
+end
+selfTest()
+
+return Heroes
