@@ -18,6 +18,8 @@ local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 local LAYOUT = {
 	heightPx = 52, -- >= minTouchPx 44; topPx + heightPx stays in the top 40% of a 338 px screen
 	topPx = 8,
+	widthScale = 0.5, -- a centred pill, not a full-width bar over the HUD
+	maxWidthPx = 520,
 	slideS = 0.25,
 	holdS = 1.6,
 	depthStep = 1, -- column index is depth + 1
@@ -45,7 +47,10 @@ local function buildBanner()
 	banner.Name = "Banner"
 	banner.AnchorPoint = Vector2.new(0.5, 0)
 	banner.Position = UDim2.new(0.5, 0, 0, -LAYOUT.heightPx)
-	banner.Size = UDim2.new(1, -2 * Theme.sizes.paddingPx, 0, LAYOUT.heightPx)
+	banner.Size = UDim2.new(LAYOUT.widthScale, 0, 0, LAYOUT.heightPx)
+	local cap = Instance.new("UISizeConstraint")
+	cap.MaxSize = Vector2.new(LAYOUT.maxWidthPx, math.huge)
+	cap.Parent = banner
 	banner.Visible = false
 	banner.ZIndex = 10
 	banner.Parent = gui
@@ -60,6 +65,7 @@ local function buildBanner()
 	bannerLabel.TextColor3 = Style.colors.text
 	bannerLabel.TextXAlignment = Enum.TextXAlignment.Center
 	bannerLabel.TextYAlignment = Enum.TextYAlignment.Center
+	bannerLabel.ZIndex = banner.ZIndex + 1 -- at the default ZIndex 1 the label drew under its own frame (blank banner)
 	bannerLabel.Parent = banner
 end
 

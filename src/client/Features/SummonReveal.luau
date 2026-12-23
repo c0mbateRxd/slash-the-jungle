@@ -15,6 +15,9 @@ local Fx = require(Client:WaitForChild("Fx"))
 local Style = require(Client:WaitForChild("Style"))
 local Theme = require(Client:WaitForChild("Theme"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
+local IndexPanel = require(script.Parent:WaitForChild("IndexPanel"))
+
+local revealViews = IndexPanel.newViews() -- hero ViewportFrames, built once per hero and reused
 
 -- Beat lengths in seconds, indexed by rarity (Rare..Secret). Style contract 5.
 local TENSION_S = { 0.25, 0.5, 0.8, 1.0, 1.2 }
@@ -59,11 +62,11 @@ local L = {
 	gridCellH = 0.46,
 	gridPad = 0.01,
 	artTop = 0.04,
-	artH = 0.42,
-	nameTop = 0.48,
-	nameH = 0.26,
-	infoTop = 0.76,
-	infoH = 0.2,
+	artH = 0.6,
+	nameTop = 0.66,
+	nameH = 0.14,
+	infoTop = 0.8,
+	infoH = 0.16,
 	hintPx = 40,
 }
 
@@ -221,6 +224,7 @@ local function resetEffects()
 end
 
 local function clearCards()
+	IndexPanel.releaseViews(revealViews) -- detach the pooled hero views before destroying the cards
 	for _, child in holder:GetChildren() do
 		child:Destroy()
 	end
@@ -302,14 +306,6 @@ local function ceremony(rarity)
 	end
 end
 
-local function previewRig(heroId)
-	local ok, rig = pcall(function()
-		local SquadView = require(script.Parent:WaitForChild("SquadView"))
-		return SquadView.previewRig and SquadView.previewRig(heroId)
-	end)
-	return if ok and typeof(rig) == "Instance" and rig:IsA("Model") then rig else nil
-end
-
 local function label(parent, text, top, height, color, font)
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
@@ -324,34 +320,15 @@ local function label(parent, text, top, height, color, font)
 	return l
 end
 
-local function addArt(card, result, color)
+local function addArt(card, result)
 	local art = Instance.new("Frame")
 	art.BackgroundTransparency = 1
 	art.Position = UDim2.fromScale(0.04, L.artTop)
 	art.Size = UDim2.fromScale(0.92, L.artH)
 	art.Parent = card
-	local rig = previewRig(result.heroId)
-	if not rig then
-		local emblem = Instance.new("TextLabel")
-		emblem.Size = UDim2.fromScale(1, 1)
-		emblem.BackgroundTransparency = 1
-		emblem.Text = "◆"
-		emblem.TextScaled = true
-		emblem.Font = Theme.fonts.title
-		emblem.TextColor3 = color
-		emblem.Parent = art
-		return
-	end
-	local view = Instance.new("ViewportFrame")
-	view.BackgroundTransparency = 1
+	local view = IndexPanel.heroView(art, result.heroId, false, revealViews)
+	view.Position = UDim2.fromScale(0, 0)
 	view.Size = UDim2.fromScale(1, 1)
-	view.Parent = art
-	rig.Parent = view
-	local cam = Instance.new("Camera")
-	local center, size = rig:GetBoundingBox()
-	cam.CFrame = CFrame.lookAt(center.Position + Vector3.new(0, 0, size.Magnitude), center.Position)
-	cam.Parent = view
-	view.CurrentCamera = cam
 end
 
 -- A rarity-stroked card with art, hero name, rarity + stars and the NEW / +1 ★ tag.
@@ -378,7 +355,7 @@ local function buildCard(parent, result)
 		then "+1 ★"
 		elseif (result.overflowGems or 0) > 0 then ("+%d %s"):format(result.overflowGems, Strings.gems)
 		else "NEW"
-	addArt(card, result, color)
+	addArt(card, result)
 	label(card, hero.name .. (if result.shiny then " · " .. Strings.shiny else ""), L.nameTop, L.nameH, Style.colors.text, Theme.fonts.title)
 	label(
 		card,

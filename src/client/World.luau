@@ -86,9 +86,6 @@ local LOOK = {
 		portalZ = -10,
 		portalGlow = Color3.fromHex(Zones.hub.colors.accent),
 		portalGlowTransparency = 0.2,
-		portalGlowSize = Vector3.new(0.5, 13, 0.4),
-		portalGlowX = 6.9,
-		portalGlowY = 7,
 		portalGemSize = 1.9,
 		portalGemY = 20.6,
 		roof = Color3.fromHex("#D9503C"),
@@ -732,15 +729,6 @@ local function buildHub(parent)
 			stone,
 			Enum.Material.Slate
 		)
-		local glow = makePart(
-			parent,
-			"PortalGlow",
-			h.portalGlowSize,
-			CFrame.new(px + side * h.portalGlowX, h.portalGlowY, pz),
-			h.portalGlow,
-			Enum.Material.Glass
-		)
-		glow.Transparency = h.portalGlowTransparency
 	end
 	local gem = ball(parent, "PortalGem", h.portalGemSize, Vector3.new(px, h.portalGemY, pz), h.portalGlow, Enum.Material.Glass)
 	gem.Transparency = h.portalGlowTransparency
