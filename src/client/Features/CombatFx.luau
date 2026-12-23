@@ -189,18 +189,23 @@ end
 
 local function createStreak()
 	local part = newPart("Streak", Theme.fx.anchorSize)
-	local e = Instance.new("ParticleEmitter")
-	e.Rate = 0
-	e.Enabled = false
-	e.LightEmission = 1
-	e.Orientation = Enum.ParticleOrientation.VelocityParallel
-	e.EmissionDirection = Enum.NormalId.Front -- the part is aimed with lookAt, so Front is the swing direction
-	e.SpreadAngle = Vector2.new(C.streakSpread, C.streakSpread)
-	e.Lifetime = C.streakLife
-	e.Speed = C.streakSpeed
-	e.Size = C.streakSize
-	e.Parent = part
-	return { part = part, emitter = e }
+	local function emitter(lightEmission)
+		local e = Instance.new("ParticleEmitter")
+		e.Rate = 0
+		e.Enabled = false
+		e.LightEmission = lightEmission
+		e.Orientation = Enum.ParticleOrientation.VelocityParallel
+		e.EmissionDirection = Enum.NormalId.Front -- the part is aimed with lookAt, so Front is the swing direction
+		e.SpreadAngle = Vector2.new(C.streakSpread, C.streakSpread)
+		e.Lifetime = C.streakLife
+		e.Speed = C.streakSpeed
+		e.Size = C.streakSize
+		e.Parent = part
+		return e
+	end
+	local dark = emitter(0)
+	dark.Color = sequence(C.streakDarkColor)
+	return { part = part, emitter = emitter(1), dark = dark }
 end
 
 -- Pooled records come back after their burst has had time to play out.
@@ -336,6 +341,9 @@ function CombatFx.streak(from, dir, color)
 	rec.part.CFrame = CFrame.lookAt(from, from + dir)
 	rec.emitter.Color = sequence(color)
 	rec.emitter:Emit(C.streakCount)
+	if not lowGfx() then
+		rec.dark:Emit(C.streakCount)
+	end
 	releaseLater(streakPool, rec, C.streakLife.Max)
 end
 
@@ -407,7 +415,7 @@ function CombatFx.selfTest()
 	assert(C.hitstopCritS >= 0.04 and C.hitstopSlamS <= 0.08 and C.hitstopUltS <= 0.08, "CombatFx.selfTest: hit-stop 0.04-0.08 s")
 	assert(#C.impactFrames >= 1 and #C.impactFrames <= 3, "CombatFx.selfTest: impact frame is 1-3 frames")
 	assert(C.craterRocks == 8, "CombatFx.selfTest: eight crater rocks")
-	assert(C.sparkPoolSize * 2 + C.streakPoolSize <= Theme.fx.maxEmitters, "CombatFx.selfTest: emitter budget")
+	assert((C.sparkPoolSize + C.streakPoolSize) * 2 <= Theme.fx.maxEmitters, "CombatFx.selfTest: emitter budget")
 	local base, _, thin = ringShape(nil)
 	assert(base.Z < base.X and thin == Vector3.zAxis, "CombatFx.selfTest: flat ring turns its thin axis up")
 end

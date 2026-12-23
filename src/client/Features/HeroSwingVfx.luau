@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Heroes = require(Shared:WaitForChild("Config"):WaitForChild("Heroes"))
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
+local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
 local LaneView = require(Client:WaitForChild("LaneView"))
 local Pools = require(Client:WaitForChild("Pools"))
 local Theme = require(Client:WaitForChild("Theme"))
@@ -140,7 +141,7 @@ end
 local HeroSwingVfx = {}
 
 -- spec: dir (+1/-1), origin (Vector3) or follow (BasePart) + offset, life, studs, primary/accent (hex),
--- optional: thin, roll, spin (rad over life), hold (0..1 full-strength share), reach (sweep studs), streak, emit.
+-- optional: thin, roll, spin (rad over life), hold (0..1 full-strength share), reach (sweep studs), streak, emit, dark (hex).
 function HeroSwingVfx.play(kitName, spec)
 	local pool = pools[kitName]
 	local rec = pool and pool.acquire()
@@ -167,7 +168,9 @@ function HeroSwingVfx.play(kitName, spec)
 		pool = pool,
 	}
 	rec.main.Color = colour(spec.primary)
-	rec.accent.Color = colour(spec.accent)
+	-- A dark spec makes the under-layer plain (no glow) beneath the glowing main layer; without it both glow.
+	rec.accent.Color = colour(spec.dark or spec.accent)
+	rec.accent.Material = if spec.dark then Enum.Material.SmoothPlastic else Enum.Material.Neon
 	place(e, 0)
 	if spec.emit and not low then
 		rec.emitter.Color = ColorSequence.new(colour(spec.accent))
@@ -176,26 +179,52 @@ function HeroSwingVfx.play(kitName, spec)
 	active[#active + 1] = e
 end
 
+-- One crescent: bright mid colour over a dark under-layer; particles in the core colour.
+local function arc(style, palette, dir, origin, roll, reach)
+	HeroSwingVfx.play(style.kit, {
+		dir = dir,
+		origin = origin,
+		life = FX.swingLifeS,
+		studs = style.studs,
+		thin = style.thin,
+		roll = roll * dir,
+		reach = reach,
+		primary = palette.mid,
+		accent = palette.core,
+		dark = palette.dark,
+		emit = FX.swingEmit,
+	})
+end
+
 local function onSwing()
 	local root = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
 	local hero = Heroes[localPlayer:GetAttribute("LeadHeroId") or ""]
-	local shape = hero and hero.vfx and FX.shapes[hero.vfx.shape]
-	if not root or not shape then
+	local styleName = hero and hero.attackStyle
+	local style = styleName and FX.styles[styleName]
+	if not root or not style then
 		return
 	end
+	local palette = hero.vfxPalette
 	local dir = if root.CFrame.LookVector.X < 0 then -1 else 1
-	HeroSwingVfx.play(shape.kit, {
-		dir = dir,
-		origin = root.Position + Vector3.new(dir * FX.forwardStuds, 0, 0),
-		life = FX.swingLifeS,
-		studs = shape.studs,
-		thin = shape.thin,
-		roll = shape.rollRad * dir,
-		spin = if shape.spin then FX.spinRadPerS * FX.swingLifeS else 0,
-		primary = hero.vfx.primary,
-		accent = hero.vfx.accent,
-		emit = FX.swingEmit,
-	})
+	local origin = root.Position + Vector3.new(dir * FX.forwardStuds, 0, 0)
+	local mid = colour(palette.mid)
+	if styleName == "slash" then
+		arc(style, palette, dir, origin, style.rollRad)
+	elseif styleName == "cross_slash" then
+		arc(style, palette, dir, origin, style.rollRad)
+		arc(style, palette, dir, origin, -style.rollRad)
+	elseif styleName == "wave" then
+		arc(style, palette, dir, origin, style.rollRad, style.reachStuds)
+	elseif styleName == "stab" then
+		CombatFx.streak(origin, Vector3.new(dir, 0, 0), mid)
+	elseif styleName == "smash" then
+		CombatFx.crater(origin, mid)
+		CombatFx.shockRing(origin, mid, style.ringRadiusStuds)
+	elseif styleName == "kick" then
+		local foot = origin - Vector3.new(0, style.footDropStuds, 0)
+		CombatFx.shockRing(foot, mid, style.ringRadiusStuds)
+		CombatFx.streak(foot, Vector3.new(dir, 0, 0), mid)
+	end
 end
 
 function HeroSwingVfx.start()
@@ -237,8 +266,13 @@ function HeroSwingVfx.selfTest()
 	assert(streak.Z == 20 and streak.X == 0.5, "HeroSwingVfx.selfTest: streak length replaces the long side")
 	assert(longestAxis(Vector3.new(1, 5, 2)) == Vector3.yAxis, "HeroSwingVfx.selfTest: longest axis")
 	for id, hero in Heroes do
-		local shape = hero.vfx and FX.shapes[hero.vfx.shape]
-		assert(shape and FX.kits[shape.kit], "HeroSwingVfx.selfTest: " .. id .. " needs a valid vfx.shape")
+		local style = FX.styles[hero.attackStyle]
+		assert(style and (not style.kit or FX.kits[style.kit]), "HeroSwingVfx.selfTest: " .. id .. " needs a valid attackStyle")
+		local p = hero.vfxPalette
+		assert(
+			p.dark:match("^#%x%x%x%x%x%x$") and p.mid:match("^#%x%x%x%x%x%x$") and p.core:match("^#%x%x%x%x%x%x$"),
+			"HeroSwingVfx.selfTest: " .. id .. " vfxPalette colours"
+		)
 		assert(hero.vfx.primary:match("^#%x%x%x%x%x%x$") and hero.vfx.accent:match("^#%x%x%x%x%x%x$"), "HeroSwingVfx.selfTest: " .. id .. " vfx colours")
 	end
 end
