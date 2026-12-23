@@ -1345,14 +1345,20 @@ function Lane.onCutBatch(player, frontIndices)
 		if rawIndex > state.recentMaxX + KICK_SLACK_M then
 			hasKickViolation = true
 		end
-		if not isIndexInCutWindow(rawIndex, state.recentMinX, state.recentMaxX, TOTAL_REACH_M, maxCol) then
-			logCutReject(player, state, "beyond_reach", now)
-			continue
-		end
-
 		-- A living column the server still holds behind the swing (its earlier cut was rejected) takes the hit first;
 		-- forward-only redirect left it alive forever and the movement cap rubber-banded the player (2026-12-23).
 		local windowStart = math.max(1, math.ceil(state.recentMinX - TOTAL_REACH_M))
+		if not isIndexInCutWindow(rawIndex, state.recentMinX, state.recentMaxX, TOTAL_REACH_M, maxCol) then
+			-- A client ahead of the server (its first swings landed while the server still had it in the hub) spends
+			-- the swing on the nearest column the server allows; rejecting it kept that column alive and snapped it back.
+			local reachEnd = math.min(maxCol, math.floor(state.recentMaxX + TOTAL_REACH_M))
+			local fallback = findFirstLivingColumn(state, windowStart, reachEnd, now)
+			if not fallback then
+				logCutReject(player, state, "beyond_reach", now)
+				continue
+			end
+			rawIndex = fallback
+		end
 		local targetIndex = findFirstLivingColumn(state, windowStart, rawIndex, now) or rawIndex
 		if not isColumnAlive(state, targetIndex, now) then
 			local maxAdvance = math.min(maxCol, math.floor(state.serverX + REACH_M))
