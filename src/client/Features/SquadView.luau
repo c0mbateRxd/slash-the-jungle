@@ -14,27 +14,17 @@ local Formulas = require(Shared:WaitForChild("Formulas"))
 local Client = script.Parent.Parent
 local HeroRig = require(Client:WaitForChild("HeroRig"))
 local Input = require(Client:WaitForChild("Input"))
-local Pools = require(Client:WaitForChild("Pools"))
+local HeroSwingVfx = require(Client:WaitForChild("Features"):WaitForChild("HeroSwingVfx"))
 local Theme = require(Client:WaitForChild("Theme"))
+
+local FX = Theme.fx.hero
 
 local TOKENS = {
 	buttonPx = 72,
 	smallScreenPx = 500, -- Roblox's TouchGui uses a smaller Jump button up to this short side
 	buttonPosSmall = UDim2.new(1, -110, 1, -20),
 	buttonPosLarge = UDim2.new(1, -190, 1, -90),
-	effectPoolSize = 12,
-	sweepS = 0.35,
-	slashSize = Vector3.new(0.6, 7, 4),
-	slashTiltRad = math.rad(-25),
-	projectileSize = Vector3.new(2.5, 2.5, 2.5),
-	dashHeight = 1.5,
-	dashDepth = 1,
-	dashMinLength = 0.1,
-	fieldSize = Vector3.new(10, 10, 10),
-	fieldTransparency = 0.75,
 }
-
-local V = Vector3.new
 
 local STUDS_PER_M = Economy.units.studs_per_m
 
@@ -43,23 +33,7 @@ local SquadView = {}
 local localPlayer = Players.LocalPlayer
 local state = nil
 local folder = nil
-local effectPool = nil
-local effects = {}
 local button, fill, label
-
-local function newPart(model, name, size)
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.CanCollide = false
-	p.CanTouch = false
-	p.CanQuery = false
-	p.CastShadow = false
-	p.Massless = true
-	p.Material = Enum.Material.SmoothPlastic
-	p.Parent = model
-	return p
-end
 
 local function othersHidden()
 	local settings = state.Settings
@@ -80,66 +54,31 @@ local function rootOf(player)
 	return character and character:FindFirstChild("HumanoidRootPart")
 end
 
-local function createEffect()
-	local part = newPart(folder, "UltimateEffect", V(1, 1, 1))
-	part.Anchored = true
-	part.Material = Enum.Material.Neon
-	return { part = part }
-end
-
 local function cast(player)
 	local hero = Heroes[player:GetAttribute("LeadHeroId") or ""]
 	local root = rootOf(player)
 	if not hero or not root or (player ~= localPlayer and (othersHidden() or root.Position.X > 0)) then
 		return
 	end
-	local effect = effectPool.acquire()
-	if not effect then
-		return
-	end
 	local template = Economy.ultimate.templates[hero.template]
-	effect.template = hero.template
-	effect.player = player
-	effect.origin = root.Position
-	effect.age = 0
-	effect.life = template.seconds or TOKENS.sweepS
-	local reach = template.range_m or (template.move_m and Formulas.ultimateMove(hero.id)) or 0
-	effect.reach = reach * STUDS_PER_M
-	effect.part.Shape = if hero.template == "slash" or hero.template == "dash"
-		then Enum.PartType.Block
-		else Enum.PartType.Ball
-	effect.part.Color = Color3.fromHex(hero.palette.accent)
-	effects[#effects + 1] = effect
-end
-
-local function updateEffects(dt)
-	for i = #effects, 1, -1 do
-		local e = effects[i]
-		e.age += dt
-		local t = e.age / e.life
-		if t >= 1 then
-			effects[i] = effects[#effects]
-			effects[#effects] = nil
-			effectPool.release(e)
-			continue
-		end
-		local part = e.part
-		part.Transparency = t
-		if e.template == "slash" then
-			part.Size = TOKENS.slashSize
-			part.CFrame = CFrame.new(e.origin + V(e.reach * t, 0, 0)) * CFrame.Angles(0, 0, TOKENS.slashTiltRad)
-		elseif e.template == "projectile" then
-			part.Size = TOKENS.projectileSize
-			part.CFrame = CFrame.new(e.origin + V(e.reach * t, 0, 0))
-		elseif e.template == "dash" then
-			part.Size = V(math.max(TOKENS.dashMinLength, e.reach * t), TOKENS.dashHeight, TOKENS.dashDepth)
-			part.CFrame = CFrame.new(e.origin + V(e.reach * t / 2, 0, 0))
-		else
-			local root = rootOf(e.player)
-			part.Size = TOKENS.fieldSize
-			part.Transparency = TOKENS.fieldTransparency
-			part.CFrame = CFrame.new(if root then root.Position else e.origin)
-		end
+	local life = template.seconds or FX.ultSweepS
+	local reach = (template.range_m or (template.move_m and Formulas.ultimateMove(hero.id)) or 0) * STUDS_PER_M
+	local function play(kit, spec)
+		spec.dir = 1 -- the Ultimate runs toward +X, away from the hub
+		spec.origin = root.Position
+		spec.life = life
+		spec.primary = hero.vfx.primary
+		spec.accent = hero.vfx.accent
+		HeroSwingVfx.play(kit, spec)
+	end
+	if hero.template == "dash" then
+		play("cone", { studs = FX.ultStreakThickStuds, reach = reach, streak = true })
+	elseif hero.template == "field" then
+		play("dome", { follow = root, hold = FX.ultFieldHoldFrac, studs = FX.ultFieldDomeStuds })
+		play("helix", { follow = root, hold = FX.ultFieldHoldFrac, studs = FX.ultFieldHelixStuds, spin = FX.spinRadPerS * life })
+	else -- slash and projectile
+		play("cross", { studs = FX.ultSlashStuds, reach = reach })
+		play("crescent", { studs = FX.ultWaveStuds, reach = reach })
 	end
 end
 
@@ -228,9 +167,6 @@ function SquadView.start(clientState)
 		task.spawn(HeroRig.selfTest) -- still the fallback hero model; a failure logs an error only
 	end
 	folder.Parent = Workspace
-	effectPool = Pools.new(TOKENS.effectPoolSize, createEffect, function(e)
-		e.part.CFrame = Pools.PARK_CF
-	end)
 	buildButton()
 
 	Players.PlayerAdded:Connect(watch)
@@ -238,8 +174,7 @@ function SquadView.start(clientState)
 		watch(player)
 	end
 
-	RunService.Heartbeat:Connect(function(dt)
-		updateEffects(dt)
+	RunService.Heartbeat:Connect(function()
 		updateButton()
 	end)
 end
