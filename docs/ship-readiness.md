@@ -3,7 +3,7 @@
 Final pass P0 to P8. Every number below was measured in Studio on the dev place (desktop, plus the Device Simulator for the phone layout) or by `tools/econ_sim.py`. Tags: **measured**, **simulated**, **UNVERIFIED** (not checked yet).
 
 ## Verdict
-The code can ship to a **private soft launch**. A public launch is blocked by the owner steps listed below: no product ids, no ear-check of the sounds, no real-phone frame time.
+The code can ship to a **private soft launch**. A public launch is blocked by the owner steps listed below: no ear-check of the sounds, no real-phone frame time.
 
 ## Gates (last run 2026-12-23)
 | Check | Result |
@@ -42,7 +42,7 @@ Phone frame time is **UNVERIFIED**. The simulator checks layout only; measure on
 Server load with 12 players is **UNVERIFIED**. Studio MCP can only start one player.
 
 ## Owner steps before a public launch
-1. **Products.** In the Creator Hub, create the 18 developer products and game passes, then paste their ids into `src/shared/Config/Products.luau` (all 18 are `0` now). Until then, purchase buttons do nothing, by design.
+1. ~~**Products.**~~ Done 2026-12-23: 6 passes and 12 products created over Open Cloud; ids in `src/shared/Config/Products.luau`; 18/18 verified on sale at the listed prices (GetProductInfo). Still to do: one Studio test purchase (free) to see the grant land, and pass icons (all use the default icon now).
 2. **Sounds.** Ear-check the cues in `docs/audio-cues.md`; they were picked by description. Swap any id that sounds wrong.
 3. **Real phone.** Play one delve on a low-end Android phone; frame time should stay under 33 ms.
 4. **Auto-Delve.** It is off for launch (GDD 00). To turn it on later, add `"auto_delve"` to `enabledFeatures` in the `LiveOps/Schedule` DataStore entry (or in `src/shared/Config/Events.luau` for the default).
