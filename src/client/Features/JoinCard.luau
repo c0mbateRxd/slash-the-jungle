@@ -10,6 +10,7 @@ local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Theme = require(Client:WaitForChild("Theme"))
 local Style = require(Client:WaitForChild("Style"))
+local HubMenu = require(Client:WaitForChild("Features"):WaitForChild("HubMenu"))
 
 -- Card-only layout; the shared tokens live in Theme.
 local LAYOUT = {
@@ -19,6 +20,7 @@ local LAYOUT = {
 	bodyHeightPx = 64,
 	bodyOffsetPx = 48,
 	hoursDecimals = 1,
+	lanePollS = 0.5,
 }
 
 local JoinCard = {}
@@ -73,6 +75,14 @@ local function show(info)
 	collect.Parent = panel
 
 	collect.Activated:Connect(function()
+		gui:Destroy()
+	end)
+	-- The coins are already credited: an untapped card must not follow the player into the lane or block
+	-- the Keep Loot card behind it (playtest 2026-12-23).
+	task.spawn(function()
+		while gui.Parent and HubMenu.inHub() do
+			task.wait(LAYOUT.lanePollS)
+		end
 		gui:Destroy()
 	end)
 end
