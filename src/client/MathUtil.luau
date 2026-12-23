@@ -15,7 +15,8 @@ function MathUtil.dampVector3(current: Vector3, target: Vector3, lambda: number,
 end
 
 -- Critically damped spring (zeta 1), exact solution. Returns the new position and velocity.
-function MathUtil.springStep(x: number, v: number, target: number, omega: number, dt: number): (number, number)
+-- x, v and target are all numbers or all Vector3s.
+function MathUtil.springStep(x, v, target, omega: number, dt: number)
 	local d = x - target
 	local e = math.exp(-omega * dt)
 	local k = v + omega * d
@@ -48,6 +49,15 @@ function MathUtil.selfTest()
 		assert(x <= 1 + 1e-9, "MathUtil.selfTest: spring overshoots")
 	end
 	assert(math.abs(x - 1) < 1e-6 and math.abs(v) < 1e-6, "MathUtil.selfTest: spring does not converge")
+
+	local goal = Vector3.new(10, 0, 0)
+	local p, pv, q, qv = Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero
+	for _ = 1, 30 do
+		p, pv = MathUtil.springStep(p, pv, goal, 10, 1 / 60)
+		p, pv = MathUtil.springStep(p, pv, goal, 10, 1 / 60)
+		q, qv = MathUtil.springStep(q, qv, goal, 10, 1 / 30)
+	end
+	assert((p - q).Magnitude < 1e-3 and (pv - qv).Magnitude < 1e-3, "MathUtil.selfTest: spring depends on frame rate")
 
 	assert(MathUtil.logHitstop(1) == HITSTOP.baseS and MathUtil.logHitstop(0) == HITSTOP.baseS, "MathUtil.selfTest: hitstop floor")
 	assert(MathUtil.logHitstop(1e9) == HITSTOP.maxS, "MathUtil.selfTest: hitstop cap")

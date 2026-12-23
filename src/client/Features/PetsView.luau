@@ -1,4 +1,4 @@
--- Following pets: equipped pets trail every player with a spring-damped follow and a bob, plus the hub
+-- Following pets: equipped pets trail every player with a critically damped spring follow and a bob, plus the hub
 -- "Pets" window (buy, equip, reroll; tier odds and each pet's tier and pct). Server truth: ClientState
 -- (Pets, EquippedPets uids) for the local window, Player attribute "EquippedPets" (comma ids) for drawing.
 local Players = game:GetService("Players")
@@ -18,6 +18,7 @@ local SummonOdds = require(Shared:WaitForChild("SummonOdds"))
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Audio = require(Client:WaitForChild("Audio"))
+local MathUtil = require(Client:WaitForChild("MathUtil"))
 local Pools = require(Client:WaitForChild("Pools"))
 local Style = require(Client:WaitForChild("Style"))
 local Theme = require(Client:WaitForChild("Theme"))
@@ -29,8 +30,6 @@ local LAYOUT = {
 	behindStuds = 3,
 	sideStuds = 2,
 	heightStuds = 2.5,
-	springK = 60,
-	springDamp = 12,
 	bobStuds = 0.3,
 	bobHz = 1.6,
 	snapStuds = 40,
@@ -43,13 +42,12 @@ local LAYOUT = {
 	cameraFov = 40,
 	cameraTilt = Vector3.new(0.6, 0.35, 1), -- direction from the model centre to the camera
 }
-local KIND_TEXT = { amber = "Amber", luck = "Luck", spore = "Spore", damage = "Damage", swing = "Swing speed" }
--- Formulas.petBuffs buckets in display order.
+local KIND_TEXT = { amber = "Amber", luck = "Luck", spore = "Spore", damage = "Damage", swing = "Swing speed", boss = "Boss damage" }
+-- Formulas.petBuffs buckets in display order. armorPen is left out: nothing has armor.
 local STATS = {
 	{ "dmg", "damage" },
 	{ "amber", "Amber" },
 	{ "bossMult", "boss damage" },
-	{ "armorPen", "armor pierce" },
 	{ "sporeCap", "Spore cap" },
 	{ "hazardResist", "hazard resist" },
 	{ "luck", "luck" },
@@ -138,8 +136,7 @@ local function follow(dt, now)
 				if not pet.pos or (pet.pos - target).Magnitude > LAYOUT.snapStuds then
 					pet.pos, pet.vel = target, Vector3.zero
 				end
-				pet.vel += ((target - pet.pos) * LAYOUT.springK - pet.vel * LAYOUT.springDamp) * dt
-				pet.pos += pet.vel * dt
+				pet.pos, pet.vel = MathUtil.springStep(pet.pos, pet.vel, target, Theme.petSpringOmega, dt)
 				local bob = math.sin(now * LAYOUT.bobHz * math.pi * 2 + i) * LAYOUT.bobStuds
 				local at = pet.pos + Vector3.yAxis * bob
 				pet.model:PivotTo(CFrame.lookAt(at, at + look))
@@ -164,21 +161,30 @@ function PetsView.buffs(state)
 	return Formulas.petBuffs(pets)
 end
 
--- What this one pet gives when equipped alone.
-local function statText(entry)
-	local buffs = Formulas.petBuffs({ formulaPet(entry) })
+-- One line per non-zero bucket of a Formulas.petBuffs result (consumes it).
+local function buffLines(buffs)
 	buffs.bossMult -= 1
 	local lines = {}
 	for _, stat in STATS do
 		local key, name = stat[1], stat[2]
 		local value = buffs[key]
 		if value > 1e-9 then
-			local isFlat = key == "armorPen"
-			local shown = math.floor(value * (if isFlat then 10 else 1000) + 0.5) / 10
-			table.insert(lines, ("+%s%s %s"):format(shown, if isFlat then "" else "%", name))
+			table.insert(lines, ("+%s%% %s"):format(math.floor(value * 1000 + 0.5) / 10, name))
 		end
 	end
-	return table.concat(lines, "\n")
+	return lines
+end
+
+-- What this one pet gives when equipped alone.
+local function statText(entry)
+	return table.concat(buffLines(Formulas.petBuffs({ formulaPet(entry) })), "\n")
+end
+
+-- The stacked effect of everything equipped, plus why matching pets can add less than their sum.
+local function squadText(state)
+	local lines = buffLines(PetsView.buffs(state))
+	local total = if #lines > 0 then table.concat(lines, ", ") else "no pets out"
+	return ("Squad total: %s\nMatching boosts add in full up to a limit. Past it, a 2nd pet of a kind adds less."):format(total)
 end
 
 function PetsView.selfTest()
@@ -186,6 +192,13 @@ function PetsView.selfTest()
 	local buffs = PetsView.buffs(state)
 	assert(buffs.dmg > 0 and buffs.sporeCap == 0, "PetsView.selfTest: only equipped pets count")
 	assert(statText(state.Pets[1]):find("damage") and statText(state.Pets[2]):find("Spore cap"), "PetsView.selfTest: stat text")
+	local twins = { Pets = { { uid = 1, petId = "tiger", tier = 5 }, { uid = 2, petId = "tiger", tier = 5 } }, EquippedPets = { 1, 2 } }
+	local one = PetsView.buffs({ Pets = twins.Pets, EquippedPets = { 1 } }).dmg
+	local two = PetsView.buffs(twins).dmg
+	assert(two > one and two < 2 * one, "PetsView.selfTest: a 2nd SS pet of a kind adds less")
+	assert(squadText(twins):find("damage") and squadText({}):find("no pets out"), "PetsView.selfTest: squad text")
+	local slayer = statText({ petId = "penguin", tier = 1 })
+	assert(slayer:find("boss damage") and not slayer:find("armor"), "PetsView.selfTest: slayer text")
 end
 
 -- The odds this player's next buy or reroll uses (server: Summon.luck, so no bonus roll or Elixir).
@@ -304,6 +317,9 @@ local function render()
 	local header = HubMenu.label(list, ("Your pets (%d of %d out)"):format(#equipped, Economy.pets.max_equipped), Style.colors.text, Theme.fonts.title)
 	header.AutoLocalize = false -- counts
 	header.LayoutOrder = nextOrder()
+	local squad = HubMenu.label(list, squadText(state), Style.colors.text)
+	squad.AutoLocalize = false -- percentages
+	squad.LayoutOrder = nextOrder()
 	for _, entry in owned do
 		local isOut = table.find(equipped, entry.uid) ~= nil
 		local cost = Formulas.round3(Economy.pets.reroll_amber * Economy.pets.reroll_growth ^ entry.rerolls)

@@ -69,6 +69,9 @@ Theme.sizes = {
 	petRowHeightPx = 72, -- owned pet: name, up to two stats, reroll price
 }
 
+-- Pet follow: critically damped spring rate (Features/PetsView); higher trails closer.
+Theme.petSpringOmega = 10
+
 -- Summon panel and Hero Index layout and timing.
 Theme.summon = {
 	-- SummonStage hero: breathing bob, then the weapon arm is raised once and held.
