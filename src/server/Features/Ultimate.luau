@@ -14,6 +14,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Server = script.Parent.Parent
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local Lane = require(Server:WaitForChild("Lane"))
+local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("RemoteGuard"))
 
 local CUTS = Economy.ultimate.cuts_to_charge
 -- The cooldown is the recharge itself (CUTS cuts); this only rate-limits the remote.
@@ -117,7 +118,7 @@ local function onUltimate(player)
 end
 
 function Ultimate.start()
-	Remotes.get("Ultimate").OnServerEvent:Connect(onUltimate)
+	Remotes.get("Ultimate").OnServerEvent:Connect(RemoteGuard.wrap("Ultimate", {}, onUltimate))
 	Lane.onColumnsCut:Connect(Ultimate.addCharge)
 	Players.PlayerRemoving:Connect(function(player)
 		lastFire[player] = nil

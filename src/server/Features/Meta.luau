@@ -10,6 +10,7 @@ local Economy = require(Config:WaitForChild("Economy"))
 local Products = require(Config:WaitForChild("Products"))
 local OfferRules = require(Shared:WaitForChild("OfferRules"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local RemoteGuard = require(script.Parent.Parent:WaitForChild("Security"):WaitForChild("RemoteGuard"))
 
 local Server = script.Parent.Parent
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
@@ -419,17 +420,27 @@ function Meta.start()
 		end
 	end)
 
-	Remotes.get("Claim").OnServerEvent:Connect(onClaim)
-	Remotes.get("RedeemCode").OnServerInvoke = onRedeemCode
-	Remotes.get("UpdateSetting").OnServerEvent:Connect(onUpdateSetting)
-	Remotes.get("KeepLoot").OnServerEvent:Connect(onKeepLoot)
+	-- Payloads may be a bare value or a table (old and new clients), so each schema accepts both.
+	local text = { t = "string", max = Economy.limits.code_max_len }
+	local function either(fields)
+		return { anyOf = { text, { t = "table", fields = fields } } }
+	end
+	Remotes.get("Claim").OnServerEvent:Connect(RemoteGuard.wrap("Claim/Meta", { either({ what = text }) }, onClaim))
+	Remotes.get("RedeemCode").OnServerInvoke =
+		RemoteGuard.wrap("RedeemCode", { either({ code = text }) }, onRedeemCode, { ok = false, gems = 0, err = "rate_limit" })
+	local settingValue = { anyOf = { { t = "number" }, { t = "boolean" }, text }, optional = true }
+	Remotes.get("UpdateSetting").OnServerEvent:Connect(RemoteGuard.wrap("UpdateSetting", {
+		either({ key = text, value = settingValue }),
+		settingValue,
+	}, onUpdateSetting))
+	Remotes.get("KeepLoot").OnServerEvent:Connect(RemoteGuard.wrap("KeepLoot", { either({ choice = text }) }, onKeepLoot))
 	-- A client "offer_buy" is ignored: only Meta.recordOfferBuy (a real purchase) may log it.
-	Remotes.get("ClientEvent").OnServerEvent:Connect(function(player, kind, value)
+	Remotes.get("ClientEvent").OnServerEvent:Connect(RemoteGuard.wrap("ClientEvent/Meta", { text, { anyOf = { { t = "number" }, text }, optional = true } }, function(player, kind, value)
 		local session = getSession(player)
 		if session and kind == "offer_view" then
 			onOfferView(player, session, value)
 		end
-	end)
+	end))
 
 	task.spawn(function()
 		while true do

@@ -14,6 +14,8 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local PlayerData = require(script.Parent.Parent:WaitForChild("Data"):WaitForChild("PlayerData"))
 
+local RemoteGuard = require(script.Parent.Parent:WaitForChild("Security"):WaitForChild("RemoteGuard"))
+
 local PCT_STEP = 10 -- pct is kept to one decimal
 local PERCENT = 100
 
@@ -220,16 +222,17 @@ end
 
 function Pets.start()
 	local limits = Economy.pets
-	local function on(name, perSecond, handler)
-		Remotes.get(name).OnServerEvent:Connect(function(player, a, b)
+	local function on(name, perSecond, schema, handler)
+		Remotes.get(name).OnServerEvent:Connect(RemoteGuard.wrap(name, schema, function(player, a, b)
 			if allow(player, name, perSecond) then
 				handler(player, a, b)
 			end
-		end)
+		end))
 	end
-	on("BuyPet", limits.buy_per_s, Pets.buy)
-	on("RerollPet", limits.reroll_per_s, Pets.reroll)
-	on("EquipPet", limits.equip_per_s, Pets.equip)
+	local uid = { t = "number", int = true, min = 0 }
+	on("BuyPet", limits.buy_per_s, { { t = "string", max = Economy.limits.code_max_len } }, Pets.buy)
+	on("RerollPet", limits.reroll_per_s, { uid }, Pets.reroll)
+	on("EquipPet", limits.equip_per_s, { uid, { t = "boolean" } }, Pets.equip)
 	PlayerData.onLoaded:Connect(onLoaded)
 	Players.PlayerRemoving:Connect(function(player)
 		lastCall[player] = nil

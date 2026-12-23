@@ -31,6 +31,10 @@ local REMOTES = {
 	MegaPodAction = "RemoteEvent",
 	BuyUpgrade = "RemoteEvent",
 	PerfReport = "RemoteEvent",
+	-- Honeypots: no client code fires these; the server strikes anyone who does.
+	AdminGrantCurrency = "RemoteEvent",
+	UnlockAllHeroes = "RemoteEvent",
+	SkipZoneBoss = "RemoteEvent",
 	RedeemCode = "RemoteFunction",
 	Summon = "RemoteFunction",
 	BuyPet = "RemoteEvent",

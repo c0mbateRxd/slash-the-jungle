@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 
 local Server = script.Parent
+local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("RemoteGuard"))
 local Telemetry = require(Server:WaitForChild("Telemetry"))
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 
@@ -47,7 +48,12 @@ function Ftue.selfTest()
 	assert(apply(data, "hint", "nope") == nil and data.Hints.nope == nil, "Ftue.selfTest: unknown hint")
 end
 
-Remotes.get("ClientEvent").OnServerEvent:Connect(function(player, kind, value)
+local CLIENT_EVENT_SCHEMA = {
+	{ t = "string" },
+	{ anyOf = { { t = "number" }, { t = "string" } }, optional = true },
+}
+
+Remotes.get("ClientEvent").OnServerEvent:Connect(RemoteGuard.wrap("ClientEvent/Ftue", CLIENT_EVENT_SCHEMA, function(player, kind, value)
 	local profile = PlayerData.get(player)
 	if not profile then
 		return
@@ -60,6 +66,6 @@ Remotes.get("ClientEvent").OnServerEvent:Connect(function(player, kind, value)
 	if patch.FtueStep then
 		Telemetry.log(player, "ftue_step", patch.FtueStep)
 	end
-end)
+end))
 
 return Ftue

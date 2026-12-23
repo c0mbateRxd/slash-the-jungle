@@ -9,6 +9,7 @@ local Economy = require(Config:WaitForChild("Economy"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Server = script.Parent.Parent
+local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("RemoteGuard"))
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local LiveOps = require(Server:WaitForChild("LiveOps"))
 local Lane = require(Server:WaitForChild("Lane"))
@@ -177,7 +178,7 @@ function DailyShop.start()
 		warn("DailyShop: Features/Summon or Config/Heroes is missing, so the hero slots will be refused")
 	end
 
-	Remotes.get("BuyDailyShop").OnServerEvent:Connect(function(player, payload)
+	Remotes.get("BuyDailyShop").OnServerEvent:Connect(RemoteGuard.wrap("BuyDailyShop", { { t = "table", fields = { slot = { t = "number", int = true, min = 1 } } } }, function(player, payload)
 		local slot = if type(payload) == "table" then payload.slot else nil
 		if type(slot) ~= "number" or SLOTS[slot] == nil then
 			return
@@ -188,7 +189,7 @@ function DailyShop.start()
 		end
 		lastBuy[player] = now
 		DailyShop.buy(player, slot)
-	end)
+	end))
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastBuy[player] = nil

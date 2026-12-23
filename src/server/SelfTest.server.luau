@@ -19,6 +19,7 @@ local Telemetry = require(Server:WaitForChild("Telemetry"))
 local Lane = require(Server:WaitForChild("Lane"))
 local Combat = require(Server:WaitForChild("Combat"))
 local EconomyModule = require(Server:WaitForChild("Economy"))
+local Security = Server:WaitForChild("Security")
 
 assert(Zones.hub ~= nil, "SelfTest: Zones.hub missing")
 for i = 1, #Economy.zones do
@@ -33,6 +34,9 @@ Telemetry.selfTest()
 Lane.selfTest()
 Combat.selfTest()
 EconomyModule.selfTest()
+require(Security:WaitForChild("Enforcement")).selfTest()
+require(Security:WaitForChild("RemoteGuard")).selfTest()
+require(Security:WaitForChild("MovementGuard")).selfTest()
 
 -- Feature modules (Server/Features and the shared ones they own) expose selfTest() when they have pure logic.
 local featuresFolder = script.Parent:FindFirstChild("Features")

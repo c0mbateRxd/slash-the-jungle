@@ -9,6 +9,7 @@ local Formulas = require(Shared:WaitForChild("Formulas"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Server = script.Parent
+local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("RemoteGuard"))
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local Lane = require(Server:WaitForChild("Lane"))
 local Telemetry = require(Server:WaitForChild("Telemetry"))
@@ -128,7 +129,7 @@ end
 local rebirthInterval = 1 / EconomyConfig.limits.default_remote_per_s
 local lastRebirth = {}
 
-Remotes.get("Rebirth").OnServerEvent:Connect(function(player, extra)
+Remotes.get("Rebirth").OnServerEvent:Connect(RemoteGuard.wrap("Rebirth", {}, function(player, extra)
 	if extra ~= nil then
 		return
 	end
@@ -138,7 +139,7 @@ Remotes.get("Rebirth").OnServerEvent:Connect(function(player, extra)
 	end
 	lastRebirth[player] = now
 	Economy.rebirth(player)
-end)
+end))
 
 Players.PlayerRemoving:Connect(function(player)
 	lastRebirth[player] = nil

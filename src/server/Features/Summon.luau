@@ -13,6 +13,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local SummonOdds = require(Shared:WaitForChild("SummonOdds"))
 
 local Server = script.Parent.Parent
+local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("RemoteGuard"))
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local Telemetry = require(Server:WaitForChild("Telemetry"))
 local Lane = require(Server:WaitForChild("Lane"))
@@ -502,38 +503,45 @@ end
 function Summon.start()
 	local limits = Economy.limits
 
-	Remotes.get("Summon").OnServerInvoke = function(player, currency, count)
-		if not allow(player, "summon", limits.summon_per_s) then
-			return { ok = false, err = "rate_limit" }
-		end
-		return Summon.summon(player, currency, count)
-	end
+	Remotes.get("Summon").OnServerInvoke = RemoteGuard.wrap(
+		"Summon",
+		{ { t = "string" }, { t = "number", int = true, min = 1 } },
+		function(player, currency, count)
+			if not allow(player, "summon", limits.summon_per_s) then
+				return { ok = false, err = "rate_limit" }
+			end
+			return Summon.summon(player, currency, count)
+		end,
+		{ ok = false, err = "invalid" }
+	)
 
-	local function on(name, perSecond, handler)
-		Remotes.get(name).OnServerEvent:Connect(function(player, value)
+	local function on(name, perSecond, schema, handler)
+		Remotes.get(name).OnServerEvent:Connect(RemoteGuard.wrap(name, schema, function(player, value)
 			if allow(player, name, perSecond) then
 				handler(player, value)
 			end
-		end)
+		end))
 	end
-	on("RollTrait", limits.trait_roll_per_s, Summon.rollTrait)
-	on("ConfirmTrait", limits.trait_roll_per_s, Summon.confirmTrait)
-	on("SetSquad", limits.default_remote_per_s, Summon.setSquad)
-	on("MarkHeroSeen", limits.mark_seen_per_s, Summon.markHeroSeen)
+	local uid = { t = "number", int = true, min = 0 }
+	on("RollTrait", limits.trait_roll_per_s, { uid }, Summon.rollTrait)
+	on("ConfirmTrait", limits.trait_roll_per_s, { { t = "boolean" } }, Summon.confirmTrait)
+	on("SetSquad", limits.default_remote_per_s, { { t = "table" } }, Summon.setSquad)
+	on("MarkHeroSeen", limits.mark_seen_per_s, { { t = "table", maxKeys = limits.mark_seen_max } }, Summon.markHeroSeen)
 
 	-- Claim is shared with the login reward, so filter before spending the rate limit.
-	Remotes.get("Claim").OnServerEvent:Connect(function(player, what)
+	local text = { t = "string", max = limits.code_max_len }
+	Remotes.get("Claim").OnServerEvent:Connect(RemoteGuard.wrap("Claim/Summon", { { anyOf = { text, { t = "table" } } } }, function(player, what)
 		if what == "free_summon" and allow(player, "free_summon", limits.default_remote_per_s) then
 			Summon.claimFree(player)
 		end
-	end)
+	end))
 
 	-- Step 6 comes from the client; defer so Ftue.luau has applied it first.
-	Remotes.get("ClientEvent").OnServerEvent:Connect(function(player, kind, value)
+	Remotes.get("ClientEvent").OnServerEvent:Connect(RemoteGuard.wrap("ClientEvent/Summon", { text, { anyOf = { { t = "number" }, text }, optional = true } }, function(player, kind, value)
 		if kind == "ftue_step" and value == FTUE_STEP.first_upgrade then
 			task.defer(syncFtue, player)
 		end
-	end)
+	end))
 	PlayerData.onLoaded:Connect(onLoaded)
 	Lane.onHubReturn:Connect(revealFtueEpic)
 	Players.PlayerRemoving:Connect(function(player)
