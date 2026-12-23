@@ -8,7 +8,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Heroes = require(Shared:WaitForChild("Config"):WaitForChild("Heroes"))
 local Client = script.Parent.Parent
-local ClientState = require(Client:WaitForChild("ClientState"))
 local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
 local LaneView = require(Client:WaitForChild("LaneView"))
 local Pools = require(Client:WaitForChild("Pools"))
@@ -107,11 +106,6 @@ local function park(rec)
 	rec.accent.CFrame = Pools.PARK_CF
 end
 
-local function lowGfx()
-	local settings = ClientState.get().Settings
-	return settings ~= nil and settings.lowGfx == true
-end
-
 -- Writes the record's pose and fade for progress t (0..1).
 local function place(e, t)
 	local rec = e.rec
@@ -148,7 +142,7 @@ function HeroSwingVfx.play(kitName, spec)
 	if not rec then
 		return
 	end
-	local low = lowGfx()
+	local low = CombatFx.lowGfx()
 	local e = {
 		rec = rec,
 		dir = spec.dir,
@@ -265,7 +259,7 @@ local function arc(style, palette, dir, origin, roll, reach, thrust)
 	rec.outer.Color = ColorSequence.new(colour(palette.core), colour(palette.mid))
 	rec.core.Color = WHITE
 	rec.outer.Enabled = true
-	rec.core.Enabled = not lowGfx()
+	rec.core.Enabled = not CombatFx.lowGfx()
 	local e = { rec = rec, dir = dir, origin = origin, roll = roll, reach = reach, thrust = thrust, age = 0 }
 	placeArc(e, 0)
 	arcActive[#arcActive + 1] = e
@@ -318,6 +312,9 @@ function HeroSwingVfx.start()
 	arcPool = Pools.new(ARC.poolSize, createArc, parkArc)
 	LaneView.onSwing:Connect(onSwing)
 	RunService.Heartbeat:Connect(function(dt)
+		if CombatFx.frozen() then
+			return -- hit-stop: swing and Ultimate VFX hold their pose and timers
+		end
 		for i = #arcActive, 1, -1 do
 			local e = arcActive[i]
 			e.age += dt

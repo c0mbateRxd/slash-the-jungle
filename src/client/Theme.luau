@@ -320,10 +320,8 @@ Theme.fx = {
 	},
 	-- Combat hit-feel (CombatFx): all pooled. Sizes in studs, times in seconds.
 	combat = {
-		hitstopCritS = 0.05,
-		hitstopSlamS = 0.08,
-		hitstopBossS = 0.04,
-		hitstopUltS = 0.07,
+		-- Hit-stop lengths come from MathUtil.logHitstop (Theme.input.hitstop).
+		impactCooldownS = 1, -- one full-screen flash per ultimate, even if it also kills the boss
 		-- Impact frame: each step holds one rendered frame, then the effect is restored.
 		impactFrames = {
 			{ contrast = 2.5, saturation = -1, brightness = -0.3 },
@@ -350,6 +348,8 @@ Theme.fx = {
 		ringSlamRadiusStuds = 9,
 		sparkPoolSize = 4,
 		sparkCrit = 14,
+		sparkCritStep = 8, -- more sparks per crit tier above 1
+		sparkEcho = 4, -- echo, multi-strike and cleave hits
 		sparkBoss = 10,
 		sparkDrag = NumberRange.new(5, 10),
 		sparkRotation = NumberRange.new(0, 360),
@@ -429,6 +429,13 @@ Theme.fx = {
 	dmgPopFrom = 0.4,
 	dmgPopPeak = 1.3,
 	critPopPeak = 1.6,
+	-- Per crit tier above 1: added to the number's size scale and pop peak.
+	critTierSizeStep = 0.2,
+	critTierPopStep = 0.25,
+	-- Extra server hits the client did not predict (Fx): smaller number, dropped below the main one.
+	echoTextScale = 0.9,
+	echoOffsetStuds = Vector3.new(0, -1.5, 0),
+	echoPredictS = 2, -- a predicted hit the server never confirmed is forgotten after this
 	dmgPopInS = 0.08,
 	dmgPopOutS = 0.1,
 	dmgFadeStartS = 0.35,
