@@ -23,6 +23,7 @@ LaneView.start(state)
 Hud.start()
 require(Client:WaitForChild("Ftue")).start()
 require(Client:WaitForChild("PerfProbe")).start()
+require(Client:WaitForChild("ChatTags")).start()
 
 -- Feature modules (M3+): every ModuleScript in Client/Features is required in name order and start(state) called.
 local featuresFolder = Client:FindFirstChild("Features")
