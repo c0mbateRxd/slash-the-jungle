@@ -33,14 +33,15 @@ local IndexPanel = {}
 local window
 local cardViews -- set after IndexPanel.newViews is defined
 
--- heroId -> { shiny, stars } over every owned copy.
+-- heroId -> { shiny, stars, uids } over every owned copy.
 local function owned(state)
 	local result = {}
 	for _, entry in state.Heroes or {} do
 		if Heroes[entry.heroId] then
-			local info = result[entry.heroId] or { shiny = false, stars = 0 }
+			local info = result[entry.heroId] or { shiny = false, stars = 0, uids = {} }
 			info.shiny = info.shiny or entry.shiny == true
 			info.stars = math.max(info.stars, entry.stars or 0)
+			table.insert(info.uids, entry.uid)
 			result[entry.heroId] = info
 		end
 	end
@@ -218,10 +219,33 @@ local function addCard(grid, heroId, info, order)
 		if info.shiny then
 			table.insert(badges, Strings.shiny)
 		end
-		if info.stars > 0 then
+		if info.stars >= Economy.awaken_max then
+			table.insert(badges, Strings.index.maxStar:format(info.stars))
+		elseif info.stars > 0 then
 			table.insert(badges, "★" .. info.stars)
 		end
 		text(card, table.concat(badges, " "), y + Theme.sizes.titleTextPx, 1, Style.colors.coins)
+
+		-- Lock covers every copy of the hero (a Shiny and a plain one are different entries).
+		local locks = ClientState.get().LockedHeroes or {}
+		local locked = true
+		for _, uid in info.uids do
+			locked = locked and locks[tostring(uid)] == true
+		end
+		local lock = HubMenu.button(
+			card,
+			if locked then Strings.index.locked else Strings.index.lock,
+			if locked then Style.colors.danger else Style.colors.secondary,
+			Theme.summon.indexLockWidthPx,
+			Theme.sizes.minTouchPx
+		)
+		lock.AnchorPoint = Vector2.new(1, 0)
+		lock.Position = UDim2.new(1, -pad, 0, pad)
+		lock.Activated:Connect(function()
+			for _, uid in info.uids do
+				Remotes.get("LockHero"):FireServer(uid, not locked)
+			end
+		end)
 	end
 end
 
@@ -233,7 +257,35 @@ local function render()
 	HubMenu.clear(window.body)
 	local have = owned(ClientState.get())
 
-	local grid = HubMenu.scroll(window.body, UDim2.fromScale(1, 1))
+	-- Milestone luck bars: one third of the width each, filled by unique heroes owned.
+	local unique = 0
+	for _ in have do
+		unique += 1
+	end
+	local milestones = Economy.summon.index_luck
+	local barH = Theme.summon.indexBarHeightPx
+	for i, row in milestones do
+		local track = Instance.new("Frame")
+		track.BackgroundColor3 = Style.colors.track
+		track.BorderSizePixel = 0
+		track.Position = UDim2.new((i - 1) / #milestones, if i > 1 then Theme.sizes.gapPx else 0, 0, 0)
+		track.Size = UDim2.new(1 / #milestones, if i > 1 then -Theme.sizes.gapPx else 0, 0, barH)
+		track.Parent = window.body
+		local reached = unique >= row[1]
+		local fill = Instance.new("Frame")
+		fill.BackgroundColor3 = if reached then Style.colors.coins else Style.colors.primary
+		fill.BorderSizePixel = 0
+		fill.Size = UDim2.fromScale(math.min(1, unique / row[1]), 1)
+		fill.Parent = track
+		local label = HubMenu.label(track, Strings.index.milestone:format(row[1], math.round(row[2] * 100)), Style.colors.text)
+		label.AutomaticSize = Enum.AutomaticSize.None
+		label.Size = UDim2.fromScale(1, 1)
+		label.TextXAlignment = Enum.TextXAlignment.Center
+		label.TextStrokeTransparency = Theme.ui.textStrokeTransparency
+	end
+
+	local gridTop = barH + Theme.sizes.gapPx
+	local grid = HubMenu.scroll(window.body, UDim2.new(1, 0, 1, -gridTop), UDim2.fromOffset(0, gridTop))
 	grid.UIListLayout:Destroy()
 	local layout = Instance.new("UIGridLayout")
 	layout.CellSize = UDim2.fromOffset(LAYOUT.cellWidthPx, LAYOUT.cellHeightPx)
@@ -271,7 +323,7 @@ function IndexPanel.start(_state)
 		markSeen()
 	end)
 	ClientState.Changed:Connect(function(_, patch)
-		if patch.Heroes ~= nil then
+		if patch.Heroes ~= nil or patch.LockedHeroes ~= nil then
 			render()
 		end
 		if patch.Heroes ~= nil or patch.SeenHeroes ~= nil then

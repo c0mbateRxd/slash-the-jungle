@@ -67,6 +67,21 @@ Theme.sizes = {
 	panelTransparency = 0.08,
 }
 
+-- Summon panel and Hero Index layout and timing.
+Theme.summon = {
+	buttonColumnPx = 252,
+	buttonWidthPx = 122,
+	toggleWidthPx = 104,
+	bannerLines = 2, -- name lines per featured hero
+	autoPollS = 0.25, -- wait for the reveal to finish
+	autoGapS = 0.4, -- between auto summons
+	resultWaitS = 3, -- max wait for SummonResult after Summon returns
+	glowS = 0.5, -- Bonus Roll text pulse half-period
+	glowColor = Color3.fromHex("#FFE27A"),
+	indexLockWidthPx = 76,
+	indexBarHeightPx = 24,
+}
+
 -- Shared UI chrome (HubMenu buttons, windows, dots): chunky 2-layer controls and pop animation.
 Theme.ui = {
 	buttonLipPx = 4, -- darker lip frame offset under the face

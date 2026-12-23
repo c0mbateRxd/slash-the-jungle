@@ -627,9 +627,9 @@ function Summon.start()
 	)
 
 	local function on(name, perSecond, schema, handler)
-		Remotes.get(name).OnServerEvent:Connect(RemoteGuard.wrap(name, schema, function(player, value)
+		Remotes.get(name).OnServerEvent:Connect(RemoteGuard.wrap(name, schema, function(player, ...)
 			if allow(player, name, perSecond) then
-				handler(player, value)
+				handler(player, ...)
 			end
 		end))
 	end
@@ -637,6 +637,8 @@ function Summon.start()
 	on("RollTrait", limits.trait_roll_per_s, { uid }, Summon.rollTrait)
 	on("ConfirmTrait", limits.trait_roll_per_s, { { t = "boolean" } }, Summon.confirmTrait)
 	on("SetSquad", limits.default_remote_per_s, { { t = "table" } }, Summon.setSquad)
+	on("LockHero", limits.default_remote_per_s, { uid, { t = "boolean" } }, Summon.setLocked)
+	on("SetAutoConvert", limits.default_remote_per_s, { { t = "string", max = limits.code_max_len }, { t = "boolean" } }, Summon.setAutoConvert)
 	on("MarkHeroSeen", limits.mark_seen_per_s, { { t = "table", maxKeys = limits.mark_seen_max } }, Summon.markHeroSeen)
 
 	-- Claim is shared with the login reward, so filter before spending the rate limit.
