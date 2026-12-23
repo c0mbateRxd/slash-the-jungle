@@ -15,6 +15,8 @@ local Telemetry = require(Server:WaitForChild("Telemetry"))
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local LiveOps = require(Server:WaitForChild("LiveOps"))
 local Pets = require(Server:WaitForChild("Features"):WaitForChild("Pets"))
+local Enforcement = require(Server:WaitForChild("Security"):WaitForChild("Enforcement"))
+local MovementGuard = require(Server:WaitForChild("Security"):WaitForChild("MovementGuard"))
 
 local PLAYERS_GROUP = "Players"
 
@@ -88,6 +90,15 @@ local MEGA_SPAWN_X_M = Economy.megapod.spawn_x_m
 local MEGA_END_M = Economy.megapod.lane_m + 1 -- column i spans i..i+1 m; the pod sits past the last one
 
 local RING_CAP = 128
+
+local AC = Economy.anticheat
+-- One drift strike per time its own decay clears it (weight / decay): a drift-only player can never reach the kick line.
+local DRIFT_STRIKE_GAP_S = AC.strike_weights.minor_drift / AC.strike_decay_per_s
+local FLY_STRIKE_GAP_S = AC.movement.airborne_max_s
+
+local groundParams = RaycastParams.new()
+groundParams.CollisionGroup = PLAYERS_GROUP -- Players do not collide with Players, so no character is hit
+groundParams.RespectCanCollide = true
 
 local onBankEvent = Instance.new("BindableEvent")
 local onLaneEnterEvent = Instance.new("BindableEvent")
@@ -575,6 +586,8 @@ local function teleport(state, now, xM, z)
 	state.teleportTargetX = xM
 	state.teleportStartedAt = now
 	state.teleportGraceUntil = now + TELEPORT_GRACE_MAX_S
+	state.moveGraceUntil = now + TELEPORT_GRACE_MAX_S -- anti-cheat ignores stale client samples after any server move
+	state.lastRawX = nil
 	if state.rootPart and state.rootPart.Parent then
 		moveRoot(state.rootPart, xM, z)
 	end
@@ -862,6 +875,14 @@ function Lane.initPlayer(player)
 		teleportStartedAt = now,
 		teleportGraceUntil = now + TELEPORT_GRACE_MAX_S,
 		teleportTargetX = SPAWN_X_M,
+		moveGraceUntil = now + TELEPORT_GRACE_MAX_S,
+		moveCredit = MovementGuard.fullCredit(),
+		lastRawX = nil,
+		prevRootY = nil,
+		airborneSince = nil,
+		flying = false,
+		lastFlyStrikeAt = 0,
+		lastDriftStrikeAt = 0,
 		hp = {},
 		regrowAt = {},
 		regrown = {},
@@ -1005,6 +1026,12 @@ end
 function Lane.isInLane(player)
 	local state = playerStates[player]
 	return state ~= nil and state.inLane == true
+end
+
+-- True while MovementGuard flags the player as flying; Slam and CollectPod are refused meanwhile.
+function Lane.isFlying(player)
+	local state = playerStates[player]
+	return state ~= nil and state.flying == true
 end
 
 function Lane.isInMegaPod(player)
@@ -1447,8 +1474,8 @@ function Lane.onCutBatch(player, frontIndices)
 		state.kickBadCount += 1
 		if state.kickBadCount > KICK_COUNT then
 			Telemetry.log(player, "cut_reject", 1, { reason = "kick" })
-			warn(("[lane] kicking user=%d for repeated out-of-reach CutBatch"):format(player.UserId))
-			player:Kick("Invalid cut position")
+			warn(("[lane] repeated out-of-reach CutBatch user=%d"):format(player.UserId))
+			Enforcement.strike(player, "bad_payload")
 		end
 	end
 end
@@ -1476,7 +1503,7 @@ function Lane.recall(player)
 end
 
 local function grantPod(player, state, profile, index, isAirborne)
-	local ok, gems = validateCollectPod(state, index, isAirborne)
+	local ok, gems = validateCollectPod(state, index, isAirborne and not state.flying)
 	if not ok then
 		return false
 	end
@@ -1548,6 +1575,77 @@ local function stepMegaX(state, rawX, dt, now)
 	return math.abs(rawX - state.serverX) > DRIFT_SNAP_M
 end
 
+-- Repairs a bad root in place: NaN position/rotation -> back to serverX; speed past the limit -> clamped;
+-- z off the lane plane -> back to laneZ keeping X and Y. Returns "nan", "velocity", "z" or nil.
+local function sanitizeRoot(rootPart, serverX, laneZ)
+	local cf = rootPart.CFrame
+	local lin, ang = rootPart.AssemblyLinearVelocity, rootPart.AssemblyAngularVelocity
+	if not (isFiniteVector(cf.Position) and isFiniteVector(cf.LookVector) and isFiniteVector(cf.UpVector)) then
+		rootPart.AssemblyLinearVelocity = Vector3.zero
+		rootPart.AssemblyAngularVelocity = Vector3.zero
+		rootPart:PivotTo(CFrame.new(serverX * STUDS_PER_M, STANDING_ROOT_Y, laneZ))
+		return "nan"
+	end
+	local kind
+	if not MovementGuard.stateSane(cf, lin, ang) then
+		rootPart.AssemblyLinearVelocity = if isFiniteVector(lin) then MovementGuard.clampVelocity(lin) else Vector3.zero
+		rootPart.AssemblyAngularVelocity = Vector3.zero
+		kind = "velocity"
+	end
+	if MovementGuard.zPlaneViolation(cf.Z, laneZ) then
+		rootPart:PivotTo(CFrame.new(cf.X, cf.Y, laneZ) * cf.Rotation)
+		kind = "z"
+	end
+	return kind
+end
+
+-- True when this step moved past the teleport ceiling and the leaky credit is spent. Skipped during any grace
+-- (server teleport, drift snap, dash), and the baseline always follows the client so a stall costs one catch-up step only.
+local function stepMoveGuard(state, rawX, dt, now)
+	local prev = state.lastRawX
+	state.lastRawX = rawX
+	state.moveCredit = MovementGuard.refill(state.moveCredit, dt)
+	if prev == nil or now < state.moveGraceUntil or now < state.dashGraceUntil then
+		return false
+	end
+	local excess = math.abs(rawX - prev) * STUDS_PER_M - MovementGuard.teleportCeiling(WALK_SPEED, dt)
+	local left, over = MovementGuard.spend(state.moveCredit, excess)
+	state.moveCredit = math.max(0, left)
+	return over
+end
+
+-- Sets state.flying; true when this step earns a fly_or_noclip strike (at most one per FLY_STRIKE_GAP_S).
+local function stepFly(state, rootY, groundY, isAirborne, dt, now)
+	local climb = MovementGuard.climbRate(rootY - (state.prevRootY or rootY), dt)
+	state.prevRootY = rootY
+	local inGrace = now < state.moveGraceUntil
+	if not isAirborne then
+		state.airborneSince = nil
+	elseif inGrace or not state.airborneSince then
+		state.airborneSince = now
+	end
+	if inGrace then
+		state.flying = false
+		return false
+	end
+	local airborneS = if state.airborneSince then now - state.airborneSince else 0
+	state.flying = MovementGuard.flyViolation(rootY, groundY, airborneS, climb)
+	if state.flying and now - state.lastFlyStrikeAt >= FLY_STRIKE_GAP_S then
+		state.lastFlyStrikeAt = now
+		return true
+	end
+	return false
+end
+
+-- Ground surface under the root; GROUND_Y when nothing is hit. Only cast when the root is above standing height.
+local function groundYBelow(pos)
+	if pos.Y <= GROUND_Y + STANDING_ROOT_Y then
+		return GROUND_Y
+	end
+	local hit = workspace:Raycast(pos, Vector3.new(0, -(pos.Y - GROUND_Y + STANDING_ROOT_Y), 0), groundParams)
+	return if hit then hit.Position.Y else GROUND_Y
+end
+
 local function stepPlayer(player, state, dt, now)
 	local profile = PlayerData.get(player)
 	if not profile or player.Parent ~= Players then
@@ -1560,30 +1658,38 @@ local function stepPlayer(player, state, dt, now)
 	local rootY = STANDING_ROOT_Y
 	local laneZ = if state.inMegaPod then MEGA_Z else 0
 	local rootPart = state.rootPart
+	local hum = state.humanoid
+	local humState = if hum and hum.Parent then hum:GetState() else nil
+	local isAirborne = humState == Enum.HumanoidStateType.Jumping or humState == Enum.HumanoidStateType.Freefall
 	if rootPart and rootPart.Parent then
+		if sanitizeRoot(rootPart, state.serverX, laneZ) == "nan" then
+			state.lastRawX = nil
+		end
 		local pos = rootPart.Position
-		if not isFiniteVector(pos) then
-			rootPart.AssemblyLinearVelocity = Vector3.zero
-			rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, STANDING_ROOT_Y, laneZ)
+		rootY = pos.Y
+		local rawX = pos.X / STUDS_PER_M
+		if stepMoveGuard(state, rawX, dt, now) then
+			Enforcement.strike(player, "hard_teleport")
+		end
+		local snap
+		if state.inMegaPod then
+			snap = stepMegaX(state, rawX, dt, now)
 		else
-			rootY = pos.Y
-			local rawX = pos.X / STUDS_PER_M
-			local snap
-			if state.inMegaPod then
-				snap = stepMegaX(state, rawX, dt, now)
-			else
-				snap = stepReportedX(state, rawX, dt, now, maxCol)
+			snap = stepReportedX(state, rawX, dt, now, maxCol)
+		end
+		if snap then
+			if now - state.lastDriftStrikeAt >= DRIFT_STRIKE_GAP_S then
+				state.lastDriftStrikeAt = now
+				Enforcement.strike(player, "minor_drift")
 			end
-			if snap then
-				local cf = rootPart.CFrame
-				local rot = cf.Rotation
-				rootPart.AssemblyLinearVelocity = Vector3.zero
-				if isFiniteVector(rot.LookVector) and isFiniteVector(rot.UpVector) then
-					rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, pos.Y, laneZ) * rot
-				else
-					rootPart.CFrame = CFrame.new(state.serverX * STUDS_PER_M, pos.Y, laneZ)
-				end
-			end
+			-- The client keeps sending old positions for about one RTT after the snap.
+			state.moveGraceUntil = math.max(state.moveGraceUntil, now + LAG_WINDOW_S)
+			state.lastRawX = nil
+			rootPart.AssemblyLinearVelocity = Vector3.zero
+			rootPart:PivotTo(CFrame.new(state.serverX * STUDS_PER_M, pos.Y, laneZ) * rootPart.CFrame.Rotation)
+		end
+		if stepFly(state, rootY, groundYBelow(pos), isAirborne, dt, now) then
+			Enforcement.strike(player, "fly_or_noclip")
 		end
 	end
 
@@ -1655,9 +1761,6 @@ local function stepPlayer(player, state, dt, now)
 			end
 		end
 
-		local hum = state.humanoid
-		local humState = if hum and hum.Parent then hum:GetState() else nil
-		local isAirborne = humState == Enum.HumanoidStateType.Jumping or humState == Enum.HumanoidStateType.Freefall
 		local pod = state.pendingPod
 		if pod then
 			if now > pod.untilT then
@@ -1926,6 +2029,54 @@ function Lane.selfTest()
 	podState.podsCollected[1] = true
 	podOk, podGems = validateCollectPod(podState, 1, true)
 	assert(not podOk and podGems == 0, "duplicate pod collect in same delve must fail")
+
+	-- Anti-cheat wiring. Fake roots: a real Part may refuse NaN.
+	local function fakeRoot(cf, lin)
+		return {
+			CFrame = cf,
+			AssemblyLinearVelocity = lin or Vector3.zero,
+			AssemblyAngularVelocity = Vector3.zero,
+			PivotTo = function(self, to)
+				self.CFrame = to
+			end,
+		}
+	end
+	local zRoot = fakeRoot(CFrame.new(100, 3, 10))
+	assert(sanitizeRoot(zRoot, 25, 0) == "z", "Z escape must be flagged")
+	assert(zRoot.CFrame.X == 100 and zRoot.CFrame.Y == 3 and zRoot.CFrame.Z == 0, "Z escape snaps back, keeping X and Y")
+	assert(sanitizeRoot(fakeRoot(CFrame.new(100, 3, MEGA_Z)), 25, MEGA_Z) == nil, "Mega-Pod lane z is legal there")
+	local nanRoot = fakeRoot(CFrame.new(0 / 0, 3, 0))
+	assert(sanitizeRoot(nanRoot, 25, 0) == "nan", "NaN position must be rejected")
+	assert(nanRoot.CFrame.X == 25 * STUDS_PER_M and nanRoot.CFrame.Y == STANDING_ROOT_Y, "NaN root goes back to serverX")
+	local fastRoot = fakeRoot(CFrame.new(0, 3, 0), Vector3.new(0 / 0, 0, 0))
+	assert(sanitizeRoot(fastRoot, 0, 0) == "velocity" and fastRoot.AssemblyLinearVelocity == Vector3.zero, "NaN velocity zeroed")
+
+	local function guardState()
+		return { lastRawX = 10, moveCredit = MovementGuard.fullCredit(), moveGraceUntil = 0, dashGraceUntil = 0 }
+	end
+	local dashing = guardState()
+	dashing.dashGraceUntil = 51
+	assert(not stepMoveGuard(dashing, 10 + 25, 1 / 60, 50), "a dash inside dashGraceUntil must not strike")
+	local teleporting = guardState()
+	assert(stepMoveGuard(teleporting, 10 + 25, 1 / 60, 50), "a 25 m hop outside any grace must strike")
+	local stalled = guardState()
+	local rawX, clock = 10, 100
+	for _ = 1, 60 do
+		rawX += WALK_SPEED * (1 / 60) / STUDS_PER_M
+		clock += 1 / 60
+		assert(not stepMoveGuard(stalled, rawX, 1 / 60, clock), "honest walking must not strike")
+	end
+	rawX += WALK_SPEED * 0.25 / STUDS_PER_M
+	clock += 0.25
+	assert(not stepMoveGuard(stalled, rawX, 0.25, clock), "a 250 ms stall then a catch-up step must not strike")
+	rawX += WALK_SPEED * 0.05 / STUDS_PER_M
+	assert(not stepMoveGuard(stalled, rawX, 1 / 60, clock + 1 / 60), "the step after the stall must not strike")
+
+	local flyState = { moveGraceUntil = 0, lastFlyStrikeAt = 0, flying = false }
+	assert(not stepFly(flyState, STANDING_ROOT_Y, GROUND_Y, false, 1 / 60, 10), "standing is honest")
+	assert(stepFly(flyState, GROUND_Y + AC.movement.fly_above_ground_studs + 1, GROUND_Y, true, 1 / 60, 10.1), "hovering strikes")
+	assert(flyState.flying, "hovering sets the fly flag")
+	assert(not stepFly(flyState, GROUND_Y + AC.movement.fly_above_ground_studs + 1, GROUND_Y, true, 1 / 60, 10.2), "one strike per gap")
 end
 
 ensureCollisionGroup()

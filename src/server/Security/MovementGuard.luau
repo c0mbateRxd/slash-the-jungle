@@ -34,6 +34,16 @@ function MovementGuard.flyViolation(rootY, groundY, airborneS, climbStudsS)
 		or climbStudsS > M.climb_max_studs_s
 end
 
+-- Upward speed from a height change. Margin: dt is floored like the teleport ceiling, so a late frame cannot inflate it.
+function MovementGuard.climbRate(dy, dt)
+	return dy / math.max(dt, M.dt_floor_s)
+end
+
+-- A fresh player starts with a full credit so the first honest burst is absorbed.
+function MovementGuard.fullCredit()
+	return M.credit_cap_studs
+end
+
 -- The lane is 2D: z stays on the lane plane. Margin: 2 studs covers hip sway and collision pushes.
 function MovementGuard.zPlaneViolation(z, expectedZ)
 	return math.abs(z - expectedZ) > M.z_tolerance_studs
@@ -77,6 +87,8 @@ function MovementGuard.selfTest()
 	assert(MovementGuard.flyViolation(20, 0, 0, 0), "MovementGuard.selfTest: height")
 	assert(MovementGuard.flyViolation(0, 0, 2, 0), "MovementGuard.selfTest: airtime")
 	assert(MovementGuard.flyViolation(0, 0, 0, 100), "MovementGuard.selfTest: climb")
+	assert(MovementGuard.climbRate(5, 0.01) == 5 / M.dt_floor_s, "MovementGuard.selfTest: climb dt floor")
+	assert(MovementGuard.fullCredit() == M.credit_cap_studs, "MovementGuard.selfTest: full credit")
 	assert(not MovementGuard.zPlaneViolation(1.5, 0) and MovementGuard.zPlaneViolation(3, 0), "MovementGuard.selfTest: z")
 	local z = Vector3.zero
 	assert(MovementGuard.stateSane(CFrame.new(1, 2, 3), Vector3.new(10, 0, 0), z), "MovementGuard.selfTest: sane")
