@@ -355,6 +355,16 @@
   "lungs_cooldown_s": 86400,
   "buy_attribution_s": 120
  },
+ "base_plots": {
+  "_doc": "Hub Base plots: owned heroes outside the squad stand here and earn Amber per second. Auto-collect: income goes straight into Coins every second and offline up to offline_cap_s. unlock_cost[slot] is paid in Amber, slots must unlock in order. amber_per_s is indexed by hero rarity 1..5, about x2.5 per rarity.",
+  "slots": 6,
+  "unlocked_start": 2,
+  "unlock_cost": [0, 0, 2000, 15000, 100000, 600000],
+  "amber_per_s": [0.5, 1.25, 3.1, 7.8, 19.5],
+  "offline_cap_s": 28800,
+  "tick_s": 1,
+  "collect": "auto"
+ },
  "limits": {
   "code_max_len": 32,
   "cut_batches_per_s": 5,

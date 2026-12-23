@@ -54,6 +54,11 @@ DataSchema.TEMPLATE = {
 		trait = 0,
 	},
 
+	-- Hub Base plots (hero uids, 0 = empty)
+	BasePlots = {},
+	BasePlotsUnlocked = Economy.base_plots.unlocked_start,
+	BaseLastCollectUtc = 0,
+
 	-- Daily
 	LoginStreak = 0,
 	LastLoginClaimUtc = 0,
@@ -137,6 +142,9 @@ local EXPECTED_KEYS = {
 	"LastKeepLootBag",
 	"DailyShop",
 	"LastLungsOfferUtc",
+	"BasePlots",
+	"BasePlotsUnlocked",
+	"BaseLastCollectUtc",
 	"Passes",
 	"StarterPack",
 	"Potions",
