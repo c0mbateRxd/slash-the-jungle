@@ -46,7 +46,8 @@ local ACTIVE_MOVE_M = Economy.playtime_active_move_m
 local REGROW_S = Economy.regrow_s
 local REGROW_HP = Economy.regrow_hp
 local CRIT_CHANCE = Economy.crit_chance
-local CRIT_MULT = Economy.crit_mult
+local COMBO_DECAY_S = Economy.math.combo_decay_s
+local HAZARD_IFRAME_S = Economy.math.hazard_iframe_s
 local RECALL_RED_FRAC = Economy.recall.red_spore_frac
 local RECALL_TAP_FEE = Economy.recall.tap_fee
 local DEFAULT_REMOTE_PER_S = Economy.limits.default_remote_per_s
@@ -214,6 +215,27 @@ local function consumeTokenFromBucket(bucket, swingsPerSec, bucketSeconds, now)
 	end
 	bucket.tokens -= 1
 	return true
+end
+
+-- PRD crit (GDD math-spec): the whole part of the chance is a guaranteed tier, the fraction gets one PRD roll.
+-- critN counts swings since the last hit, this one included; roll is uniform in [0, 1).
+local function rollCrit(state, chance, roll)
+	local f = chance - math.floor(chance)
+	if f <= 0 then
+		return Formulas.critTier(chance, false)
+	end
+	local hit = roll < Formulas.prdChance(f, state.critN)
+	state.critN = if hit then 1 else state.critN + 1
+	return Formulas.critTier(chance, hit)
+end
+
+-- Spore lost to one hazard hit: 0 inside the i-frame window, else the resisted loss; a hit opens the next window.
+local function resolveHazard(state, rawLoss, resist, sporeCap, now)
+	if rawLoss <= 0 or now < state.hazardIframeUntil then
+		return 0
+	end
+	state.hazardIframeUntil = now + HAZARD_IFRAME_S
+	return Formulas.hazardLoss(rawLoss, 0, sporeCap, { resist })
 end
 
 local function getBossWallX(zonesCleared)
@@ -388,10 +410,10 @@ local function stepServerX(state, reportedX, dt, now, maxCol)
 	return math.clamp(nextX, HUB_MIN_X, maxCol)
 end
 
-local function getSporeCap(profile)
+local function getSporeCap(profile, buffs)
 	local lungs = profile.Data.Upgrades.lungs or 0
 	local sporeMult = if profile.Data.Passes.deep_lungs then Economy.passes.deep_lungs.spore_mult else 1
-	return Formulas.sporeCap(lungs, sporeMult * (1 + Pets.buffs(profile).spore))
+	return Formulas.sporeCap(lungs, sporeMult * (1 + (buffs or Pets.buffs(profile)).sporeCap))
 end
 
 local function getSquadHeroes(profile)
@@ -560,6 +582,10 @@ local function resetLaneRun(state, profile, now)
 	state.lastAirborne = 0
 	state.dashGraceUntil = 0
 	state.fieldUntil = 0
+	state.combo = 0
+	state.lastKillAt = 0
+	state.critN = 1
+	state.hazardIframeUntil = 0
 	state.bossHp = 0
 	state.weakStartUtc = 0
 	state.lastWeakWindow = -1
@@ -616,6 +642,7 @@ local function completeBank(player, state, profile, reason, amountOverride)
 	local wasFirstBank = false
 	local patch = {
 		bag = 0,
+		combo = 0,
 		weakStartUtc = 0,
 	}
 
@@ -674,6 +701,7 @@ local function outOfSpore(player)
 
 	local patch = {
 		bag = 0,
+		combo = 0,
 		spore = state.spore,
 		weakStartUtc = 0,
 	}
@@ -908,6 +936,10 @@ function Lane.initPlayer(player)
 		podsCollected = {},
 		lastAirborne = 0,
 		dashGraceUntil = 0,
+		combo = 0,
+		lastKillAt = 0,
+		critN = 1,
+		hazardIframeUntil = 0,
 		bossHp = 0,
 		weakStartUtc = 0,
 		lastWeakWindow = -1,
@@ -1103,14 +1135,15 @@ function Lane.computeSwingDamage(player)
 	if not profile then
 		return 0
 	end
+	local state = playerStates[player]
 	return Formulas.swingDamage({
 		bladeL = profile.Data.Upgrades.blade or 0,
 		zonesCleared = profile.Data.ZoneCleared or 0,
 		squad = getSquadHeroes(profile),
 		rebirths = profile.Data.Rebirths or 0,
 		fieldMult = 1,
-		petDamage = Pets.buffs(profile).damage,
-	})
+		petDamage = Pets.buffs(profile).dmg,
+	}) * Formulas.comboMult(if state then state.combo else 0)
 end
 
 function Lane.getLastActiveUtc(player)
@@ -1147,9 +1180,10 @@ function Lane.consumeSwingToken(player)
 	return consumeTokenFromBucket(state.bucket, swingsPerSec, BUCKET_S, getNow())
 end
 
-local function damageColumn(state, col, dmg, isCrit, now, yieldMult, restrictedVip, coins2x, rebirths, friends)
+-- Returns killed, leftover: leftover is the overkill of a kill, 0 for a plain hit, nil when the column was already dead.
+local function damageColumn(state, col, dmg, critTier, now, yieldMult, restrictedVip, coins2x, rebirths, friends)
 	if not isColumnAlive(state, col, now) then
-		return false
+		return false, nil
 	end
 	local wasRegrown = state.regrown[col] == true
 	local fullHp = Formulas.columnHp(col)
@@ -1162,6 +1196,7 @@ local function damageColumn(state, col, dmg, isCrit, now, yieldMult, restrictedV
 	state.lastActiveUtc = now
 
 	if state.hp[col] <= 0 then
+		local leftover = -state.hp[col]
 		state.hp[col] = 0
 		state.regrown[col] = nil
 		local regrowAt = now + REGROW_S
@@ -1183,19 +1218,26 @@ local function damageColumn(state, col, dmg, isCrit, now, yieldMult, restrictedV
 			index = col,
 			hpFraction = 0,
 			dmg = dmg,
-			crit = isCrit,
+			crit = critTier >= 1,
+			critTier = critTier,
 			regrowAt = regrowAt,
 		})
-		return true
+		return true, leftover
 	end
 
 	table.insert(state.deltaQueue, {
 		index = col,
 		hpFraction = state.hp[col] / maxHp,
 		dmg = dmg,
-		crit = isCrit,
+		crit = critTier >= 1,
+		critTier = critTier,
 	})
-	return false
+	return false, 0
+end
+
+local function addCombo(state, kills, now)
+	state.combo += kills
+	state.lastKillAt = now
 end
 
 function Lane.damageColumns(player, firstCol, lastCol, dmg, isCrit)
@@ -1212,14 +1254,16 @@ function Lane.damageColumns(player, firstCol, lastCol, dmg, isCrit)
 	local friends = friendCounts[player] or 0
 	local bagChanged = false
 	local killed = 0
+	local tier = if isCrit then 1 else 0
 	for col = math.max(1, firstCol), lastCol do
-		if damageColumn(state, col, dmg, isCrit == true, now, yieldMult, restrictedVip, coins2x, rebirths, friends) then
+		if damageColumn(state, col, dmg, tier, now, yieldMult, restrictedVip, coins2x, rebirths, friends) then
 			bagChanged = true
 			killed += 1
 		end
 	end
 	if bagChanged then
-		PlayerData.pushState(player, { bag = state.bag })
+		addCombo(state, killed, now)
+		PlayerData.pushState(player, { bag = state.bag, combo = state.combo })
 		onColumnsCutEvent:Fire(player, killed)
 	end
 end
@@ -1296,7 +1340,7 @@ function Lane.damageBoss(player, dmg, opts)
 		PlayerData.pushState(player, { weakStartUtc = now })
 	end
 
-	local hitDmg = dmg
+	local hitDmg = dmg * (opts and opts.buffs or Pets.buffs(profile)).bossMult
 	if opts and opts.isSlam then
 		local isWeak, window = Lane.weakHit(state.weakStartUtc, now, state.lastWeakWindow)
 		if isWeak then
@@ -1307,7 +1351,7 @@ function Lane.damageBoss(player, dmg, opts)
 
 	local width = if opts and opts.useCutWidth == false then 1 else Formulas.cutWidth(profile.Data.Upgrades.blade or 0)
 	local totalDmg = hitDmg * width
-	local isCrit = opts ~= nil and opts.isCrit == true
+	local critTier = if opts then opts.critTier or 0 else 0
 
 	state.bossHp = math.max(0, state.bossHp - totalDmg)
 	state.lastActiveUtc = now
@@ -1321,7 +1365,8 @@ function Lane.damageBoss(player, dmg, opts)
 			index = -zone,
 			hpFraction = 0,
 			dmg = totalDmg,
-			crit = isCrit,
+			crit = critTier >= 1,
+			critTier = critTier,
 		})
 		flushLaneDelta(player, state, now, true)
 		PlayerData.pushState(player, {
@@ -1334,7 +1379,8 @@ function Lane.damageBoss(player, dmg, opts)
 			index = -zone,
 			hpFraction = state.bossHp / maxHp,
 			dmg = totalDmg,
-			crit = isCrit,
+			crit = critTier >= 1,
+			critTier = critTier,
 		})
 	end
 	return true
@@ -1366,15 +1412,20 @@ function Lane.onCutBatch(player, frontIndices)
 	local maxCol = getBossWallX(zonesCleared)
 	local bladeL = profile.Data.Upgrades.blade or 0
 	local width = Formulas.cutWidth(bladeL)
+	local pb = Pets.buffs(profile)
+	-- No combo here: it rises with every kill, so each hit multiplies it in below. The client predicts with the last pushed combo.
 	local baseDmg = Formulas.swingDamage({
 		bladeL = bladeL,
 		zonesCleared = zonesCleared,
 		squad = getSquadHeroes(profile),
 		rebirths = profile.Data.Rebirths or 0,
 		fieldMult = if now < (state.fieldUntil or 0) then state.fieldMult else 1,
-		petDamage = Pets.buffs(profile).damage,
+		petDamage = pb.dmg,
 	})
-	local yieldMult = LiveOps.current().yieldMult * (1 + Pets.buffs(profile).amber)
+	local critChance = CRIT_CHANCE + pb.critChance
+	-- The client sends swings at its own rate (fCap); pet haste lifts the rate the server credits (fRaw), paid as extra hits per token.
+	local swingRate = Formulas.swingsPerSec(profile.Data.Upgrades.speed or 0)
+	local yieldMult = LiveOps.current().yieldMult * (1 + pb.amber)
 	local restrictedVip = profile.Data.Passes.vip == true and PlayerData.isRestricted(player)
 	local coins2x = profile.Data.Passes.coins2x == true
 	local rebirths = profile.Data.Rebirths or 0
@@ -1412,10 +1463,16 @@ function Lane.onCutBatch(player, frontIndices)
 				logCutReject(player, state, "boss_rule", now)
 				continue
 			end
-			local isCrit = rng:NextNumber() < CRIT_CHANCE
-			local dmg = if isCrit then baseDmg * CRIT_MULT else baseDmg
-			if not Lane.damageBoss(player, dmg, { isCrit = isCrit, useCutWidth = true }) then
-				logCutReject(player, state, "boss_rule", now)
+			local _, hits = Formulas.multiStrike(swingRate * (1 + pb.swingSpeed), swingRate, rng:NextNumber())
+			for hit = 1, math.max(1, hits) do
+				local tier = rollCrit(state, critChance, rng:NextNumber())
+				local dmg = baseDmg * Formulas.comboMult(state.combo) * Formulas.critMult(tier)
+				if not Lane.damageBoss(player, dmg, { critTier = tier, useCutWidth = true, buffs = pb }) then
+					if hit == 1 then
+						logCutReject(player, state, "boss_rule", now)
+					end
+					break
+				end
 			end
 			continue
 		end
@@ -1446,23 +1503,37 @@ function Lane.onCutBatch(player, frontIndices)
 			end
 		end
 
-		local isCrit = rng:NextNumber() < CRIT_CHANCE
-		local dmg = if isCrit then baseDmg * CRIT_MULT else baseDmg
-
-		for offset = 0, width - 1 do
-			local col = targetIndex + offset
-			if col > maxCol then
-				break
+		local _, hits = Formulas.multiStrike(swingRate * (1 + pb.swingSpeed), swingRate, rng:NextNumber())
+		for hit = 1, math.max(1, hits) do
+			if hit > 1 then -- an earlier hit may have killed the target: the next one goes to the next living column in reach
+				targetIndex = findFirstLivingColumn(state, targetIndex, math.min(maxCol, math.floor(state.serverX + REACH_M)), now)
+				if not targetIndex then
+					break
+				end
 			end
-			if damageColumn(state, col, dmg, isCrit, now, yieldMult, restrictedVip, coins2x, rebirths, friends) then
-				bagChanged = true
-				killed += 1
+			local tier = rollCrit(state, critChance, rng:NextNumber())
+			local dmg = baseDmg * Formulas.comboMult(state.combo) * Formulas.critMult(tier)
+			local carry = 0 -- half the overkill of a dead column rolls on to the next living one inside the width, never past the boss wall
+			for offset = 0, width - 1 do
+				local col = targetIndex + offset
+				if col > maxCol then
+					break
+				end
+				local dead, leftover = damageColumn(state, col, dmg + carry, tier, now, yieldMult, restrictedVip, coins2x, rebirths, friends)
+				if leftover then
+					carry = if dead then Formulas.overkillCarry(leftover) else 0
+				end
+				if dead then
+					bagChanged = true
+					killed += 1
+					addCombo(state, 1, now)
+				end
 			end
 		end
 	end
 
 	if bagChanged then
-		PlayerData.pushState(player, { bag = state.bag })
+		PlayerData.pushState(player, { bag = state.bag, combo = state.combo })
 		onColumnsCutEvent:Fire(player, killed)
 	end
 
@@ -1736,6 +1807,11 @@ local function stepPlayer(player, state, dt, now)
 		local drain = Formulas.sporeDrain(state.serverX, drainMult)
 		state.spore = math.max(0, state.spore - drain * dt)
 
+		if state.combo > 0 and now - state.lastKillAt > COMBO_DECAY_S then
+			state.combo = 0
+			PlayerData.pushState(player, { combo = 0 })
+		end
+
 		if state.bossHp > 0 and zonesCleared < MAX_ZONES then
 			local bossX = (zonesCleared + 1) * ZONE_LENGTH_M
 			if state.serverX < bossX - BOSS_LEAVE_M then
@@ -1769,10 +1845,18 @@ local function stepPlayer(player, state, dt, now)
 				grantPod(player, state, profile, pod.index, isAirborne)
 			end
 		end
-		local hazardLoss = stepThornWaves(state, prevServerX, dt, now, isAirborne)
-		hazardLoss += checkHangingThornHit(state, rootY, now)
+		local rawHazard = stepThornWaves(state, prevServerX, dt, now, isAirborne) + checkHangingThornHit(state, rootY, now)
+		local hazardLoss = 0
+		if rawHazard > 0 then
+			local pb = Pets.buffs(profile)
+			hazardLoss = resolveHazard(state, rawHazard, pb.hazardResist, getSporeCap(profile, pb), now)
+		end
 		if hazardLoss > 0 then
 			state.spore = math.max(0, state.spore - hazardLoss)
+			if state.combo > 0 then
+				state.combo = 0
+				PlayerData.pushState(player, { combo = 0 })
+			end
 			if player.Parent == Players then
 				hazardRemote:FireClient(player, { kind = "hit", loss = hazardLoss })
 			end
@@ -2077,6 +2161,61 @@ function Lane.selfTest()
 	assert(stepFly(flyState, GROUND_Y + AC.movement.fly_above_ground_studs + 1, GROUND_Y, true, 1 / 60, 10.1), "hovering strikes")
 	assert(flyState.flying, "hovering sets the fly flag")
 	assert(not stepFly(flyState, GROUND_Y + AC.movement.fly_above_ground_studs + 1, GROUND_Y, true, 1 / 60, 10.2), "one strike per gap")
+
+	-- Math wiring: PRD crit tiers, i-frames and resists, overkill carry, combo, multi-strike.
+	local critState = { critN = 1 }
+	assert(rollCrit(critState, 0.05, 0.999) == 0 and critState.critN == 2, "a missed PRD roll counts up the streak")
+	assert(rollCrit(critState, 0.05, 0) == 1 and critState.critN == 1, "a PRD hit gives tier 1 and resets the streak")
+	assert(rollCrit(critState, 1, 0.999) == 1 and critState.critN == 1, "chance 1.0 is a guaranteed tier 1 and leaves the streak alone")
+	assert(rollCrit(critState, 1.4, 0) == 2 and rollCrit(critState, 1.4, 0.999) == 1, "overcrit: whole part plus the PRD roll")
+
+	local hazState = { hazardIframeUntil = 0 }
+	local hit1 = resolveHazard(hazState, THORN_SPORE_LOSS_S, 0.5, 100, 10)
+	assert(math.abs(hit1 - THORN_SPORE_LOSS_S * 0.5) < 1e-9, "hazard resist cuts the Spore loss")
+	assert(resolveHazard(hazState, THORN_SPORE_LOSS_S, 0, 100, 10 + HAZARD_IFRAME_S - 0.01) == 0, "i-frames block a second hit")
+	assert(resolveHazard(hazState, THORN_SPORE_LOSS_S, 0, 100, 10 + HAZARD_IFRAME_S) == THORN_SPORE_LOSS_S, "hit after the i-frames lands")
+	assert(resolveHazard({ hazardIframeUntil = 0 }, THORN_SPORE_LOSS_S, 5, 100, 0) > 0, "resist is clamped: never a free hazard")
+
+	local cutState = { hp = {}, regrowAt = {}, regrown = {}, deltaQueue = {}, bag = 0, lastActiveUtc = 0, frontierCol = 1, autoDelve = "off", combo = 0, lastKillAt = 0 }
+	local over = 10
+	local killedCol, leftover = damageColumn(cutState, 1, Formulas.columnHp(1) + over, 2, 50, 1, false, false, 0, 0)
+	assert(killedCol and math.abs(leftover - over) < 1e-9, "a kill reports its overkill")
+	assert(math.abs(Formulas.overkillCarry(leftover) - over * Economy.math.overkill_carry_frac) < 1e-9, "carry is the configured share of the overkill")
+	assert(cutState.deltaQueue[1].crit and cutState.deltaQueue[1].critTier == 2, "delta carries crit and critTier")
+	local deadAgain, none = damageColumn(cutState, 1, 1, 0, 50, 1, false, false, 0, 0)
+	assert(not deadAgain and none == nil, "a dead column takes no carry")
+	local plainKilled, plainLeft = damageColumn(cutState, 2, 1, 0, 50, 1, false, false, 0, 0)
+	assert(not plainKilled and plainLeft == 0 and cutState.deltaQueue[2].critTier == 0, "a plain hit reports no overkill")
+
+	addCombo(cutState, 3, 60)
+	assert(cutState.combo == 3 and cutState.lastKillAt == 60 and Formulas.comboMult(3) > 1, "kills raise the combo")
+
+	-- The Python mirrors in tools/econ_sim.py (--parity) must agree with Formulas.
+	local Parity = require(Config:WaitForChild("Parity"))
+	local function near(a, b)
+		return math.abs(a - b) <= 1e-9 * math.max(1, math.abs(a), math.abs(b))
+	end
+	for _, e in Parity.petStack do
+		assert(near(Formulas.petStackEffective(e.raw, e.T), e.output), "petStack parity")
+	end
+	for _, e in Parity.comboMult do
+		assert(near(Formulas.comboMult(e.k), e.output), "comboMult parity")
+	end
+	for _, e in Parity.hazardLoss do
+		assert(near(Formulas.hazardLoss(e.args[1], e.args[2], e.args[3], e.args[4]), e.output), "hazardLoss parity")
+	end
+	for _, e in Parity.returnSporeCost do
+		assert(near(Formulas.returnSporeCost(e.depth), e.output), "returnSporeCost parity")
+	end
+	for _, e in Parity.prdC do
+		assert(near(Formulas.prdC(e.f), e.output), "prdC parity")
+	end
+
+	local rate = 4
+	local _, noExtra = Formulas.multiStrike(rate, rate, 0.5)
+	local _, twoHits = Formulas.multiStrike(rate * 1.5, rate, 0)
+	local _, oneHit = Formulas.multiStrike(rate * 1.5, rate, 0.999)
+	assert(math.max(1, noExtra) == 1 and twoHits == 2 and oneHit == 1, "pet haste pays extra hits per token only above the client rate")
 end
 
 ensureCollisionGroup()

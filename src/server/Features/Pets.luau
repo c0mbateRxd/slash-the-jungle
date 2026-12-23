@@ -17,7 +17,6 @@ local PlayerData = require(script.Parent.Parent:WaitForChild("Data"):WaitForChil
 local RemoteGuard = require(script.Parent.Parent:WaitForChild("Security"):WaitForChild("RemoteGuard"))
 
 local PCT_STEP = 10 -- pct is kept to one decimal
-local PERCENT = 100
 
 local Pets = {}
 
@@ -55,21 +54,23 @@ local function findByUid(owned, uid)
 	return nil
 end
 
--- Sum of the equipped pets' pct (as fractions) per buff kind. Pets are optional: no pets = all zeros.
+-- Formulas.petBuffs of the equipped pets (each owned uid counted once): dmg, amber, sporeCap, luck, swingSpeed,
+-- critChance, hazardResist (fractions), bossMult (a multiplier) and armorPen. Pets are optional: none = no change.
+-- The rolled pct no longer scales the buff: rarity (tier), stars and shiny do.
 function Pets.buffs(profile)
-	local out = { damage = 0, amber = 0, spore = 0, luck = 0, swing = 0 }
+	local list, seen = {}, {}
 	local owned, equipped = profile.Data.Pets, profile.Data.EquippedPets
-	if not owned or not equipped then
-		return out
-	end
-	for _, uid in equipped do
-		local entry = findByUid(owned, uid)
-		local item = entry and PetConfig.items[entry.petId]
-		if item then
-			out[item.kind] += entry.pct / PERCENT
+	if owned and equipped then
+		for _, uid in equipped do
+			local entry = not seen[uid] and findByUid(owned, uid)
+			local item = entry and PetConfig.items[entry.petId]
+			if item then
+				seen[uid] = true
+				table.insert(list, { archetype = item.archetype, rarity = entry.tier, stars = entry.stars, shiny = entry.shiny })
+			end
 		end
 	end
-	return out
+	return Formulas.petBuffs(list)
 end
 
 -- One tier and pct roll; rng needs :NextNumber() in [0, 1).
@@ -213,9 +214,13 @@ end
 		{ uid = 1, petId = "fox", tier = 1, pct = 10, rerolls = 0 },
 		{ uid = 2, petId = "fox", tier = 1, pct = 5, rerolls = 0 },
 		{ uid = 3, petId = "tiger", tier = 1, pct = 20, rerolls = 0 },
-	}, EquippedPets = { 1, 2 } } }
+	}, EquippedPets = { 1, 2, 2, 9 } } }
 	local b = Pets.buffs(profile)
-	assert(math.abs(b.amber - 0.15) < 1e-9 and b.damage == 0 and b.luck == 0 and b.spore == 0, "Pets.selfTest: buffs sum")
+	local want = Formulas.petBuffs({ { archetype = "greed", rarity = 1 }, { archetype = "greed", rarity = 1 } })
+	assert(b.amber == want.amber and b.amber > 0, "Pets.selfTest: buffs sum, duplicate and unowned uids ignored")
+	assert(b.dmg == 0 and b.luck == 0 and b.sporeCap == 0 and b.bossMult == 1, "Pets.selfTest: other buckets stay empty")
+	profile.Data.EquippedPets = { 3 }
+	assert(Pets.buffs(profile).dmg > 0, "Pets.selfTest: ferocity feeds dmg")
 	assert(Pets.buffs({ Data = {} }).amber == 0, "Pets.selfTest: no pets = no change")
 	assert(rerollCost({ rerolls = 1 }) > rerollCost({ rerolls = 0 }), "Pets.selfTest: reroll cost must grow")
 end

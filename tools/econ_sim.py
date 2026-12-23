@@ -193,6 +193,84 @@ def report(seeds=20, hours=10.0):
     print(f"unique heroes owned (median): {statistics.median(len(r[2].heroes) for r in runs)}")
     print(f"squad bonus sum (median): {statistics.median(sum(r[2].hero_bonus(h) for h in r[2].squad()) for r in runs):.2f}")
 
+# Mirrors of Formulas.luau (docs/gdd/math-spec.md). Constants live in Economy.json "math"; read live like everything else.
+def pet_stat(arch, rarity, stars=0, shiny=False):  # rarity = tier index 1..5; one value per bucket the archetype feeds
+    row = E["math"]["pet_archetypes"][arch]; scale = E["math"]["pet_scale_" + row["scale"]]
+    mult = scale[rarity - 1] * (1 + E["math"]["pet_star_add"] * stars) * (E["math"]["pet_shiny_mult"] if shiny else 1)
+    return {b: v * mult for b, v in row["base"].items()}
+
+def pet_stack(raw, T):  # linear to T, then a log tail with 1/3 of the slope growth; continuous at T
+    return raw if raw <= T else (3 * T + T * math.log((3 * raw - 2 * T) / T)) / 3
+
+def pet_buffs(pets):  # pets = [(archetype, rarity, stars, shiny)]
+    M = E["math"]; raw = dict.fromkeys(M["pet_stack_T"], 0.0)
+    for pet in pets:
+        for b, v in pet_stat(*pet).items(): raw[b] += v
+    out = {b: pet_stack(s, M["pet_stack_T"][b]) for b, s in raw.items()}
+    out["hazardResist"] = min(out["hazardResist"], M["hazard_resist_max"]); out["bossMult"] += 1
+    return out
+
+def armor_mult(armor, pen=0): return E["math"]["armor_K"] / (E["math"]["armor_K"] + max(0, armor - pen))
+def crit_mult(tier): return 1 + tier * (E["crit_mult"] - 1)
+
+_prd = {}
+def prd_c(f):  # PRD constant C: hit chance min(1, n*C) on the n-th swing since the last hit gives a long-run rate f
+    if f <= 0: return 0.0
+    if f >= 1: return 1.0
+    if f in _prd: return _prd[f]
+    def rate(c):
+        by = sn = 0.0
+        for n in range(1, math.ceil(1 / c) + 1):
+            on = min(1, n * c) * (1 - by); by += on; sn += n * on
+        return 1 / sn
+    lo, hi = 0.0, f
+    for _ in range(int(E["math"]["prd_iterations"])):
+        mid = (lo + hi) / 2
+        if rate(mid) < f: lo = mid
+        else: hi = mid
+    _prd[f] = (lo + hi) / 2; return _prd[f]
+
+def multi_strike(f_raw, f_cap, roll):  # (swings per second, hits per swing); 0 hits = no extra, one plain hit
+    if f_raw <= f_cap: return f_raw, 0
+    m = f_raw / f_cap; base = math.floor(m)
+    return f_cap, base + (1 if roll < m - base else 0)
+
+def return_spore_cost(depth, drain_mult=None, speed=None):  # Spore to walk back out from `depth` m
+    speed = speed or E["math"]["retreat_speed"]
+    return sum((1 + i / E["drain_div"]) * (drain_mult if drain_mult is not None else E["zones"][min(i // 100, len(E["zones"]) - 1)]["drain_mult"]) / speed
+               for i in range(1, math.ceil(depth) + 1))
+
+def combo_mult(k): return 1 + E["math"]["combo_max"] * (k / (k + E["math"]["combo_half"]))
+
+def hazard_loss(flat, pct_cap, spore_cap, resists):
+    loss = flat + pct_cap * spore_cap
+    for r in resists: loss *= 1 - min(max(r, 0), E["math"]["hazard_resist_max"])
+    return loss
+
+def soft_cap(x, threshold, exp): return x if x <= threshold else threshold * (x / threshold) ** exp
+def expected_pulls(p, pity): return (1 - (1 - p) ** pity) / p
+def coupon_collector(m): return m * sum(1 / k for k in range(1, m + 1))
+
+def diagnostics():
+    """Prints and returns the headline numbers of the math core (guardrails checked in _test)."""
+    M = E["math"]; out = {}
+    two_ss = pet_buffs([("ferocity", 5, 0, False)] * 2)["dmg"]; raw = 2 * pet_stat("ferocity", 5)["dmg"]
+    out["pets: 2 SS ferocity dmg (raw -> stacked)"] = (raw, two_ss)
+    rng = random.Random(M["sample_seed"]); means = {}
+    for c in (0.25, 1.4):  # overcrit through PRD: mean multiplier must equal 1 + c (M - 1)
+        f = c - math.floor(c); n = 1; tot = 0.0
+        for _ in range(int(M["sample_swings"])):
+            hit = rng.random() < min(1, n * prd_c(f)); n = 1 if hit else n + 1
+            tot += crit_mult(math.floor(c) + (1 if hit else 0))
+        means[c] = (tot / M["sample_swings"], 1 + c * (E["crit_mult"] - 1))
+    out["overcrit mean (sim, want)"] = means
+    out["multi-strike expected hits at 6.5 swings/s over cap 2"] = (lambda lo, hi, fr: lo + fr * (hi - lo))(multi_strike(6.5, 2, 1)[1], multi_strike(6.5, 2, 0)[1], 6.5 / 2 - 3)
+    out["return trip Spore from 100 m / 300 m"] = (return_spore_cost(100), return_spore_cost(300))
+    out["soft cap elasticity above threshold (d ln y / d ln x)"] = (lambda e: (math.log(soft_cap(2 * 1.01, 1, e)) - math.log(soft_cap(2, 1, e))) / math.log(1.01))(0.5)
+    out["coupon collector: summons to see all 6 heroes of a rarity"] = coupon_collector(6)
+    for k, v in out.items(): print(f"{k}: {v}")
+    return out
+
 def zone_at(i):  # 1-based column index, as Formulas.zoneAt
     return min(max(math.ceil(max(i, 1) / 100), 1), len(E["zones"]))
 
@@ -209,6 +287,11 @@ def _parity():
         "formatOdds": [{"input": x, "output": format_odds(x)} for x in (0, 0.0001, 0.5, 0.0003333, 1)],
         "round3": [{"input": x, "output": round3(x)} for x in (0, 999, 1000, 123456, 123456789012345)],
         "zoneAt": [{"index": i, "output": zone_at(i)} for i in (100, 101, 102)],
+        "petStack": [{"raw": r, "T": T, "output": pet_stack(r, T)} for r, T in ((0.5, 1.0), (1.0, 1.0), (2.0, 1.0), (4.0, 1.0), (90, 30))],
+        "comboMult": [{"k": k, "output": combo_mult(k)} for k in (0, 1, 25, 100)],
+        "hazardLoss": [{"args": a, "output": hazard_loss(*a)} for a in ((4, 0, 100, [0.5]), (4, 0.1, 100, [0.99, 0.99]), (1, 0, 50, [5]))],
+        "returnSporeCost": [{"depth": d, "output": return_spore_cost(d)} for d in (1, 100, 101, 350)],
+        "prdC": [{"f": f, "output": prd_c(f)} for f in (0.05, 0.25, 0.4)],
     }
     with open(os.path.join(CFG, "Parity.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1)
@@ -227,6 +310,16 @@ def _test():
     assert fmt(1.5e12) == "1.5T"
     au = [x for s in range(1, 6) for x in sim(s, 3.0)[2].auto_share]  # guardrail 7: risk-free income at most half of active
     assert au and statistics.median(au) <= E["dojo_cap_last_session"], statistics.median(au) if au else "no Auto runs"
+    for T in (1.0, 30.0):  # pet stacking: continuous at T, compressed after
+        assert abs(pet_stack(T + 1e-9, T) - T) < 1e-8 and pet_stack(2 * T, T) < 2 * T
+    assert pet_buffs([])["bossMult"] == 1 and pet_buffs([("endurance", 5, 5, True)] * 40)["hazardResist"] <= E["math"]["hazard_resist_max"]
+    d = diagnostics()
+    for c, (got, want) in d["overcrit mean (sim, want)"].items(): assert abs(got / want - 1) < 0.01, (c, got, want)
+    assert abs(d["multi-strike expected hits at 6.5 swings/s over cap 2"] - 6.5 / 2) < 1e-9
+    r = [return_spore_cost(x) for x in range(1, 501)]; assert all(b > a for a, b in zip(r, r[1:]))
+    assert hazard_loss(1, 0.1, 100, [0.99] * 3) > 0 and armor_mult(1e9) > 0 and combo_mult(0) == 1 and abs(d["soft cap elasticity above threshold (d ln y / d ln x)"] - 0.5) < 0.01
+    raw, stacked = d["pets: 2 SS ferocity dmg (raw -> stacked)"]; assert stacked < raw  # stacking compresses once past T
+    assert abs(coupon_collector(6) - 14.7) < 1e-9
     print("self-test ok; odds at luck 10:", [f"{x:.4%}" for x in odds(10)])
 
 if __name__ == "__main__":
