@@ -51,6 +51,38 @@ return {
 	luck50 = "Luck Potion +50%",
 	luck100 = "Luck Potion +100%",
 
+	-- Summon panel and Hero Index
+	summon = {
+		featured = "Featured · next in %s",
+		bonusNow = "2x BONUS ROLL!",
+		bonusIn = "Bonus Roll in %d",
+		elixir = "Elixir x%d",
+		autoSummon = "Auto-Summon",
+		autoConvert = "Auto-Convert duplicates",
+		details = "Odds / Details",
+		on = "ON",
+		off = "OFF",
+		close = "Back",
+		busy = "Summoning...",
+		failed = "Summon didn't go through.",
+		autoFunds = "Auto-Summon stopped: not enough currency.",
+		autoStopped = "Auto-Summon stopped.",
+		pity = "Legendary in %d/%d · Mythic in %d/%d",
+		bonusPity = "Bonus x2 in %d/%d",
+		luck = "Luck x%.2f%s",
+		luckBonus = " (bonus roll)",
+		luckElixir = " (Elixir)",
+		bannerSplit = "Featured hero split of its rarity: centre %s, sides %s each, others share the rest.",
+		shiny = "%s chance on any hero: %s",
+		disclaimer = "Probabilities are rounded and may not sum to exactly 100%.",
+	},
+	index = {
+		milestone = "%d unique: +%d%% luck",
+		lock = "Lock",
+		locked = "Locked",
+		maxStar = "%d★ MAX",
+	},
+
 	-- Ultimates (indexed by hero id)
 	ultimates = {
 		kenta_windstep = "Flowing Ember Arc",
