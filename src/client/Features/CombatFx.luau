@@ -6,12 +6,18 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
+local MathUtil = require(Client:WaitForChild("MathUtil"))
 local Pools = require(Client:WaitForChild("Pools"))
 local Theme = require(Client:WaitForChild("Theme"))
+local ZoneLighting = require(Client:WaitForChild("ZoneLighting"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
 
 local C = Theme.fx.combat
 local rng = Random.new()
@@ -29,13 +35,25 @@ local grading = nil -- ColorCorrectionEffect
 local impactStep = 0
 local holdTracks = nil -- { [AnimationTrack] = speed } while a hit-stop runs
 local holdToken = 0
+local stopUntil = 0 -- os.clock() when the current hit-stop ends
+local lastImpactAt = -math.huge
 
 local function settings()
 	return ClientState.get().Settings or {}
 end
 
-local function lowGfx()
-	return settings().lowGfx == true
+-- "auto" resolves by device, the same way World and ZoneLighting do.
+function CombatFx.lowGfx()
+	return ZoneLighting.isLow(settings().lowGfx, UserInputService.PreferredInput)
+end
+
+-- True during a hit-stop: VFX updaters hold their timers while it is.
+function CombatFx.frozen()
+	return os.clock() < stopUntil
+end
+
+local function sparkCount(tier)
+	return C.sparkCrit + C.sparkCritStep * (math.clamp(tier, 1, 3) - 1)
 end
 
 -- Same rule as Fx.impact: the shake setting and the OS reduced-motion flag both turn flashes and holds off.
@@ -214,6 +232,9 @@ local function releaseLater(pool, rec, seconds)
 end
 
 local function update(dt)
+	if CombatFx.frozen() then
+		dt = 0
+	end
 	for i = #active, 1, -1 do
 		local a = active[i]
 		a.age += dt
@@ -256,7 +277,12 @@ function CombatFx.hitstop(seconds)
 	local character = Players.LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
-	if not animator or not motionAllowed() then
+	local now = os.clock()
+	if not motionAllowed() or now + seconds <= stopUntil then
+		return -- a longer stop already covers this one
+	end
+	stopUntil = now + seconds
+	if not animator then
 		return
 	end
 	holdToken += 1
@@ -281,9 +307,13 @@ end
 
 -- Black then white full-screen silhouette for a couple of frames; always restores the effect.
 function CombatFx.impactFrame()
-	if not grading or impactStep > 0 or lowGfx() or not motionAllowed() then
+	if not grading or impactStep > 0 or CombatFx.lowGfx() or not motionAllowed() then
 		return
 	end
+	if os.clock() - lastImpactAt < C.impactCooldownS then
+		return
+	end
+	lastImpactAt = os.clock()
 	impactStep = 1
 	grading.Enabled = true
 end
@@ -304,7 +334,7 @@ local function stepImpact()
 end
 
 function CombatFx.crater(pos, color)
-	local crater = craterPool and not lowGfx() and craterPool.acquire()
+	local crater = craterPool and not CombatFx.lowGfx() and craterPool.acquire()
 	if not crater then
 		return
 	end
@@ -319,7 +349,7 @@ function CombatFx.shockRing(pos, color, radius)
 	if not ring then
 		return
 	end
-	local low = lowGfx()
+	local low = CombatFx.lowGfx()
 	ring.main.Color = color
 	table.insert(active, {
 		kind = "ring",
@@ -341,7 +371,7 @@ function CombatFx.streak(from, dir, color)
 	rec.part.CFrame = CFrame.lookAt(from, from + dir)
 	rec.emitter.Color = sequence(color)
 	rec.emitter:Emit(C.streakCount)
-	if not lowGfx() then
+	if not CombatFx.lowGfx() then
 		rec.dark:Emit(C.streakCount)
 	end
 	releaseLater(streakPool, rec, C.streakLife.Max)
@@ -357,33 +387,46 @@ function CombatFx.sparks(pos, color, count)
 	rec.bright.Color = sequence(color)
 	rec.bright.Drag = rng:NextNumber(C.sparkDrag.Min, C.sparkDrag.Max)
 	rec.bright:Emit(count)
-	if not lowGfx() then
+	if not CombatFx.lowGfx() then
 		rec.dark.Drag = rng:NextNumber(C.sparkDrag.Min, C.sparkDrag.Max)
 		rec.dark:Emit(count)
 	end
 	releaseLater(sparkPool, rec, C.sparkLife.Max)
 end
 
--- Composite hits, called from Fx and SquadView.
-function CombatFx.crit(pos, color)
-	CombatFx.sparks(pos, color, C.sparkCrit)
-	CombatFx.hitstop(C.hitstopCritS)
+-- Composite hits, called from Fx and SquadView. Only crits, slams and weak-point hits stop time.
+function CombatFx.crit(pos, color, tier)
+	CombatFx.sparks(pos, color, sparkCount(tier))
+	CombatFx.hitstop(MathUtil.logHitstop(Formulas.critMult(tier)))
+end
+
+function CombatFx.echo(pos, color)
+	CombatFx.sparks(pos, color, C.sparkEcho)
+end
+
+-- Overkill carried into the next column: a short streak across the gap.
+function CombatFx.cleave(from, to, color)
+	CombatFx.streak(from, to - from, color)
+	CombatFx.echo(to, color)
 end
 
 function CombatFx.bossHit(pos, color)
 	CombatFx.sparks(pos, color, C.sparkBoss)
-	CombatFx.hitstop(C.hitstopBossS)
+end
+
+function CombatFx.weakHit(pos, color)
+	CombatFx.sparks(pos, color, sparkCount(3))
+	CombatFx.hitstop(MathUtil.logHitstop(Economy.boss_weakpoint_mult))
 end
 
 function CombatFx.slam(pos, color)
-	CombatFx.hitstop(C.hitstopSlamS)
+	CombatFx.hitstop(MathUtil.logHitstop(Economy.slam_mult))
 	CombatFx.impactFrame()
 	CombatFx.crater(pos, color)
 	CombatFx.shockRing(pos, color, C.ringSlamRadiusStuds)
 end
 
 function CombatFx.ultimate(pos, color)
-	CombatFx.hitstop(C.hitstopUltS)
 	CombatFx.impactFrame()
 	CombatFx.crater(pos, color)
 	CombatFx.shockRing(pos, color, C.ringUltRadiusStuds)
@@ -412,7 +455,10 @@ function CombatFx.selfTest()
 	assert(C.sparkDrag.Min >= 5 and C.sparkDrag.Max <= 10, "CombatFx.selfTest: spark drag 5-10")
 	assert(C.sparkRotation.Min == 0 and C.sparkRotation.Max == 360, "CombatFx.selfTest: spark rotation 0-360")
 	assert(C.sparkZOffset >= 1 and C.sparkZOffset <= 2, "CombatFx.selfTest: spark ZOffset 1-2")
-	assert(C.hitstopCritS >= 0.04 and C.hitstopSlamS <= 0.08 and C.hitstopUltS <= 0.08, "CombatFx.selfTest: hit-stop 0.04-0.08 s")
+	assert(sparkCount(1) < sparkCount(2) and sparkCount(2) < sparkCount(3), "CombatFx.selfTest: sparks grow with tier")
+	assert(sparkCount(9) == sparkCount(3) and C.sparkEcho < sparkCount(1), "CombatFx.selfTest: spark cap and echo size")
+	local t1, t2 = MathUtil.logHitstop(Formulas.critMult(1)), MathUtil.logHitstop(Formulas.critMult(2))
+	assert(t1 < t2, "CombatFx.selfTest: hit-stop grows with crit tier")
 	assert(#C.impactFrames >= 1 and #C.impactFrames <= 3, "CombatFx.selfTest: impact frame is 1-3 frames")
 	assert(C.craterRocks == 8, "CombatFx.selfTest: eight crater rocks")
 	assert((C.sparkPoolSize + C.streakPoolSize) * 2 <= Theme.fx.maxEmitters, "CombatFx.selfTest: emitter budget")

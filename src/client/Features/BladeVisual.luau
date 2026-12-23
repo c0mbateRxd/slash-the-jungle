@@ -13,6 +13,7 @@ local Client = script.Parent.Parent -- Features/ sits inside Client
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Audio = require(Client:WaitForChild("Audio"))
 local LaneView = require(Client:WaitForChild("LaneView"))
+local CombatFx = require(script.Parent:WaitForChild("CombatFx"))
 local Theme = require(Client:WaitForChild("Theme"))
 
 local localPlayer = Players.LocalPlayer
@@ -239,7 +240,14 @@ function BladeVisual.start()
 		end
 	end)
 
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(function(dt)
+		if CombatFx.frozen() then
+			-- Hit-stop: push the start forward so the tilt holds and the swing (and its trail) resumes where it was.
+			if swingStartAt then
+				swingStartAt = math.min(os.clock(), swingStartAt + dt)
+			end
+			return
+		end
 		local owner = owners[localPlayer]
 		if owner then
 			updateLocalSwing(owner, os.clock())

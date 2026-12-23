@@ -13,6 +13,7 @@ local Format = require(Shared.Format)
 local Formulas = require(Shared.Formulas)
 local Strings = require(Shared.Config.Strings)
 local Sounds = require(Shared.Config.Sounds)
+local Remotes = require(Shared.Remotes)
 local Audio = require(script.Parent.Audio)
 local Camera = require(script.Parent.Camera)
 local CombatFx = require(script.Parent.Features.CombatFx)
@@ -48,6 +49,9 @@ local lastBurstColor = nil
 local lastCoins = 0
 local lastBag = 0
 local lastLevels = {}
+local predicted = {} -- column -> { count, at }: predicted hits the server has not confirmed yet
+local lastColumn, lastColumnPos = nil, nil
+local usedWeakWindow = nil -- weakStartUtc + window number already celebrated
 local rollFrom, rollTo, rollAge = 0, 0, nil
 local punches = {} -- card frame -> { scale, age }
 local pendingBuys = {} -- card keys bought this patch; burst once the HUD has re-sorted
@@ -62,9 +66,57 @@ local function motionAllowed(shakeSetting, reducedMotion)
 	return shakeSetting ~= false and not reducedMotion
 end
 
-local function damageTextPx(bladeL, isCrit)
+local function damageTextPx(bladeL, critTier)
 	local scale = 1 + math.min(fx.dmgBladeScaleMax, fx.dmgBladeScale * bladeL)
-	return math.floor(fx.dmgTextPx * scale * (if isCrit then fx.critDmgScale else 1) + 0.5)
+	local crit = if critTier > 0 then fx.critDmgScale + fx.critTierSizeStep * (math.min(critTier, 3) - 1) else 1
+	return math.floor(fx.dmgTextPx * scale * crit + 0.5)
+end
+
+local function popPeak(critTier)
+	return if critTier > 0 then fx.critPopPeak + fx.critTierPopStep * (math.min(critTier, 3) - 1) else fx.dmgPopPeak
+end
+
+local function predictHit(list, column, now)
+	local p = list[column]
+	if not p or now - p.at > fx.echoPredictS then
+		p = { count = 0, at = now }
+		list[column] = p
+	end
+	p.count += 1
+	p.at = now
+end
+
+-- True when this server hit was already shown at prediction time.
+local function takePredicted(list, column, now)
+	local p = list[column]
+	if not p or p.count <= 0 or now - p.at > fx.echoPredictS then
+		return false
+	end
+	p.count -= 1
+	return true
+end
+
+-- Overkill carry: a later column in the same push, after a kill, taking a different damage at the same crit tier.
+-- shortcut: the delta carries no carry flag, so an extra hit right after a kill can also read as a cleave.
+local function isCleave(prev, delta)
+	return prev ~= nil
+		and prev.hpFraction == 0
+		and prev.index > 0
+		and delta.index > prev.index
+		and delta.critTier == prev.critTier
+		and delta.dmg ~= prev.dmg
+end
+
+-- Mirrors the server's weak-point rule: the open window's number, or nil while closed.
+local function weakWindow(weakStartUtc, now)
+	if not weakStartUtc or weakStartUtc <= 0 or now < weakStartUtc then
+		return nil
+	end
+	local since = now - weakStartUtc
+	if since % Economy.boss.weak_cycle_s >= Economy.boss.weak_open_s then
+		return nil
+	end
+	return since // Economy.boss.weak_cycle_s
 end
 
 local function critColor(tier)
@@ -292,7 +344,7 @@ local function updateNumbers(dt)
 		else
 			n.pos += Vector3.new(0, fx.dmgFloatStudsS * dt, 0)
 			n.part.CFrame = CFrame.new(n.pos)
-			n.scale.Scale = popScale(n.age, if n.tier > 0 then fx.critPopPeak else fx.dmgPopPeak)
+			n.scale.Scale = popScale(n.age, popPeak(n.tier))
 			local fade = math.clamp((n.age - fx.dmgFadeStartS) / (fx.dmgLifeS - fx.dmgFadeStartS), 0, 1)
 			n.label.TextTransparency = fade
 			n.label.TextStrokeTransparency = fade
@@ -484,9 +536,6 @@ function Fx.burst(position, color, isCrit)
 		return
 	end
 	lastBurstPos, lastBurstColor = position, color
-	if isCrit and not bossHitPending then
-		CombatFx.crit(position, color)
-	end
 	-- LaneView bursts at the weak point right after Fx.sound("boss_hit").
 	if bossHitPending then
 		bossHitPending = false
@@ -495,7 +544,7 @@ function Fx.burst(position, color, isCrit)
 		bossFlash.Transparency = fx.bossFlashTransparency
 		bossFlash.CFrame = CFrame.new(position.X, position.Y, fx.bossFlashZ)
 	end
-	if setting("lowGfx") == true then
+	if CombatFx.lowGfx() then
 		return
 	end
 	emitterCursor = emitterCursor % #emitters + 1
@@ -510,14 +559,13 @@ function Fx.burst(position, color, isCrit)
 	e.emitter:Emit(if isCrit then fx.critParticles else fx.cutParticles)
 end
 
--- key names the column: a server crit takes over the number predicted for it instead of adding a second one.
-function Fx.damage(position, amount, critTier, bladeL, key)
-	if not folder or setting("dmgNumbers") == false then
+local function showNumber(position, amount, critTier, px, key)
+	if setting("dmgNumbers") == false then
 		return
 	end
 	local isCrit = critTier > 0
 	local i, n = nil, nil
-	if isCrit then
+	if isCrit and key then
 		i, n = findNumber(activeNumbers, key)
 	end
 	if not n then
@@ -528,11 +576,12 @@ function Fx.damage(position, amount, critTier, bladeL, key)
 		i = #activeNumbers + 1
 		activeNumbers[i] = n
 	end
-	n.key = if isCrit then nil else key
+	-- Only a predicted column number waits for a crit to take it over; boss numbers are all server hits.
+	n.key = if not isCrit and key and key > 0 then key else nil
 	n.pos = position
 	n.age = 0
 	n.label.Text = Format.short(amount)
-	n.label.TextSize = damageTextPx(bladeL, isCrit)
+	n.label.TextSize = px
 	n.label.TextColor3 = critColor(0) -- crits flash white, then turn their tier colour in update
 	n.label.TextTransparency = 0
 	n.label.TextStrokeTransparency = 0
@@ -540,6 +589,73 @@ function Fx.damage(position, amount, critTier, bladeL, key)
 	n.scale.Scale = fx.dmgPopFrom
 	n.part.CFrame = CFrame.new(position)
 	n.gui.Enabled = true
+end
+
+-- key names the column: a server crit takes over the number predicted for it instead of adding a second one.
+function Fx.damage(position, amount, critTier, bladeL, key)
+	if not folder then
+		return
+	end
+	if key > 0 then
+		lastColumn, lastColumnPos = key, position
+		if critTier == 0 then
+			predictHit(predicted, key, os.clock())
+		end
+	end
+	if critTier > 0 then
+		CombatFx.crit(position, critColor(critTier), critTier)
+	end
+	showNumber(position, amount, critTier, damageTextPx(bladeL, critTier), key)
+end
+
+local function columnPos(column)
+	-- Columns sit 1 m apart along X, so any predicted one locates the rest.
+	return lastColumnPos + Vector3.new((column - lastColumn) * Economy.units.studs_per_m, 0, 0)
+end
+
+-- Server hits the client never predicted (pet haste echoes, multi-strike, overkill cleave) get their own feedback.
+-- LaneView already shows server crits and boss numbers.
+local function onLaneDelta(payload)
+	if type(payload) ~= "table" then
+		return
+	end
+	local list = if payload.index ~= nil then { payload } else payload
+	local now = os.clock()
+	local blade = state.Upgrades and state.Upgrades.blade or 0
+	local wide = Formulas.cutWidth(blade) > 1
+	local prev, bossHits = nil, 0
+	for _, delta in list do
+		local index, dmg = delta.index, delta.dmg
+		if not index or not dmg or dmg <= 0 then
+			continue
+		end
+		if index < 0 then
+			bossHits += 1
+			local window = weakWindow(state.weakStartUtc, Workspace:GetServerTimeNow())
+			local id = window and state.weakStartUtc + window
+			if lastBurstPos and id and id ~= usedWeakWindow then
+				usedWeakWindow = id
+				CombatFx.weakHit(lastBurstPos, Theme.colors.text)
+			elseif lastBurstPos and bossHits > 1 then
+				CombatFx.echo(lastBurstPos, Theme.colors.text)
+			end
+		elseif lastColumn then
+			local shown = takePredicted(predicted, index, now)
+			local cleave = wide and isCleave(prev, delta)
+			local pos = columnPos(index)
+			if cleave then
+				CombatFx.cleave(columnPos(prev.index), pos, critColor(delta.critTier or 0))
+			end
+			if not shown and not delta.crit then
+				local px = math.floor(damageTextPx(blade, 0) * fx.echoTextScale + 0.5)
+				showNumber(pos + fx.echoOffsetStuds, dmg, 0, px, nil)
+				if not cleave then
+					CombatFx.echo(pos, critColor(0))
+				end
+			end
+		end
+		prev = delta
+	end
 end
 
 function Fx.orbs(position)
@@ -619,6 +735,7 @@ function Fx.start(clientState)
 	end
 	initHudCache()
 	ClientState.Changed:Connect(onStateChanged)
+	Remotes.get("LaneDelta").OnClientEvent:Connect(onLaneDelta)
 	RunService.Heartbeat:Connect(update)
 end
 
@@ -626,9 +743,22 @@ function Fx.selfTest()
 	assert(fx.maxEmitters <= 40 and fx.dmgPoolSize == 24, "Fx.selfTest: emitter and billboard budgets")
 	assert(motionAllowed("auto", false) and motionAllowed(nil, false), "Fx.selfTest: motion on by default")
 	assert(not motionAllowed("auto", true) and not motionAllowed(false, false), "Fx.selfTest: motion off")
-	assert(damageTextPx(0, false) == 18, "Fx.selfTest: base damage text size")
-	assert(damageTextPx(40, false) == 25, "Fx.selfTest: blade scale caps at +40%")
-	assert(damageTextPx(0, true) == 24, "Fx.selfTest: crit scale")
+	assert(damageTextPx(0, 0) == 18, "Fx.selfTest: base damage text size")
+	assert(damageTextPx(40, 0) == 25, "Fx.selfTest: blade scale caps at +40%")
+	assert(damageTextPx(0, 1) == 24, "Fx.selfTest: crit scale")
+	assert(damageTextPx(0, 2) > damageTextPx(0, 1) and damageTextPx(0, 3) > damageTextPx(0, 2), "Fx.selfTest: size grows with tier")
+	assert(popPeak(2) > popPeak(1) and popPeak(3) > popPeak(2) and popPeak(5) == popPeak(3), "Fx.selfTest: pop grows with tier")
+	assert(damageTextPx(0, 0) * fx.echoTextScale >= 16, "Fx.selfTest: echo number stays readable")
+	local hits = {}
+	predictHit(hits, 4, 10)
+	assert(takePredicted(hits, 4, 10) and not takePredicted(hits, 4, 10), "Fx.selfTest: one prediction covers one hit")
+	predictHit(hits, 4, 10)
+	assert(not takePredicted(hits, 4, 11 + fx.echoPredictS), "Fx.selfTest: stale prediction")
+	local kill = { index = 4, hpFraction = 0, dmg = 10, critTier = 0 }
+	assert(isCleave(kill, { index = 5, dmg = 12, critTier = 0 }), "Fx.selfTest: carry is a cleave")
+	assert(not isCleave(kill, { index = 5, dmg = 10, critTier = 0 }), "Fx.selfTest: plain width hit is not")
+	assert(weakWindow(0, 5) == nil and weakWindow(100, 101) == 0, "Fx.selfTest: weak window open")
+	assert(weakWindow(100, 100 + Economy.boss.weak_open_s) == nil, "Fx.selfTest: weak window closed")
 	assert(critColor(0) == fx.critTierColors[1] and critColor(3) == fx.critTierColors[4], "Fx.selfTest: tier colours")
 	assert(critColor(5) == critColor(3), "Fx.selfTest: high tiers stay red")
 	local numbers = { { key = 3 }, { key = 7 } }
