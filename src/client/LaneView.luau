@@ -52,6 +52,7 @@ local VINES = Theme.vines
 local CLUMP_PARTS = #VINES.blades + 1 -- blades and the tip
 local VINE_POOL_SIZE = VINES.maxPooledParts - VINES.debrisCount - 1 -- 1 = sweep
 local WHITE = Color3.new(1, 1, 1)
+local BLACK = Color3.new()
 local LOOK = Theme.hazardsLook
 local WARN_SIZE = LOOK.warnSize
 local SHADOW_SIZE = Vector3.new(HANGING_HALF_WIDTH_M * 2 * STUDS_PER_M, LOOK.shadowHeight, LOOK.shadowDepth)
@@ -416,8 +417,8 @@ local function positionCluster(slot, col, entry, isTilted, stubble)
 	if stubble then
 		local p = parts[1]
 		p.Size = Vector3.new(STUDS_PER_M * VINES.stubbleWidthFrac, VINES.stubbleHeight, VINES.stubbleDepth)
-		p.Material = Enum.Material.SmoothPlastic
-		p.Color = colors.vines:Lerp(colors.ground, VINES.stubbleGroundBlend)
+		p.Material = Enum.Material.Grass
+		p.Color = colors.vines:Lerp(colors.ground, VINES.stubbleGroundBlend):Lerp(BLACK, VINES.stubbleDarken)
 		p.CFrame = CFrame.new((col - 0.5) * STUDS_PER_M, GROUND_Y + VINES.stubbleHeight * 0.5, 0)
 	else
 		local tilt = if isTilted then TILT_ANGLE_RAD else 0

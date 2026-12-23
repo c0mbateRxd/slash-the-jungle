@@ -42,6 +42,7 @@ local gui = nil
 local uiScale = nil
 local topBar = nil
 local amberLabel = nil
+local gemLabel = nil
 local bagLabel = nil
 local sporeFill = nil
 local sporeLabel = nil
@@ -203,6 +204,7 @@ local function refreshUi(inLane)
 	local frac = if cap > 0 then math.clamp(spore / cap, 0, 1) else 0
 
 	amberLabel.Text = ("%s: %s"):format(Strings.coins, Format.short(coins))
+	gemLabel.Text = ("%s: %s"):format(Strings.gems, Format.short(if type(state.Gems) == "number" then state.Gems else 0))
 	bagLabel.Text = ("Bag: %s"):format(Format.short(bag))
 
 	sporeFill.Size = UDim2.fromScale(frac, 1)
@@ -372,13 +374,27 @@ local function buildUi()
 
 	amberLabel = makeLabel(topBar, "AmberLabel", Strings.coins .. ": 0", Theme.fonts.title, Theme.sizes.titleTextPx, Style.colors.coins)
 	amberLabel.LayoutOrder = 2
+
+	-- Gem diamond: marks the gem count.
+	local gemBead = Instance.new("Frame")
+	gemBead.Name = "GemBead"
+	gemBead.LayoutOrder = 3
+	gemBead.Size = bead.Size
+	gemBead.Rotation = bead.Rotation
+	gemBead.BackgroundColor3 = Theme.colors.gems
+	gemBead.BorderSizePixel = 0
+	gemBead.Parent = topBar
+	Style.corner(gemBead, Style.space.xs)
+	gemLabel = makeLabel(topBar, "GemLabel", Strings.gems .. ": 0", Theme.fonts.title, Theme.sizes.titleTextPx, Theme.colors.gems)
+	gemLabel.LayoutOrder = 4
+
 	bagLabel = makeLabel(topBar, "BagLabel", "Bag: 0", Theme.fonts.body, Theme.sizes.bodyTextPx, Style.colors.text)
-	bagLabel.LayoutOrder = 3
+	bagLabel.LayoutOrder = 5
 
 	local sporeTrack = Instance.new("Frame")
 	sporeTrack.Name = "SporeTrack"
 	sporeTrack.Size = UDim2.fromOffset(Theme.sizes.sporeBarWidthPx, Theme.sizes.sporeBarHeightPx)
-	sporeTrack.LayoutOrder = 4
+	sporeTrack.LayoutOrder = 6
 	sporeTrack.BackgroundColor3 = Style.colors.track
 	sporeTrack.ClipsDescendants = true
 	sporeTrack.Parent = topBar

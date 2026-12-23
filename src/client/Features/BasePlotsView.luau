@@ -8,29 +8,36 @@ local Config = Shared:WaitForChild("Config")
 local Economy = require(Config:WaitForChild("Economy"))
 local Heroes = require(Config:WaitForChild("Heroes"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Format = require(Shared:WaitForChild("Format"))
+local Strings = require(Config:WaitForChild("Strings"))
 
 local Client = script.Parent.Parent
 local ClientState = require(Client:WaitForChild("ClientState"))
 local Audio = require(Client:WaitForChild("Audio"))
 local Theme = require(Client:WaitForChild("Theme"))
+local Style = require(Client:WaitForChild("Style"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 
 local CFG = Economy.base_plots
 
--- x -56..-39 at z -3 is free hub ground: lamps stand at z -7.8 and the Dojo mat starts at x -38 (World.luau).
+-- x -58..-39 is free hub ground: the boards stand at z -7 (x -64..-55 behind the first plots), the Dojo mat
+-- starts at x -38 (World.luau). Plots zigzag between two z rows so neighbours never touch.
 local LAYOUT = {
-	firstX = -56,
-	stepX = 3.4,
-	z = -3,
-	size = Vector3.new(3, 0.6, 3),
+	firstX = -57,
+	stepX = 3.6,
+	zRows = { -2.2, -5.2 },
+	size = Vector3.new(2.6, 0.6, 2.6),
 	topY = 0.6,
+	border = Vector3.new(0.5, 0.2, 0.5), -- added to size: a darker frame slab under each plot
+	borderDarken = 0.45,
 	wood = Color3.fromHex("#8B5A2B"),
 	lockedWood = Color3.fromHex("#5A5A66"),
 	modelWaitS = 5,
 	promptDistance = 10,
-	billboardMaxDistance = 60,
-	billboardSize = UDim2.fromOffset(120, 44),
+	billboardMaxDistance = 120,
+	billboardSize = UDim2.fromOffset(200, 48),
 	billboardOffsetY = 7.2, -- above the 5.4 stud hero
+	billboardAlpha = 0.25,
 	rowPx = Theme.sizes.minTouchPx,
 	folder = "BasePlots",
 }
@@ -46,6 +53,10 @@ local function heroEntry(uid)
 		end
 	end
 	return nil
+end
+
+local function costText(cost)
+	return ("Unlock %s %s"):format(Format.short(cost), Strings.coins)
 end
 
 local function rateText(rarity)
@@ -105,7 +116,7 @@ local function refresh()
 			end
 		else
 			clearModel(plot)
-			plot.label.Text = if isOpen then "Empty" else ("Unlock %d"):format(CFG.unlock_cost[slot])
+			plot.label.Text = if isOpen then "Empty" else costText(CFG.unlock_cost[slot])
 		end
 		plot.prompt.ActionText = if isOpen then "Place hero" else "Unlock plot"
 	end
@@ -117,17 +128,31 @@ local function buildPlot(folder, slot)
 	part.Size = LAYOUT.size
 	part.Material = Enum.Material.WoodPlanks
 	part.Anchored = true
-	part.Position = Vector3.new(LAYOUT.firstX + (slot - 1) * LAYOUT.stepX, LAYOUT.topY - LAYOUT.size.Y * 0.5, LAYOUT.z)
+	local z = LAYOUT.zRows[(slot - 1) % #LAYOUT.zRows + 1]
+	part.Position = Vector3.new(LAYOUT.firstX + (slot - 1) * LAYOUT.stepX, LAYOUT.topY - LAYOUT.size.Y * 0.5, z)
 	part.Parent = folder
+
+	local frame = Instance.new("Part")
+	frame.Name = "PlotBorder"
+	frame.Size = LAYOUT.size + LAYOUT.border
+	frame.Material = Enum.Material.Wood
+	frame.Color = LAYOUT.wood:Lerp(Color3.new(), LAYOUT.borderDarken)
+	frame.Anchored = true
+	frame.CanCollide = false
+	frame.Position = part.Position - Vector3.new(0, (LAYOUT.size.Y + LAYOUT.border.Y) * 0.5 - LAYOUT.border.Y * 0.5, 0)
+	frame.Parent = part
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = LAYOUT.billboardSize
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, LAYOUT.billboardOffsetY, 0)
 	billboard.MaxDistance = LAYOUT.billboardMaxDistance
 	billboard.AlwaysOnTop = true
+	billboard.LightInfluence = 0 -- the hub is lit at night: a lit label reads black
 	billboard.Parent = part
 	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
+	label.BackgroundColor3 = Theme.colors.panel
+	label.BackgroundTransparency = LAYOUT.billboardAlpha
+	Style.corner(label)
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Theme.fonts.title
 	label.TextSize = Theme.sizes.titleTextPx
