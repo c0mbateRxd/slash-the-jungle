@@ -31,6 +31,7 @@ local ITEMS = {
 local OfferCards = {}
 
 local open -- { key, gui, text, buy, closers, prompting }
+local pending = false -- a show is waiting in HubMenu.whenClear for a clear hub
 local dismissed = {}
 local holdStarter = false -- Keep Loot and the Starter Pack never share one return to the hub
 local prices = {}
@@ -168,48 +169,72 @@ local function promptFinished(id, purchased)
 	end
 end
 
+-- HubMenu windows are the visible direct Frame children of its ScreenGui without the menu's UIListLayout.
+local function hubWindowOpen()
+	local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local hubGui = playerGui and playerGui:FindFirstChild("HubMenu")
+	if not hubGui then
+		return false
+	end
+	for _, child in hubGui:GetChildren() do
+		if child:IsA("Frame") and child.Visible and not child:FindFirstChildOfClass("UIListLayout") then
+			return true
+		end
+	end
+	return false
+end
+
 local function show(key, state)
-	local gui = HubMenu.screenGui("OfferCard", 2)
-	local panel = HubMenu.panel(gui)
-	panel.UISizeConstraint.MaxSize = Vector2.new(LAYOUT.widthPx, LAYOUT.heightPx)
+	pending = true
+	HubMenu.whenClear(function()
+		pending = false
+		if open or hubWindowOpen() then
+			return
+		end
+		local gui = HubMenu.screenGui("OfferCard", 2)
+		local panel = HubMenu.panel(gui)
+		panel.UISizeConstraint.MaxSize = Vector2.new(LAYOUT.widthPx, LAYOUT.heightPx)
+		Style.card(panel, Theme.sizes.paddingPx)
+		Style.pop(panel)
 
-	local size = Theme.sizes.closeSizePx
-	local heading = HubMenu.label(panel, Strings[ITEMS[key].key], Style.colors.text, Theme.fonts.title)
-	heading.AutomaticSize = Enum.AutomaticSize.None
-	heading.Size = UDim2.new(1, -(size + Theme.sizes.gapPx), 0, size)
+		local size = Theme.sizes.closeSizePx
+		local heading = HubMenu.label(panel, Strings[ITEMS[key].key], Style.colors.text, Theme.fonts.title)
+		heading.AutomaticSize = Enum.AutomaticSize.None
+		heading.Size = UDim2.new(1, -(size + Theme.sizes.gapPx), 0, size)
 
-	local x = HubMenu.button(panel, "X", Style.colors.secondary, size, size)
-	x.AnchorPoint = Vector2.new(1, 0)
-	x.Position = UDim2.fromScale(1, 0)
+		local x = HubMenu.button(panel, "X", Style.colors.secondary, size, size)
+		x.AnchorPoint = Vector2.new(1, 0)
+		x.Position = UDim2.fromScale(1, 0)
 
-	local text = HubMenu.label(panel, body(key, state))
-	text.Position = UDim2.fromOffset(0, size + Theme.sizes.gapPx)
+		local text = HubMenu.label(panel, body(key, state))
+		text.Position = UDim2.fromOffset(0, size + Theme.sizes.gapPx)
 
-	local half = key == "keep_loot"
-	local buyButton = HubMenu.button(panel, ("Buy · %d R$"):format(price(key)), Style.colors.primary, 0, size)
-	buyButton.AnchorPoint = Vector2.new(1, 1)
-	buyButton.Position = UDim2.fromScale(1, 1)
-	buyButton.Size = UDim2.new(if half then 0.5 else 1, if half then -Theme.sizes.gapPx // 2 else 0, 0, size)
+		local half = key == "keep_loot"
+		local buyButton = HubMenu.button(panel, ("Buy · %d R$"):format(price(key)), Style.colors.primary, 0, size)
+		buyButton.AnchorPoint = Vector2.new(1, 1)
+		buyButton.Position = UDim2.fromScale(1, 1)
+		buyButton.Size = UDim2.new(if half then 0.5 else 1, if half then -Theme.sizes.gapPx // 2 else 0, 0, size)
 
-	local closers = { x }
-	if half then
-		local no = HubMenu.button(panel, "Decline", Style.colors.secondary, 0, size)
-		no.AnchorPoint = Vector2.new(0, 1)
-		no.Position = UDim2.fromScale(0, 1)
-		no.Size = UDim2.new(0.5, -Theme.sizes.gapPx // 2, 0, size)
-		table.insert(closers, no)
-	end
+		local closers = { x }
+		if half then
+			local no = HubMenu.button(panel, "Decline", Style.colors.secondary, 0, size)
+			no.AnchorPoint = Vector2.new(0, 1)
+			no.Position = UDim2.fromScale(0, 1)
+			no.Size = UDim2.new(0.5, -Theme.sizes.gapPx // 2, 0, size)
+			table.insert(closers, no)
+		end
 
-	open = { key = key, gui = gui, text = text, buy = buyButton, closers = closers, prompting = false }
-	for _, button in closers do
-		button.Activated:Connect(decline)
-	end
-	buyButton.Activated:Connect(buy)
+		open = { key = key, gui = gui, text = text, buy = buyButton, closers = closers, prompting = false }
+		for _, button in closers do
+			button.Activated:Connect(decline)
+		end
+		buyButton.Activated:Connect(buy)
 
-	if key == "keep_loot" then
-		holdStarter = true
-	end
-	Remotes.get("ClientEvent"):FireServer("offer_view", key)
+		if key == "keep_loot" then
+			holdStarter = true
+		end
+		Remotes.get("ClientEvent"):FireServer("offer_view", key)
+	end)
 end
 
 local function step()
@@ -227,6 +252,9 @@ local function step()
 		else
 			close()
 		end
+		return
+	end
+	if pending or hubWindowOpen() then
 		return
 	end
 	local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")

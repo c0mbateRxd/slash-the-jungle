@@ -31,12 +31,23 @@ local SECTIONS = {
 }
 -- Items whose card shows the top odds with and without them.
 local LUCK_ITEMS = { vip = true, lucky = true, luck50 = true, luck100 = true, server_luck = true }
-local WATCHED = { "Passes", "Potions", "paidLuckUntil", "megaPodLuckUntil", "restricted", "StarterPack", "Rebirths" }
+local WATCHED = { "Passes", "Potions", "paidLuckUntil", "megaPodLuckUntil", "restricted", "StarterPack", "Rebirths", "Crystals" }
 
 local ShopPanel = {}
 
 local window, list, countdown
 local prices = {} -- key -> live PriceInRobux
+local cardFrames = {} -- key -> card frame for effects
+-- Last seen grant fields, so a purchase is told from a routine state push.
+local seen = {}
+local function remember(state)
+	seen.Crystals = state.Crystals or 0
+	seen.TraitScrolls = state.TraitScrolls or 0
+	seen.Passes = table.clone(state.Passes or {})
+	seen.Potions = table.clone(state.Potions or {})
+	seen.paidLuckUntil = state.paidLuckUntil or 0
+	seen.StarterPack = table.clone(state.StarterPack or { bought = false })
+end
 
 local function percent(mult)
 	return math.floor((mult - 1) * 100 + 0.5)
@@ -170,9 +181,10 @@ local function prompt(kind, id)
 	end
 end
 
--- A row with text on the left and one button on the right. Returns the text label.
-local function card(order, text, buttonText, enabled, onBuy)
+-- A row with text on the left and one button on the right. Returns the text label and the card frame.
+local function card(order, text, buttonText, enabled, onBuy, key)
 	local frame = Instance.new("Frame")
+	frame.Name = key and ("Card_" .. key) or ("Card_" .. order)
 	frame.AutomaticSize = Enum.AutomaticSize.Y
 	frame.Size = UDim2.fromScale(1, 0)
 	frame.LayoutOrder = order
@@ -185,13 +197,20 @@ local function card(order, text, buttonText, enabled, onBuy)
 	local button = HubMenu.button(frame, buttonText, Style.colors.primary, LAYOUT.buyWidthPx)
 	button.AnchorPoint = Vector2.new(1, 0)
 	button.Position = UDim2.fromScale(1, 0)
+	local pill = button:FindFirstChildOfClass("UICorner")
+	if pill then
+		pill.CornerRadius = UDim.new(1, 0)
+	end
 	HubMenu.setEnabled(button, enabled, Style.colors.primary)
 	button.Activated:Connect(function()
 		if button.Active then
 			onBuy()
 		end
 	end)
-	return label
+	if key then
+		cardFrames[key] = frame
+	end
+	return label, frame
 end
 
 local function starterLeft(state)
@@ -216,6 +235,7 @@ function ShopPanel.refresh()
 	local restricted = state.restricted ~= false
 	local position = list.CanvasPosition
 	HubMenu.clear(list)
+	table.clear(cardFrames)
 	countdown = nil
 
 	local order = 0
@@ -241,7 +261,7 @@ function ShopPanel.refresh()
 		end
 		local label = card(nextOrder(), text(), priceText("starter", entry), entry.id > 0, function()
 			prompt("products", entry.id)
-		end)
+		end, "starter")
 		label.TextColor3 = Style.colors.coins
 		countdown = { label = label, text = text }
 	end
@@ -286,7 +306,7 @@ function ShopPanel.refresh()
 			end
 			card(nextOrder(), table.concat(lines, "\n"), buttonText, enabled, function()
 				prompt(kind, entry.id)
-			end)
+			end, key)
 		end
 	end
 
@@ -300,7 +320,72 @@ function ShopPanel.selfTest()
 	assert(clock(-5) == "0:00:00", "ShopPanel: clock floor")
 end
 
-function ShopPanel.start(_state)
+-- Product key whose grant carries exactly this amount of the given resource.
+local function productFor(amountKey, amount)
+	for key, entry in Products.products do
+		if entry.id > 0 and entry.grant[amountKey] == amount then
+			return key
+		end
+	end
+	return nil
+end
+
+-- Newly granted products in a patch -> { productKey = amount to float }.
+local function grantsFrom(state, patch)
+	local grants = {}
+	local function add(key, amount)
+		if key and cardFrames[key] then
+			grants[key] = (grants[key] or 0) + (amount or 1)
+		end
+	end
+
+	if type(patch.StarterPack) == "table" and patch.StarterPack.bought and not seen.StarterPack.bought then
+		add("starter", 1)
+	end
+	if patch.Passes ~= nil then
+		local passes = state.Passes or {}
+		for key, owned in passes do
+			if owned and not seen.Passes[key] then
+				add(key, 1)
+			end
+		end
+		seen.Passes = table.clone(passes)
+	end
+	if patch.Potions ~= nil then
+		local potions = state.Potions or {}
+		for key, endsAt in potions do
+			if endsAt > (seen.Potions[key] or 0) then
+				add(key, 1)
+			end
+		end
+		seen.Potions = table.clone(potions)
+	end
+	if patch.paidLuckUntil ~= nil then
+		local now = state.paidLuckUntil or 0
+		if now > seen.paidLuckUntil then
+			add("server_luck", 1)
+		end
+		seen.paidLuckUntil = now
+	end
+	if patch.Crystals ~= nil then
+		local delta = (state.Crystals or 0) - seen.Crystals
+		seen.Crystals = state.Crystals or 0
+		if delta > 0 and not grants.starter then
+			add(productFor("crystals", delta), delta)
+		end
+	end
+	if patch.TraitScrolls ~= nil then
+		local delta = (state.TraitScrolls or 0) - seen.TraitScrolls
+		seen.TraitScrolls = state.TraitScrolls or 0
+		if delta > 0 then
+			add(productFor("scrolls", delta), delta)
+		end
+	end
+	return grants
+end
+
+function ShopPanel.start(state)
+	remember(state or ClientState.get())
 	if RunService:IsStudio() then
 		ShopPanel.selfTest()
 	end
@@ -311,11 +396,22 @@ function ShopPanel.start(_state)
 		fetchPrices()
 		ShopPanel.refresh()
 	end)
-	ClientState.Changed:Connect(function(_, patch)
+	ClientState.Changed:Connect(function(newState, patch)
+		local grants = grantsFrom(newState, patch)
 		for _, key in WATCHED do
 			if patch[key] ~= nil then
 				ShopPanel.refresh()
-				return
+				break
+			end
+		end
+		if window.isOpen() then
+			for key, amount in grants do
+				local frame = cardFrames[key]
+				if frame then
+					Style.pop(frame)
+					Style.shimmer(frame)
+					Style.floatLabel(frame, "+" .. tostring(amount), Style.colors.coins)
+				end
 			end
 		end
 	end)

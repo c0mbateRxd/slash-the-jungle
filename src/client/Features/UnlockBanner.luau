@@ -1,0 +1,162 @@
+-- Unlock banner: slides down from the top on a new zone, Blade Tier or hero (GDD 06, 12).
+-- One Frame built once and reused; overlapping unlocks queue.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Formulas = require(Shared:WaitForChild("Formulas"))
+local Heroes = require(Shared:WaitForChild("Config"):WaitForChild("Heroes"))
+local Strings = require(Shared:WaitForChild("Config"):WaitForChild("Strings"))
+
+local Client = script.Parent.Parent
+local ClientState = require(Client:WaitForChild("ClientState"))
+local Theme = require(Client:WaitForChild("Theme"))
+local Style = require(Client:WaitForChild("Style"))
+local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
+
+local LAYOUT = {
+	heightPx = 52, -- >= minTouchPx 44; topPx + heightPx stays in the top 40% of a 338 px screen
+	topPx = 8,
+	slideS = 0.25,
+	holdS = 1.6,
+	depthStep = 1, -- column index is depth + 1
+	zoneTitle = "New Zone: ",
+	bladeTitle = "Blade Tier ",
+	heroTitle = "New Hero: ",
+}
+
+local UnlockBanner = {}
+
+local queue = {}
+local running = false
+local banner, bannerLabel
+local lastZone = 1
+local lastTier = 1
+local seenHeroes = {}
+
+local function zoneAtDepth(depth)
+	return Formulas.zoneAt(math.floor(math.max(0, depth or 0)) + LAYOUT.depthStep)
+end
+
+local function buildBanner()
+	local gui = HubMenu.screenGui("UnlockBanner", 10)
+	banner = Instance.new("Frame")
+	banner.Name = "Banner"
+	banner.AnchorPoint = Vector2.new(0.5, 0)
+	banner.Position = UDim2.new(0.5, 0, 0, -LAYOUT.heightPx)
+	banner.Size = UDim2.new(1, -2 * Theme.sizes.paddingPx, 0, LAYOUT.heightPx)
+	banner.Visible = false
+	banner.ZIndex = 10
+	banner.Parent = gui
+	Style.card(banner, Theme.sizes.paddingPx)
+
+	bannerLabel = Instance.new("TextLabel")
+	bannerLabel.Name = "Label"
+	bannerLabel.BackgroundTransparency = 1
+	bannerLabel.Size = UDim2.fromScale(1, 1)
+	bannerLabel.Font = Theme.fonts.title
+	bannerLabel.TextSize = Theme.sizes.titleTextPx
+	bannerLabel.TextColor3 = Style.colors.text
+	bannerLabel.TextXAlignment = Enum.TextXAlignment.Center
+	bannerLabel.TextYAlignment = Enum.TextYAlignment.Center
+	bannerLabel.Parent = banner
+end
+
+local function present(text)
+	bannerLabel.Text = text
+	local hidden = UDim2.new(0.5, 0, 0, -LAYOUT.heightPx)
+	local shown = UDim2.new(0.5, 0, 0, LAYOUT.topPx)
+	banner.Position = hidden
+	banner.Visible = true
+	local down = TweenService:Create(
+		banner,
+		TweenInfo.new(LAYOUT.slideS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = shown }
+	)
+	down:Play()
+	down.Completed:Wait()
+	task.wait(LAYOUT.holdS)
+	local up = TweenService:Create(
+		banner,
+		TweenInfo.new(LAYOUT.slideS, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Position = hidden }
+	)
+	up:Play()
+	up.Completed:Wait()
+	banner.Visible = false
+end
+
+local function enqueue(text)
+	table.insert(queue, text)
+	if running then
+		return
+	end
+	running = true
+	task.spawn(function()
+		while #queue > 0 do
+			present(table.remove(queue, 1))
+		end
+		running = false
+	end)
+end
+
+local function checkDepth(state)
+	local zone = zoneAtDepth(state.BestDepth)
+	if zone > lastZone then
+		local entry = Strings.zones[zone]
+		enqueue(LAYOUT.zoneTitle .. (entry and entry.name or tostring(zone)))
+	end
+	lastZone = zone
+end
+
+local function checkTier(state)
+	local tier = (state.ZoneCleared or 0) + 1
+	if tier > lastTier then
+		enqueue(LAYOUT.bladeTitle .. tostring(tier))
+	end
+	lastTier = tier
+end
+
+local function checkHeroes(state)
+	for _, entry in state.Heroes or {} do
+		if not seenHeroes[entry.uid] then
+			seenHeroes[entry.uid] = true
+			local hero = Heroes[entry.heroId]
+			enqueue(LAYOUT.heroTitle .. (hero and hero.name or tostring(entry.heroId)))
+		end
+	end
+end
+
+function UnlockBanner.start(state)
+	state = state or ClientState.get()
+	if RunService:IsStudio() then
+		UnlockBanner.selfTest()
+	end
+	buildBanner()
+	lastZone = zoneAtDepth(state.BestDepth)
+	lastTier = (state.ZoneCleared or 0) + 1
+	for _, entry in state.Heroes or {} do
+		seenHeroes[entry.uid] = true
+	end
+	ClientState.Changed:Connect(function(newState, patch)
+		if patch.BestDepth ~= nil then
+			checkDepth(newState)
+		end
+		if patch.ZoneCleared ~= nil then
+			checkTier(newState)
+		end
+		if patch.Heroes ~= nil then
+			checkHeroes(newState)
+		end
+	end)
+end
+
+function UnlockBanner.selfTest()
+	assert(zoneAtDepth(0) == 1 and zoneAtDepth(99) == 1, "UnlockBanner: hub and zone 1 are zone 1")
+	assert(zoneAtDepth(100) == 2 and zoneAtDepth(200) == 2, "UnlockBanner: depth 100 enters zone 2")
+	assert(LAYOUT.heightPx >= Theme.sizes.minTouchPx, "UnlockBanner: banner height >= touch target")
+	assert(Theme.sizes.titleTextPx >= Theme.sizes.minTextPx, "UnlockBanner: banner font >= 16 px")
+end
+
+return UnlockBanner
