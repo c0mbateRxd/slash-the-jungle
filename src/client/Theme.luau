@@ -160,12 +160,67 @@ Theme.world = {
 	sinkStuds = 0.65, -- trunks, rocks, ferns, pillars and posts reach this far into the ground (0.5 to 1)
 	-- Tuft and pebble at tree and rock bases.
 	skirtPerBase = 2,
-	skirtBudget = 100,
+	skirtBudget = 120,
 	skirtSize = { 0.8, 1.4 },
 	skirtRadius = 1.4, -- from a trunk's centre
 	skirtShade = 0.18, -- zone ground tone darkened by this much
 	-- Skirt distance from the centre of hub and lane structures.
 	grounding = { lamp = 0.5, hut = 4.9, portal = 1.7, gate = 1.6, sign = 0.6 },
+	-- Hills are ellipsoids this much wider than tall, so they read as rolling ground rather than balls.
+	hillWidth = 1.6,
+	flowerSize = Vector3.new(0.85, 0.36, 0.85),
+	-- Entrance arch at the lane threshold (x = 0) and prop clusters in the hub. Back plane only (z <= -4).
+	hubArch = {
+		halfSpan = 3.6,
+		z = -6.4,
+		postHeight = 10.6,
+		postDiameter = 0.9,
+		beam = Vector3.new(9, 0.8, 1),
+		roof = Vector3.new(5.4, 0.45, 2.2),
+		roofPitch = 0.3,
+		lanternX = 2,
+		lanternDrop = 1.3, -- beam centre to lantern centre
+	},
+	hubDecor = {
+		budget = 100, -- arch, clusters and floating islands; counted apart from the lane budgets
+		baseY = -0.1, -- sunk into the floor and the mat so no two faces are level
+		items = { -- { kind, x, z }
+			{ "crateStack", -36.4, -6 }, -- Dojo mat
+			{ "pot", -34.3, -5.8 },
+			{ "lantern", -29.4, -6.1 },
+			{ "pot", -27.4, -5.7 },
+			{ "crate", -60.2, -6.2 }, -- under the near leaderboard
+			{ "lantern", -58.2, -6 },
+			{ "pot", -56.5, -6.3 },
+			{ "crate", -51, -7.1 }, -- behind the plots
+			{ "pot", -49.2, -6.9 },
+			{ "signpost", -43.5, -7 },
+		},
+		skirts = { { -35.4, -6 }, { -28.4, -6 }, { -58.4, -6.2 }, { -50.2, -7 }, { -43.5, -7 } }, -- one per cluster
+		skirtRadius = 1.9,
+		crate = { size = 1.7, topScale = 0.7, lid = 0.22, brace = 0.24 },
+		pot = {
+			height = 0.9,
+			diameter = 1.2,
+			rim = 0.22,
+			leaves = 1.3,
+			flower = 0.5,
+			color = Color3.fromHex("#B8623A"),
+		},
+		signpost = { height = 4.4, diameter = 0.35, board = Vector3.new(2, 0.7, 0.2), armY = { 3.8, 2.9 } },
+	},
+	-- Sky islands: they follow the camera and drift back by `drift` of its travel, wrapping over `span`.
+	islands = {
+		z = -155,
+		span = 440,
+		drift = 0.3,
+		haze = 0.45, -- share of the zone Atmosphere colour, between the mid and far backdrop layers
+		list = { -- x: offset from the camera, y: grass top, width in studs
+			{ x = -115, y = 50, width = 30 },
+			{ x = 35, y = 64, width = 20 },
+			{ x = 165, y = 46, width = 25 },
+		},
+	},
 	-- Deep Marsh landmark: a broken arch in the back plane.
 	ruin = {
 		z = -12,
