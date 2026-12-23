@@ -5,12 +5,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local Economy = require(Config:WaitForChild("Economy"))
 
-local SCHEMA_VERSION = 1
+local SCHEMA_VERSION = 2
 
 local DataSchema = {}
 
 DataSchema.SCHEMA_VERSION = SCHEMA_VERSION
-DataSchema.MIGRATIONS = {}
+DataSchema.MIGRATIONS = {} -- 1 to 2 only adds keys, which Reconcile fills
 
 DataSchema.TEMPLATE = {
 	-- Currencies
@@ -53,6 +53,11 @@ DataSchema.TEMPLATE = {
 		myth = 0,
 		trait = 0,
 	},
+	SummonCount = 0, -- every 10th summon is a bonus roll
+	Elixirs = 0,
+	LockedHeroes = {}, -- [tostring(uid)] = true (DataStore keys must be strings)
+	AutoConvert = { rare = false, epic = false, legendary = false },
+	IndexClaimed = {},
 
 	-- Hub Base plots (hero uids, 0 = empty)
 	BasePlots = {},
@@ -139,6 +144,11 @@ local EXPECTED_KEYS = {
 	"PendingTrait",
 	"SeenHeroes",
 	"Pity",
+	"SummonCount",
+	"Elixirs",
+	"LockedHeroes",
+	"AutoConvert",
+	"IndexClaimed",
 	"LoginStreak",
 	"LastLoginClaimUtc",
 	"LoginDay7HeroClaimed",
@@ -166,7 +176,7 @@ local EXPECTED_KEYS = {
 }
 
 function DataSchema.selfTest()
-	assert(DataSchema.SCHEMA_VERSION == 1, "DataSchema.selfTest: SCHEMA_VERSION must be 1")
+	assert(DataSchema.SCHEMA_VERSION == 2, "DataSchema.selfTest: SCHEMA_VERSION must be 2")
 	for _, key in EXPECTED_KEYS do
 		assert(DataSchema.TEMPLATE[key] ~= nil, ("DataSchema.selfTest: missing template key '%s'"):format(key))
 	end

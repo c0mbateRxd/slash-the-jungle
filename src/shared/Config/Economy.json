@@ -87,6 +87,15 @@
  ],
  "luck_affects_from": "Legendary",
  "luck_cap": 10.0,
+ "seconds_per_hour": 3600,
+ "summon": {
+  "_note": "bonus_every: every Nth summon gets bonus_mult on BaseLuck. elixir_luck: flat luck added to one roll (not multiplied by the bonus). index_luck: [unique heroes, BaseLuck add]. banner: shares of the featured rarity bucket, rest split evenly [TUNE].",
+  "bonus_every": 10,
+  "bonus_mult": 2,
+  "elixir_luck": 4.0,
+  "index_luck": [[10, 0.05], [20, 0.1], [30, 0.15]],
+  "banner": { "center": 0.5, "side": 0.2 }
+ },
  "pity_legendary": 50,
  "pity_mythic": 400,
  "squad_size": 3,

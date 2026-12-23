@@ -24,6 +24,27 @@ def odds(luck):
     w = [o[1] * (luck if i >= start else 1) for i, o in enumerate(E["odds"])]
     s = sum(w); return [x / s for x in w]
 
+def final_luck(rebirths=0, index_add=0.0, add=0.0, bonus=False, elixir=0.0, lucky=False, vip=False):
+    """Mirror of SummonOdds.finalLuck. add = potions + server + event. Pass lucky/vip=False for restricted players."""
+    S = E["summon"]; base = E["rebirth_luck"] * rebirths + index_add + add
+    luck = (1 + base) * (S["bonus_mult"] if bonus else 1) + elixir
+    if lucky: luck *= E["passes"]["lucky"]["luck_mult"]
+    if vip: luck *= E["passes"]["vip"]["luck_mult"]
+    return min(luck, E["luck_cap"])
+
+def index_luck(unique):
+    return max([a for n, a in E["summon"]["index_luck"] if unique >= n], default=0.0)
+
+def banner_shares(luck, rarity, roster):
+    """Hero shares inside the featured rarity: [center, side, side, rest each...] times that rarity's odds."""
+    S = E["summon"]["banner"]; p = odds(luck)[rarity]; rest = (1 - S["center"] - 2 * S["side"]) / (roster - 3)
+    return [p * S["center"], p * S["side"], p * S["side"]] + [p * rest] * (roster - 3)
+
+def format_odds(p):
+    """Percent with at least 4 significant digits after the first non-zero digit (SummonOdds.formatOdds)."""
+    pct = p * 100
+    return "0%" if pct <= 0 else f"{pct:.{max(0, 4 - math.floor(math.log10(pct)))}f}%"
+
 def pv(name, key, default=1.0):
     """Value of a pass effect if the bot owns the pass (economy.json passes; CLI owned=a+b)."""
     return E["passes"][name][key] if name in E["owned"] else default
@@ -50,7 +71,8 @@ class Player:
         return dmg * sps * min(E["width_max"], 1 + s.lv["blade"] // E["width_every"])
     def spore(s): return (E["spore_base_s"] + E["spore_per_lungs_s"] * s.lv["lungs"]) * pv("deep_lungs", "spore_mult")
     def coin_mult(s): return (1 + E["rebirth_add"] * s.rebirths) * pv("coins2x", "coin_mult")
-    def luck(s): return (1 + E["rebirth_luck"] * s.rebirths) * pv("lucky", "luck_mult") * pv("vip", "luck_mult")
+    # shortcut: no bonus-roll or index luck here (about +10% / +5-15% on BaseLuck); add them if pacing needs them.
+    def luck(s): return final_luck(s.rebirths, lucky="lucky" in E["owned"], vip="vip" in E["owned"])
     def dojo_per_s(s):
         idle = sorted(s.heroes, key=s.hero_bonus, reverse=True)[E["squad_size"] + int(pv("extra_slot", "squad_add", 0)):E["squad_size"] + int(pv("extra_slot", "squad_add", 0)) + E["dojo_slots"]]
         return sum(E["odds"][h[0]][3] for h in idle) * E["dojo_rate"] * coin(s.best)  # base rarity factor only
@@ -180,6 +202,11 @@ def _parity():
         "coin": [{"d": d, "output": coin(d)} for d in (0, 1, 10, 99, 199)],
         "cost": [{"card": n, "level": l, "output": cost(n, l)} for n, l in (("blade", 0), ("blade", 20), ("lungs", 0), ("lungs", 10), ("speed", 19))],
         "odds": [{"luck": l, "output": odds(l)} for l in (1, 2, 5, 10, 50)],
+        "finalLuck": [{"args": a, "output": final_luck(**a)} for a in (
+            {"rebirths": 0}, {"rebirths": 4, "index_add": 0.1, "add": 0.5}, {"bonus": True},
+            {"bonus": True, "elixir": 4.0}, {"elixir": 4.0, "lucky": True, "vip": True}, {"add": 50})],
+        "bannerShares": [{"luck": l, "rarity": r, "roster": E["roster"][r], "output": banner_shares(l, r, E["roster"][r])} for l, r in ((1, 2), (5, 3), (25, 4))],
+        "formatOdds": [{"input": x, "output": format_odds(x)} for x in (0, 0.0001, 0.5, 0.0003333, 1)],
         "round3": [{"input": x, "output": round3(x)} for x in (0, 999, 1000, 123456, 123456789012345)],
         "zoneAt": [{"index": i, "output": zone_at(i)} for i in (100, 101, 102)],
     }
@@ -190,6 +217,11 @@ def _parity():
 def _test():
     for luck in (1, 5, 10, 50):
         o = odds(luck); assert abs(sum(o) - 1) < 1e-12 and min(o) > 0, (luck, o)
+    assert final_luck(bonus=True, elixir=4.0) == 6.0 and final_luck(elixir=4.0, lucky=True) == 10.0 and final_luck(add=50) == E["luck_cap"]
+    assert index_luck(9) == 0 and index_luck(10) == 0.05 and index_luck(30) == 0.15
+    for l, r in ((1, 2), (5, 3), (25, 4)):
+        assert abs(sum(banner_shares(l, r, E["roster"][r])) - odds(l)[r]) < 1e-12
+    assert format_odds(0.0001) == "0.010000%" and format_odds(0.5) == "50.000%"
     assert round3(123456) == 124000 and round3(999) == 999 and cost("blade", 0) == 90
     assert zone_at(100) == 1 and zone_at(101) == 2 and zone_at(102) == 2
     assert fmt(1.5e12) == "1.5T"
