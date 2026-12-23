@@ -138,6 +138,13 @@ Theme.lane = {
 	rootHalfWidthStuds = 1, -- HumanoidRootPart half width: the hero stops this far before the lane wall
 }
 
+-- Input forgiveness (Input) and hit-stop curve (MathUtil.logHitstop).
+Theme.input = {
+	coyoteS = 0.10, -- a jump still works this long after leaving the ground
+	bufferS = 0.12, -- a Jump or Slam press this early fires once it becomes allowed
+	hitstop = { baseS = 0.025, perLnS = 0.015, maxS = 0.085 },
+}
+
 -- Player blade (BladeVisual): visual sizes only.
 Theme.blade = {
 	baseLengthStuds = 3,

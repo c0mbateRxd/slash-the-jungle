@@ -12,6 +12,11 @@ local LaneView = require(Client:WaitForChild("LaneView"))
 local Hud = require(Client:WaitForChild("Hud"))
 local Audio = require(Client:WaitForChild("Audio"))
 
+if game:GetService("RunService"):IsStudio() then
+	require(Client:WaitForChild("MathUtil")).selfTest()
+	Input.selfTest()
+end
+
 local state = ClientState.start()
 
 Audio.start()
