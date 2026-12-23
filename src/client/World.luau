@@ -1089,7 +1089,7 @@ function World.start()
 		buildEmitter(folder, "Mist", startX, endX, LOOK.mist)
 	end
 
-	local mainCount = partCount
+	local mainCount = partCount - skirtCount -- skirts have their own budget (Theme.world.skirtBudget)
 
 	-- Backdrops and props use their own rng so the existing scenery layout keeps its seed.
 	local detailRng = Random.new(LOOK.seed + 1)
