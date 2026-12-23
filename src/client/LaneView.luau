@@ -78,7 +78,10 @@ LaneView.onBossKill = bossKillEvent.Event
 local swingEvent = Instance.new("BindableEvent")
 LaneView.onSwing = swingEvent.Event
 
-local bossGroup = nil
+local bossGroup = nil -- box boss, only for zones with no mesh template
+local bossModels = {} -- zone -> mesh boss clone (zones share the Zone1 clone)
+local bossBaseColors = {} -- mesh -> its untinted colour
+local bossReady = false
 local weakPart = nil
 local bossBarAnchor = nil
 local bossBarFill = nil
@@ -559,25 +562,77 @@ local function isWeakOpen(weakStartUtc, serverNow)
 	return math.max(0, serverNow - weakStartUtc) % WEAK_CYCLE_S < WEAK_OPEN_S
 end
 
+-- Builds the boss visuals once; yields while the templates load.
+local function createBoss()
+	local assets = ReplicatedStorage:WaitForChild("Assets", LOOK.bossAssetWaitS)
+	local bosses = assets and assets:WaitForChild("Bosses", LOOK.bossAssetWaitS)
+	local fallback = bosses and bosses:WaitForChild("Zone1", LOOK.bossAssetWaitS)
+	local clones = {}
+	for zone = 1, MAX_ZONES do
+		local template = bosses and (bosses:FindFirstChild("Zone" .. zone) or fallback)
+		if not template then
+			bossGroup = bossGroup or createGroup("Boss", LOOK.boss)
+			continue
+		end
+		if not clones[template] then
+			local model = template:Clone()
+			model:PivotTo(Pools.PARK_CF)
+			model.Parent = vineFolder
+			clones[template] = model
+		end
+		bossModels[zone] = clones[template]
+	end
+	bossReady = true
+end
+
+-- z that puts the bulb and hit effects in front of the boss (the mesh is deeper than the box group).
+local function bossFrontZ(zone)
+	return if bossModels[zone] then LOOK.bossMeshFrontZ else 0
+end
+
+local function parkBoss(zone)
+	if bossModels[zone] then
+		bossModels[zone]:PivotTo(Pools.PARK_CF)
+	elseif bossGroup then
+		parkGroup(bossGroup)
+	end
+end
+
+local function placeBoss(zone, origin)
+	local model = bossModels[zone]
+	if not model then
+		for i, piece in LOOK.boss do
+			if type(piece.color) == "string" then
+				bossGroup.parts[i].Color = ZONE_COLORS[zone][piece.color]
+			end
+		end
+		placeGroup(bossGroup, origin)
+		return
+	end
+	local mesh = model:FindFirstChildWhichIsA("MeshPart")
+	if mesh and mesh.TextureID == "" then
+		bossBaseColors[mesh] = bossBaseColors[mesh] or mesh.Color
+		mesh.Color = if zone > 1 then ZONE_COLORS[zone].vines else bossBaseColors[mesh]
+	end
+	model:PivotTo(origin + LOOK.bossMeshOffset)
+end
+
 -- Shows the next living boss (0 = none) and its weak point.
 local function updateBoss(serverNow)
+	if not bossReady then
+		return
+	end
 	local zoneCleared = getEffectiveZoneCleared()
 	local zone = if zoneCleared < MAX_ZONES then zoneCleared + 1 else 0
 	local wallX = zone * ZONE_LENGTH_M * STUDS_PER_M
 
 	if zone ~= shownBossZone then
+		parkBoss(shownBossZone)
 		shownBossZone = zone
 		shownWeakOpen = nil
 		weakPart.CFrame = Pools.PARK_CF
-		if zone == 0 then
-			parkGroup(bossGroup)
-		else
-			for i, piece in LOOK.boss do
-				if type(piece.color) == "string" then
-					bossGroup.parts[i].Color = ZONE_COLORS[zone][piece.color]
-				end
-			end
-			placeGroup(bossGroup, CFrame.new(wallX, GROUND_Y, 0))
+		if zone ~= 0 then
+			placeBoss(zone, CFrame.new(wallX, GROUND_Y, 0))
 		end
 	end
 
@@ -586,7 +641,8 @@ local function updateBoss(serverNow)
 	else
 		local bossEntry = columnState[-zone]
 		local frac = if bossEntry then math.clamp(bossEntry.hpFraction, 0, 1) else 1
-		bossBarAnchor.CFrame = CFrame.new(wallX, GROUND_Y + LOOK.bossBarY, 0)
+		local barY = if bossModels[zone] then LOOK.bossMeshBarY else LOOK.bossBarY
+		bossBarAnchor.CFrame = CFrame.new(wallX, GROUND_Y + barY, 0)
 		bossBarFill.Size = UDim2.fromScale(frac, 1)
 	end
 
@@ -604,7 +660,7 @@ local function updateBoss(serverNow)
 		shownWeakOpen = open
 		weakPart.Material = if open then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		weakPart.Color = if open then WHITE else ZONE_COLORS[zone].accent
-		weakPart.CFrame = CFrame.new(wallX, GROUND_Y + WEAK_HEIGHT_STUDS, 0)
+		weakPart.CFrame = CFrame.new(wallX, GROUND_Y + WEAK_HEIGHT_STUDS, bossFrontZ(zone))
 	end
 	local amp = if open then LOOK.bulbPulseOpen else LOOK.bulbPulseClosed
 	local d = LOOK.bulbDiameter * (1 + amp * math.sin(serverNow * LOOK.bulbPulseRadS))
@@ -672,7 +728,7 @@ local function columnFxPos(idx)
 end
 
 local function bossFxPos(zone)
-	return Vector3.new(zone * ZONE_LENGTH_M * STUDS_PER_M, GROUND_Y + WEAK_HEIGHT_STUDS, 0)
+	return Vector3.new(zone * ZONE_LENGTH_M * STUDS_PER_M, GROUND_Y + WEAK_HEIGHT_STUDS, bossFrontZ(zone))
 end
 
 local function zoneColor(zone)
@@ -681,7 +737,7 @@ end
 
 local function bossDeathBurst(zone)
 	local colors = ZONE_COLORS[zone] or ZONE_COLORS[1]
-	local foot = Vector3.new(zone * ZONE_LENGTH_M * STUDS_PER_M, GROUND_Y, 0)
+	local foot = Vector3.new(zone * ZONE_LENGTH_M * STUDS_PER_M, GROUND_Y, bossFrontZ(zone))
 	for i, offset in LOOK.deathBursts do
 		Fx.burst(foot + offset, if i % 2 == 0 then colors.accent else colors.vines, true)
 	end
@@ -1189,7 +1245,7 @@ function LaneView.start(state)
 	end
 
 	if not weakPart then
-		bossGroup = createGroup("Boss", LOOK.boss)
+		task.spawn(createBoss)
 		local d = LOOK.bulbDiameter
 		weakPart = createDecorPart("BossWeakPoint", Vector3.new(d, d, d), Enum.Material.Neon, WHITE)
 		weakPart.Shape = Enum.PartType.Ball
