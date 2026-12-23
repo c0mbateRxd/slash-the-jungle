@@ -321,16 +321,17 @@ local function runAuto()
 end
 
 local function showNextReveal()
-	local results = table.remove(revealQueue, 1)
-	if not results then
+	local entry = table.remove(revealQueue, 1)
+	if not entry then
 		revealing = false
 		return
 	end
 	revealing = true
 	HubMenu.whenClear(function()
 		local state = ClientState.get()
-		local skipAll = (state.Passes and state.Passes.skip_anim) or GuiService.ReducedMotionEnabled
-		local skipBelow = (state.Settings and state.Settings.skipBelow) or Economy.skip_below_free_max
+		local results = entry.results
+		local skipAll = not entry.qa and ((state.Passes and state.Passes.skip_anim) or GuiService.ReducedMotionEnabled)
+		local skipBelow = if entry.qa then 1 else (state.Settings and state.Settings.skipBelow) or Economy.skip_below_free_max
 		SummonReveal.play(results, skipAll, skipBelow)
 		showNextReveal()
 	end)
@@ -532,7 +533,7 @@ function SummonPanel.start(_state)
 			end
 		end
 		gotResult = true
-		table.insert(revealQueue, payload.results)
+		table.insert(revealQueue, { results = payload.results, qa = payload.qa == true })
 		if not revealing then
 			showNextReveal()
 		end

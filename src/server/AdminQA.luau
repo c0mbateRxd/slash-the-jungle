@@ -80,7 +80,9 @@ local function reveal(shiny)
 				return false
 			end
 			-- Same row shape as Summon.sendResults; no hero is added and pity is untouched.
+			-- qa = true: play the full ceremony even when the tester owns Skip Animations.
 			Remotes.get("SummonResult"):FireClient(player, {
+				qa = true,
 				results = {
 					{ heroId = heroId, shiny = shiny, rarity = rarity, starUp = false, overflowGems = 0 },
 				},
