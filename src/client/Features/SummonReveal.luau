@@ -16,6 +16,7 @@ local Style = require(Client:WaitForChild("Style"))
 local Theme = require(Client:WaitForChild("Theme"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 local IndexPanel = require(script.Parent:WaitForChild("IndexPanel"))
+local SummonStage = require(script.Parent:WaitForChild("SummonStage"))
 
 local revealViews = IndexPanel.newViews() -- hero ViewportFrames, built once per hero and reused
 
@@ -56,7 +57,11 @@ local L = {
 	flipS = 0.2,
 	flipStepS = 0.06,
 	gridW = 0.96,
-	gridH = 0.82,
+	gridH = 0.7,
+	gridY = 0.4,
+	actionWPx = 170,
+	actionGapPx = 8,
+	actionZ = 9,
 	gridCols = 5,
 	gridCellW = 0.19,
 	gridCellH = 0.46,
@@ -74,6 +79,8 @@ local SummonReveal = {}
 
 local gui, dim, orb, orbScale, ringA, ringB, pillar, rays, flash, holder, hint, catcher
 local taps = 0
+local action = nil -- "equip" | "again" when a results-grid button was pressed
+local actionRow
 local spin, pulse = nil, nil
 
 local function rarityColor(rarity)
@@ -181,6 +188,25 @@ local function build()
 	Style.text(hint, "muted")
 	hint.Parent = gui
 
+	actionRow = Instance.new("Frame")
+	actionRow.Name = "Actions"
+	actionRow.AnchorPoint = Vector2.new(0.5, 1)
+	actionRow.Position = UDim2.new(0.5, 0, 1, -(L.hintPx + L.actionGapPx))
+	actionRow.Size = UDim2.fromOffset(2 * L.actionWPx + L.actionGapPx, Theme.sizes.minTouchPx)
+	actionRow.BackgroundTransparency = 1
+	actionRow.ZIndex = L.actionZ
+	actionRow.Visible = false
+	actionRow.Parent = gui
+	for i, spec in { { "Equip Best", "equip" }, { "Summon Again", "again" } } do
+		local button = HubMenu.button(actionRow, spec[1], Style.colors.primary, L.actionWPx, Theme.sizes.minTouchPx)
+		button.Position = UDim2.fromOffset((i - 1) * (L.actionWPx + L.actionGapPx), 0)
+		button.ZIndex = L.actionZ
+		button.Activated:Connect(function()
+			action = spec[2]
+			taps += 1
+		end)
+	end
+
 	catcher = Instance.new("TextButton")
 	catcher.Name = "Catcher"
 	catcher.BackgroundTransparency = 1
@@ -221,6 +247,7 @@ local function resetEffects()
 		f.Visible = false
 	end
 	dim.BackgroundTransparency = 1
+	actionRow.Visible = false
 end
 
 local function clearCards()
@@ -278,8 +305,34 @@ local function burst(rarity, color, motion)
 	end
 end
 
+-- Legendary+: the 3D stage replaces the UI burst. The overlay hides under the flash and returns for the card.
+local function playStage(result)
+	if pulse then
+		pulse:Cancel()
+		pulse = nil
+	end
+	local finished = false
+	SummonStage.play(result, function()
+		finished = true
+	end, function()
+		resetEffects()
+		gui.Enabled = false
+	end)
+	local base = taps
+	while not finished do
+		task.wait()
+		if taps ~= base then
+			base = taps
+			SummonStage.skip()
+		end
+	end
+	gui.Enabled = true
+	dim.BackgroundTransparency = L.dimTransparency
+end
+
 -- Beats 1-3. A tap anywhere ends it early; the caller then shows the card.
-local function ceremony(rarity)
+local function ceremony(result)
+	local rarity = result.rarity
 	local color = rarityColor(rarity)
 	local base = taps
 	resetEffects()
@@ -293,8 +346,12 @@ local function ceremony(rarity)
 		pulse = TweenService:Create(orbScale, TweenInfo.new(L.orbPulseS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, -1, true), { Scale = L.orbPulse })
 		pulse:Play()
 		if not pause(TENSION_S[rarity], base) then
-			burst(rarity, color, not GuiService.ReducedMotionEnabled)
-			pause(L.burstS, base)
+			if rarity >= LEGENDARY and not GuiService.ReducedMotionEnabled then
+				playStage(result)
+			else
+				burst(rarity, color, not GuiService.ReducedMotionEnabled)
+				pause(L.burstS, base)
+			end
 		end
 	end
 	orb.Visible = false
@@ -401,7 +458,7 @@ end
 local function spotlight(result, animate)
 	clearCards()
 	if animate then
-		ceremony(result.rarity)
+		ceremony(result)
 	end
 	showSingle(result, animate)
 	waitTap()
@@ -414,6 +471,7 @@ local function showGrid(results, animate)
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
 	frame.Size = UDim2.fromScale(L.gridW, L.gridH)
+	frame.Position = UDim2.fromScale(0.5, L.gridY)
 	frame.BackgroundTransparency = 1
 	frame.Parent = holder
 	local grid = Instance.new("UIGridLayout")
@@ -441,7 +499,7 @@ local function showGrid(results, animate)
 end
 
 -- results: SummonResult list. skipAll: Skip Animations pass or reduced motion. skipBelow: lowest rarity that gets a ceremony.
--- Yields until the player has seen everything.
+-- Yields until the player has seen everything. Returns "equip" or "again" when a results-grid button ended it, else nil.
 function SummonReveal.play(results, skipAll, skipBelow)
 	if not gui then
 		build()
@@ -451,25 +509,28 @@ function SummonReveal.play(results, skipAll, skipBelow)
 	if #results == 1 then
 		spotlight(results[1], not skipAll and results[1].rarity >= skipBelow)
 	else
-		dim.BackgroundTransparency = L.dimTransparency
-		showGrid(results, not skipAll)
-		waitTap()
-		local spotted = false
+		-- One ceremony for the best pull, then the grid with its staggered flip-in.
+		local best = results[1]
 		for _, result in results do
-			if not skipAll and result.rarity >= math.max(EPIC, skipBelow) then
-				spotlight(result, true)
-				spotted = true
+			if result.rarity > best.rarity then
+				best = result
 			end
 		end
-		if spotted then
-			dim.BackgroundTransparency = L.dimTransparency
-			showGrid(results, false)
-			waitTap()
+		if not skipAll and best.rarity >= math.max(EPIC, skipBelow) then
+			clearCards()
+			ceremony(best)
 		end
+		dim.BackgroundTransparency = L.dimTransparency
+		showGrid(results, not skipAll)
+		actionRow.Visible = true
+		waitTap()
 	end
 	resetEffects()
 	clearCards()
 	gui.Enabled = false
+	local pressed = action
+	action = nil
+	return pressed
 end
 
 function SummonReveal.selfTest()
