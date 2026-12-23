@@ -65,6 +65,8 @@ Theme.sizes = {
 	refWidthPx = 705,
 	refHeightPx = 338,
 	panelTransparency = 0.08,
+	returnTickPx = 3, -- Safe-Return mark on the Spore bar
+	petRowHeightPx = 72, -- owned pet: name, up to two stats, reroll price
 }
 
 -- Summon panel and Hero Index layout and timing.
@@ -411,6 +413,20 @@ Theme.fx = {
 	dmgPopOutS = 0.1,
 	dmgFadeStartS = 0.35,
 	critFlashS = 0.12,
+	-- Damage text by server critTier: 0 none, 1 crit, 2 overcrit, 3 double overcrit and above.
+	critTierColors = {
+		Color3.fromHex("#FFFFFF"),
+		Color3.fromHex("#FFE14D"),
+		Color3.fromHex("#FF8C1A"),
+		Color3.fromHex("#FF3B30"),
+	},
+}
+
+-- HUD combo badge: shown from minShow kills, fading over the last fadeS of the server's combo window.
+Theme.combo = {
+	minShow = 5,
+	textPx = 20,
+	fadeS = 1,
 }
 
 -- Hero auras (HeroAura): pooled rigs; emitterCap and highlightCap are global across all auras.

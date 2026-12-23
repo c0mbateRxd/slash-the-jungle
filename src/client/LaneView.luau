@@ -750,7 +750,8 @@ local function predictSwing(frontIndex, serverNow, now, autoOn)
 		return
 	end
 	syncCombatParams(serverNow)
-	local dmg = Formulas.swingDamage(combatParams)
+	-- The server multiplies by the combo too; predict with the last pushed value.
+	local dmg = Formulas.swingDamage(combatParams) * Formulas.comboMult((clientState and clientState.combo) or 0)
 	local width = Formulas.cutWidth(combatParams.bladeL)
 
 	local maxCol = math.huge
@@ -781,7 +782,7 @@ local function predictSwing(frontIndex, serverNow, now, autoOn)
 			entry.tiltUntil = now + TILT_DURATION_S + hitStop
 			local pos = columnFxPos(idx)
 			Fx.burst(pos, zoneColor(Formulas.zoneAt(idx)), false)
-			Fx.damage(pos, dmg, false, combatParams.bladeL, idx)
+			Fx.damage(pos, dmg, 0, combatParams.bladeL, idx)
 			if newFrac <= 0 then
 				entry.dead = true
 				entry.predictedAt = serverNow
@@ -882,7 +883,7 @@ local function applyDeltaItem(delta, serverNow, now)
 			Fx.burst(pos, zoneColor(if idx > 0 then Formulas.zoneAt(idx) else -idx), true)
 		end
 		if delta.crit or idx < 0 then
-			Fx.damage(pos, dmg, delta.crit == true, combatParams.bladeL, idx)
+			Fx.damage(pos, dmg, delta.critTier or 0, combatParams.bladeL, idx)
 		end
 		if frac <= 0 and not wasDead then
 			Fx.orbs(pos)

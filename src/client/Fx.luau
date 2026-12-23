@@ -67,6 +67,10 @@ local function damageTextPx(bladeL, isCrit)
 	return math.floor(fx.dmgTextPx * scale * (if isCrit then fx.critDmgScale else 1) + 0.5)
 end
 
+local function critColor(tier)
+	return fx.critTierColors[math.min(tier, #fx.critTierColors - 1) + 1]
+end
+
 local function findNumber(list, key)
 	for i, n in list do
 		if n.key == key then
@@ -194,7 +198,7 @@ local function createNumber()
 	label.Parent = gui
 	local scale = Instance.new("UIScale")
 	scale.Parent = label
-	return { part = part, gui = gui, label = label, scale = scale, pos = Vector3.zero, age = 0, isCrit = false }
+	return { part = part, gui = gui, label = label, scale = scale, pos = Vector3.zero, age = 0, tier = 0 }
 end
 
 local function parkNumber(item)
@@ -288,12 +292,12 @@ local function updateNumbers(dt)
 		else
 			n.pos += Vector3.new(0, fx.dmgFloatStudsS * dt, 0)
 			n.part.CFrame = CFrame.new(n.pos)
-			n.scale.Scale = popScale(n.age, if n.isCrit then fx.critPopPeak else fx.dmgPopPeak)
+			n.scale.Scale = popScale(n.age, if n.tier > 0 then fx.critPopPeak else fx.dmgPopPeak)
 			local fade = math.clamp((n.age - fx.dmgFadeStartS) / (fx.dmgLifeS - fx.dmgFadeStartS), 0, 1)
 			n.label.TextTransparency = fade
 			n.label.TextStrokeTransparency = fade
-			if n.isCrit then
-				n.label.TextColor3 = Theme.colors.text:Lerp(Theme.colors.coins, math.min(1, n.age / fx.critFlashS))
+			if n.tier > 0 then
+				n.label.TextColor3 = Theme.colors.text:Lerp(critColor(n.tier), math.min(1, n.age / fx.critFlashS))
 			end
 		end
 	end
@@ -507,10 +511,11 @@ function Fx.burst(position, color, isCrit)
 end
 
 -- key names the column: a server crit takes over the number predicted for it instead of adding a second one.
-function Fx.damage(position, amount, isCrit, bladeL, key)
+function Fx.damage(position, amount, critTier, bladeL, key)
 	if not folder or setting("dmgNumbers") == false then
 		return
 	end
+	local isCrit = critTier > 0
 	local i, n = nil, nil
 	if isCrit then
 		i, n = findNumber(activeNumbers, key)
@@ -528,10 +533,10 @@ function Fx.damage(position, amount, isCrit, bladeL, key)
 	n.age = 0
 	n.label.Text = Format.short(amount)
 	n.label.TextSize = damageTextPx(bladeL, isCrit)
-	n.label.TextColor3 = Theme.colors.text -- crits flash white, then turn gold in update
+	n.label.TextColor3 = critColor(0) -- crits flash white, then turn their tier colour in update
 	n.label.TextTransparency = 0
 	n.label.TextStrokeTransparency = 0
-	n.isCrit = isCrit == true
+	n.tier = critTier
 	n.scale.Scale = fx.dmgPopFrom
 	n.part.CFrame = CFrame.new(position)
 	n.gui.Enabled = true
@@ -624,6 +629,8 @@ function Fx.selfTest()
 	assert(damageTextPx(0, false) == 18, "Fx.selfTest: base damage text size")
 	assert(damageTextPx(40, false) == 25, "Fx.selfTest: blade scale caps at +40%")
 	assert(damageTextPx(0, true) == 24, "Fx.selfTest: crit scale")
+	assert(critColor(0) == fx.critTierColors[1] and critColor(3) == fx.critTierColors[4], "Fx.selfTest: tier colours")
+	assert(critColor(5) == critColor(3), "Fx.selfTest: high tiers stay red")
 	local numbers = { { key = 3 }, { key = 7 } }
 	assert(findNumber(numbers, 7) == 2 and findNumber(numbers, 9) == nil, "Fx.selfTest: crit finds its column")
 	assert(popScale(0, 1.3) == fx.dmgPopFrom and popScale(fx.dmgPopInS, 1.3) == 1.3, "Fx.selfTest: damage pop peak")

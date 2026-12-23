@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -17,6 +18,7 @@ local Input = require(Client:WaitForChild("Input"))
 local Theme = require(Client:WaitForChild("Theme"))
 local Style = require(Client:WaitForChild("Style"))
 local Audio = require(Client:WaitForChild("Audio"))
+local PetsView = require(Client:WaitForChild("Features"):WaitForChild("PetsView"))
 
 local CARD_KEYS = { "blade", "lungs", "speed" }
 local CARD_TIE_ORDER = { blade = 1, lungs = 2, speed = 3 }
@@ -46,6 +48,11 @@ local gemLabel = nil
 local bagLabel = nil
 local sporeFill = nil
 local sporeLabel = nil
+local returnTick = nil
+local returnDepth, returnCost = 0, 0
+local petSporeCap = 0
+local comboLabel = nil
+local comboTween = nil
 local recallButton = nil
 local upgradesToggle = nil
 local upgradesPanel = nil
@@ -99,7 +106,36 @@ local function getSporeCap(state)
 	local lungs = if upgrades and type(upgrades.lungs) == "number" then upgrades.lungs else 0
 	local passes = state.Passes
 	local sporeMult = if passes and passes.deep_lungs then Economy.passes.deep_lungs.spore_mult else 1
-	return Formulas.sporeCap(lungs, sporeMult)
+	return Formulas.sporeCap(lungs, sporeMult * (1 + petSporeCap))
+end
+
+-- Share of the Spore bar the walk home costs from depthM; 1 means the bar cannot cover it.
+local function returnFrac(depthM, cap)
+	local metres = math.ceil(depthM)
+	if metres ~= returnDepth then -- the sum is O(depth): redo it only on a new metre
+		returnDepth = metres
+		returnCost = Formulas.returnSporeCost(metres, nil, Economy.walk_mps)
+	end
+	return if cap > 0 then math.clamp(returnCost / cap, 0, 1) else 0
+end
+
+local function showCombo(combo)
+	if comboTween then
+		comboTween:Cancel()
+		comboTween = nil
+	end
+	comboLabel.Visible = combo >= Theme.combo.minShow
+	if not comboLabel.Visible then
+		return
+	end
+	comboLabel.Text = ("x%d COMBO"):format(combo)
+	comboLabel.TextTransparency = 0
+	comboLabel.TextStrokeTransparency = 0
+	-- Every push with a combo is a kill, so the window restarts here.
+	local fadeS = Theme.combo.fadeS
+	local info = TweenInfo.new(fadeS, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, Economy.math.combo_decay_s - fadeS)
+	comboTween = TweenService:Create(comboLabel, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
+	comboTween:Play()
 end
 
 -- Returns sorted upgrade card descriptors: cheapest affordable on top (ties: Blade, Lungs, Speed), maxed Speed at bottom.
@@ -151,6 +187,7 @@ local function layoutUpgradesPanel()
 	local panelTop = Theme.sizes.paddingPx + topBarHeight + Theme.sizes.paddingPx
 	local panelHeight = math.max(Theme.sizes.minTouchPx * 2, guiHeight - panelTop - Theme.sizes.paddingPx)
 
+	comboLabel.Position = UDim2.new(0.5, 0, 0, panelTop)
 	upgradesPanel.Position = UDim2.new(1, Theme.sizes.upgradesOffsetX, 0, panelTop)
 	upgradesPanel.Size = UDim2.fromOffset(Theme.sizes.upgradesWidthPx, panelHeight)
 end
@@ -221,6 +258,12 @@ local function refreshUi(inLane)
 		Format.short(math.ceil(spore)),
 		Format.short(math.ceil(cap))
 	)
+
+	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	returnTick.Visible = inLane and root ~= nil
+	if returnTick.Visible then
+		returnTick.Position = UDim2.fromScale(returnFrac(root.Position.X / Economy.units.studs_per_m, cap), 0)
+	end
 
 	recallButton.Visible = inLane and cap > 0 and spore < cap * Economy.recall.red_spore_frac
 
@@ -424,6 +467,21 @@ local function buildUi()
 	sporeLabel.ZIndex = 2
 	sporeLabel.Parent = sporeTrack
 
+	returnTick = Instance.new("Frame")
+	returnTick.Name = "ReturnTick"
+	returnTick.AnchorPoint = Vector2.new(0.5, 0)
+	returnTick.Size = UDim2.new(0, Theme.sizes.returnTickPx, 1, 0)
+	returnTick.BackgroundColor3 = Theme.colors.text
+	returnTick.BorderSizePixel = 0
+	returnTick.Visible = false
+	returnTick.Parent = sporeTrack
+
+	comboLabel = makeLabel(gui, "ComboBadge", "", Theme.fonts.title, Theme.combo.textPx, Theme.colors.coins)
+	comboLabel.AutoLocalize = false -- combo count
+	comboLabel.AnchorPoint = Vector2.new(0.5, 0)
+	comboLabel.TextStrokeColor3 = Theme.colors.stroke
+	comboLabel.Visible = false
+
 	-- Recall touch button (only visible when Spore < 30% in the lane)
 	local feePct = math.floor(Economy.recall.tap_fee * 100)
 	recallButton = makeButton(
@@ -626,6 +684,7 @@ function Hud.start()
 	end
 
 	local initial = ClientState.get()
+	petSporeCap = PetsView.buffs(initial).sporeCap
 	lastCoins = if type(initial.Coins) == "number" then initial.Coins else 0
 	lastBag = if type(initial.bag) == "number" then initial.bag else 0
 	lastInLane = isPlayerInLane()
@@ -644,6 +703,12 @@ function Hud.start()
 
 		lastCoins = newCoins
 		lastBag = newBag
+		if patch.Pets or patch.EquippedPets then
+			petSporeCap = PetsView.buffs(state).sporeCap
+		end
+		if patch.combo then
+			showCombo(patch.combo)
+		end
 		refreshUi(isPlayerInLane())
 	end)
 
@@ -660,6 +725,8 @@ end
 
 function Hud.selfTest()
 	Style.selfTest()
+	PetsView.selfTest()
+	assert(returnFrac(1, 25) < returnFrac(50, 25) and returnFrac(1e3, 25) == 1, "Hud.selfTest: return tick grows with depth, capped")
 
 	-- Cheapest affordable on top; ties broken Blade, Lungs, Speed.
 	local sorted1 = Hud.sortCards({

@@ -42,7 +42,19 @@ local LAYOUT = {
 	cameraFov = 40,
 	cameraTilt = Vector3.new(0.6, 0.35, 1), -- direction from the model centre to the camera
 }
-local KIND_TEXT = { amber = "Amber", luck = "Luck", spore = "Spore", damage = "Damage" }
+local KIND_TEXT = { amber = "Amber", luck = "Luck", spore = "Spore", damage = "Damage", swing = "Swing speed" }
+-- Formulas.petBuffs buckets in display order.
+local STATS = {
+	{ "dmg", "damage" },
+	{ "amber", "Amber" },
+	{ "bossMult", "boss damage" },
+	{ "armorPen", "armor pierce" },
+	{ "sporeCap", "Spore cap" },
+	{ "hazardResist", "hazard resist" },
+	{ "luck", "luck" },
+	{ "swingSpeed", "swing speed" },
+	{ "critChance", "crit chance" },
+}
 
 local PetsView = {}
 
@@ -135,9 +147,44 @@ local function follow(dt, now)
 	end
 end
 
-local function buffText(entry)
+local function formulaPet(entry)
 	local item = PetConfig.items[entry.petId]
-	return ("%s [%s] +%s%% %s"):format(item.name, Economy.pets.tiers[entry.tier], entry.pct, KIND_TEXT[item.kind])
+	return item and { archetype = item.archetype, rarity = entry.tier, stars = entry.stars, shiny = entry.shiny }
+end
+
+-- Client copy of server Pets.buffs: the stacked effect of the equipped pets.
+function PetsView.buffs(state)
+	local pets = {}
+	for _, entry in state.Pets or {} do
+		if table.find(state.EquippedPets or {}, entry.uid) then
+			table.insert(pets, formulaPet(entry))
+		end
+	end
+	return Formulas.petBuffs(pets)
+end
+
+-- What this one pet gives when equipped alone.
+local function statText(entry)
+	local buffs = Formulas.petBuffs({ formulaPet(entry) })
+	buffs.bossMult -= 1
+	local lines = {}
+	for _, stat in STATS do
+		local key, name = stat[1], stat[2]
+		local value = buffs[key]
+		if value > 1e-9 then
+			local isFlat = key == "armorPen"
+			local shown = math.floor(value * (if isFlat then 10 else 1000) + 0.5) / 10
+			table.insert(lines, ("+%s%s %s"):format(shown, if isFlat then "" else "%", name))
+		end
+	end
+	return table.concat(lines, "\n")
+end
+
+function PetsView.selfTest()
+	local state = { Pets = { { uid = 1, petId = "tiger", tier = 1 }, { uid = 2, petId = "panda", tier = 1 } }, EquippedPets = { 1 } }
+	local buffs = PetsView.buffs(state)
+	assert(buffs.dmg > 0 and buffs.sporeCap == 0, "PetsView.selfTest: only equipped pets count")
+	assert(statText(state.Pets[1]):find("damage") and statText(state.Pets[2]):find("Spore cap"), "PetsView.selfTest: stat text")
 end
 
 local function oddsText()
@@ -145,11 +192,7 @@ local function oddsText()
 	for i, chance in PetConfig.tierOdds(1) do
 		parts[i] = ("%s %s%%"):format(Economy.pets.tiers[i], math.floor(chance * 1000 + 0.5) / 10)
 	end
-	local ranges = {}
-	for i, range in Economy.pets.roll.ranges do
-		ranges[i] = ("%s %d-%d%%"):format(Economy.pets.tiers[i], range[1], range[2])
-	end
-	return "Tier odds: " .. table.concat(parts, "  ") .. "\nBuff by tier: " .. table.concat(ranges, "  ") .. "\nLuck raises A, S and SS odds."
+	return "Tier odds: " .. table.concat(parts, "  ") .. "\nHigher tiers give bigger buffs.\nLuck raises A, S and SS odds."
 end
 
 -- One ViewportFrame per row: the model is cloned once into it and framed by the camera.
@@ -256,7 +299,9 @@ local function render()
 	for _, entry in owned do
 		local isOut = table.find(equipped, entry.uid) ~= nil
 		local cost = Formulas.round3(Economy.pets.reroll_amber * Economy.pets.reroll_growth ^ entry.rerolls)
-		local frame = row(nextOrder(), ("%s\nReroll: %s %s"):format(buffText(entry), Format.short(cost), Strings.coins), nil, entry.petId, entry.tier)
+		local text = ("%s\n%s\nReroll: %s %s"):format(PetConfig.items[entry.petId].name, statText(entry), Format.short(cost), Strings.coins)
+		local frame = row(nextOrder(), text, nil, entry.petId, entry.tier)
+		frame.Size = UDim2.new(1, 0, 0, Theme.sizes.petRowHeightPx)
 		addButton(frame, 1, if isOut then "Put away" else "Equip", Style.colors.primary, isOut or #equipped < Economy.pets.max_equipped, function()
 			Audio.play("pet_equip")
 			Remotes.get("EquipPet"):FireServer(entry.uid, not isOut)
