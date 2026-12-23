@@ -17,6 +17,7 @@ local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"
 local Telemetry = require(Server:WaitForChild("Telemetry"))
 local Lane = require(Server:WaitForChild("Lane"))
 local LiveOps = require(Server:WaitForChild("LiveOps"))
+local Pets = require(script.Parent:WaitForChild("Pets"))
 
 -- Step ids from GDD 06 (names in Telemetry); steps 1-6 belong to Ftue.luau.
 local FTUE_STEP = { first_upgrade = 6, epic_granted = 7, second_summon = 8 }
@@ -130,7 +131,8 @@ function Summon.addHero(profile, heroId, shiny, replaceWeakest)
 	return result, entry.uid
 end
 
-local function luckMods(player, data)
+local function luckMods(player, profile)
+	local data = profile.Data
 	local now = workspace:GetServerTimeNow()
 	local potionAdd = 0
 	if data.Potions.luck100 > now then
@@ -140,12 +142,17 @@ local function luckMods(player, data)
 	end
 	return {
 		rebirths = data.Rebirths,
-		potionAdd = potionAdd,
+		potionAdd = potionAdd + Pets.buffs(profile).luck,
 		serverAdd = LiveOps.serverLuckAdd(),
 		eventAdd = LiveOps.current().luckAdd,
 		lucky = data.Passes.lucky,
 		vip = data.Passes.vip and not PlayerData.isRestricted(player),
 	}
+end
+
+-- Final luck for rolls outside summons (pets use it on their tier odds).
+function Summon.luck(player, profile)
+	return SummonOdds.finalLuck(luckMods(player, profile))
 end
 
 -- shortcut: "1 in 1M or rarer" is only a Shiny of the top rarity in V1 (GDD 03); add a Config
@@ -199,7 +206,7 @@ end
 
 local function roll(player, profile, source)
 	local data = profile.Data
-	local rarity, pity = SummonOdds.roll(rng, SummonOdds.finalLuck(luckMods(player, data)), data.Pity)
+	local rarity, pity = SummonOdds.roll(rng, SummonOdds.finalLuck(luckMods(player, profile)), data.Pity)
 	data.Pity = pity
 	local shiny = SummonOdds.rollShiny(rng, LiveOps.current().shinyMult)
 	local result = Summon.addHero(profile, SummonOdds.rollHero(rng, rarity), shiny, false)

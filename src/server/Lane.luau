@@ -14,6 +14,7 @@ local Server = script.Parent
 local Telemetry = require(Server:WaitForChild("Telemetry"))
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local LiveOps = require(Server:WaitForChild("LiveOps"))
+local Pets = require(Server:WaitForChild("Features"):WaitForChild("Pets"))
 
 local PLAYERS_GROUP = "Players"
 
@@ -377,7 +378,7 @@ end
 local function getSporeCap(profile)
 	local lungs = profile.Data.Upgrades.lungs or 0
 	local sporeMult = if profile.Data.Passes.deep_lungs then Economy.passes.deep_lungs.spore_mult else 1
-	return Formulas.sporeCap(lungs, sporeMult)
+	return Formulas.sporeCap(lungs, sporeMult * (1 + Pets.buffs(profile).spore))
 end
 
 local function getSquadHeroes(profile)
@@ -1067,6 +1068,7 @@ function Lane.computeSwingDamage(player)
 		squad = getSquadHeroes(profile),
 		rebirths = profile.Data.Rebirths or 0,
 		fieldMult = 1,
+		petDamage = Pets.buffs(profile).damage,
 	})
 end
 
@@ -1162,7 +1164,7 @@ function Lane.damageColumns(player, firstCol, lastCol, dmg, isCrit)
 		return
 	end
 	local now = getNow()
-	local yieldMult = LiveOps.current().yieldMult
+	local yieldMult = LiveOps.current().yieldMult * (1 + Pets.buffs(profile).amber)
 	local restrictedVip = profile.Data.Passes.vip == true and PlayerData.isRestricted(player)
 	local coins2x = profile.Data.Passes.coins2x == true
 	local rebirths = profile.Data.Rebirths or 0
@@ -1292,8 +1294,9 @@ function Lane.onCutBatch(player, frontIndices)
 		squad = getSquadHeroes(profile),
 		rebirths = profile.Data.Rebirths or 0,
 		fieldMult = 1,
+		petDamage = Pets.buffs(profile).damage,
 	})
-	local yieldMult = LiveOps.current().yieldMult
+	local yieldMult = LiveOps.current().yieldMult * (1 + Pets.buffs(profile).amber)
 	local restrictedVip = profile.Data.Passes.vip == true and PlayerData.isRestricted(player)
 	local coins2x = profile.Data.Passes.coins2x == true
 	local rebirths = profile.Data.Rebirths or 0

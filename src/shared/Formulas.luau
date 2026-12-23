@@ -89,6 +89,7 @@ function Formulas.swingDamage(s)
 		* (1 + squadSum)
 		* (1 + Economy.rebirth_add * (s.rebirths or 0))
 		* (s.fieldMult or 1)
+		* (1 + (s.petDamage or 0))
 end
 
 function Formulas.swingsPerSec(speedL)

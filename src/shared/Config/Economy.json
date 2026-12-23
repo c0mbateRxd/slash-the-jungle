@@ -37,6 +37,22 @@
  "gems_boss_repeat": 25,
  "gems_first_bank": 50,
  "summon_cost": 50,
+ "pets": {
+  "max_equipped": 2,
+  "max_owned": 30,
+  "buy_per_s": 2,
+  "equip_per_s": 5,
+  "reroll_per_s": 3,
+  "reroll_amber": 500,
+  "reroll_growth": 1.5,
+  "luck_from_tier": 3,
+  "tiers": ["C", "B", "A", "S", "SS"],
+  "roll": {
+   "weights": [50, 30, 14, 5, 1],
+   "ranges": [[2, 5], [5, 10], [10, 18], [18, 30], [30, 50]]
+  },
+  "cost": { "fox": 100, "cat": 150, "panda": 200, "tiger": 300 }
+ },
  "odds": [
   [
    "Rare",
