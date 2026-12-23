@@ -357,6 +357,49 @@ Theme.fx = {
 	critFlashS = 0.12,
 }
 
+-- Hero auras (HeroAura): pooled rigs; emitterCap and highlightCap are global across all auras.
+local function vAlpha(mid)
+	return NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, mid), NumberSequenceKeypoint.new(1, 1) })
+end
+local EmitterShape = Enum.ParticleEmitterShape
+local EmitterStyle = Enum.ParticleEmitterShapeStyle
+local Orientation = Enum.ParticleOrientation
+Theme.aura = {
+	poolSize = 10, -- rigs; the emitter cap is the tighter limit
+	emitterCap = 16,
+	highlightCap = 12,
+	otherRangeStuds = 60, -- other players' auras show only this close to the camera
+	refreshS = 0.25,
+	rigSizeStuds = Vector3.new(3.5, 4.5, 3.5), -- emitter shapes scale with this part
+	charDropStuds = 3, -- HumanoidRootPart centre to the feet
+	beamTopStuds = 2.4, -- HumanoidRootPart centre to the beams' top end
+	lightEmission = 1,
+	vAlpha = vAlpha(0.35),
+	-- Rate x Lifetime = particles alive: motes 8, ring 6, streaks 6.
+	body = {
+		rate = 5, life = NumberRange.new(1.2, 1.8), speed = NumberRange.new(1.5, 2.5), spread = Vector2.new(15, 15),
+		size = NumberSequence.new(0.25, 0.1), shape = EmitterShape.Cylinder, shapeStyle = EmitterStyle.Volume,
+		orientation = Orientation.FacingCamera,
+	},
+	ring = {
+		rate = 12, life = NumberRange.new(0.5), speed = NumberRange.new(0.01), spread = Vector2.zero,
+		size = NumberSequence.new(0.4, 0.2), shape = EmitterShape.Disc, shapeStyle = EmitterStyle.Surface,
+		orientation = Orientation.VelocityPerpendicular,
+	},
+	streak = {
+		rate = 4, life = NumberRange.new(1, 1.5), speed = NumberRange.new(3, 5), spread = Vector2.new(5, 5),
+		size = NumberSequence.new(0.35, 0.1), shape = EmitterShape.Disc, shapeStyle = EmitterStyle.Volume,
+		orientation = Orientation.FacingCameraWorldUp,
+	},
+	beam = { width = 0.3, curveStuds = 1.6, segments = 12, spinRadPerS = 2, alpha = vAlpha(0.4) },
+	highlight = { fillAlphaMin = 0.8, fillAlphaMax = 0.93, outlineAlpha = 0.6, pulseHz = 0.6 },
+	tiers = {
+		motes = { emitters = { "body" } },
+		ring = { emitters = { "ring", "streak" } },
+		layered = { emitters = { "body", "ring" }, beams = true, highlight = true },
+	},
+}
+
 -- Vine clumps, sliced-off tops and the swing sweep; read by LaneView.
 Theme.vines = {
 	maxPooledParts = 200, -- clumps + stubble + debris + sweep
