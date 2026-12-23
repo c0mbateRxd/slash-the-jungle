@@ -21,6 +21,7 @@ local LAYOUT = {
 	nameLines = 2,
 	ultimateLines = 2,
 	silhouette = "#0C1710", -- unowned heroes: same model, one flat colour
+	modelWaitS = 5, -- how long to wait for the server-built HeroModels before the part rig takes over
 }
 -- Camera for hero previews: 3/4 view from the front (-Z), a little above, framing the whole body.
 local VIEW = { yawDeg = 35, pitchRatio = 0.15, distanceRatio = 0.95 }
@@ -68,18 +69,23 @@ local function markSeen()
 end
 
 -- Joints only resolve inside Workspace, so write each part's world CFrame by hand.
+-- Accessory welds are Part0 = handle, Part1 = body part: the handle is the child there.
 local function place(model)
-	local joints = {}
+	local links = {} -- [child part] = { parent, offset from parent }
 	for _, joint in model:GetDescendants() do
 		if joint:IsA("JointInstance") then
-			joints[joint.Part1] = joint
+			if joint:IsA("Weld") and joint.Part0.Parent:IsA("Accessory") then
+				links[joint.Part0] = { joint.Part1, joint.C1 * joint.C0:Inverse() }
+			else
+				links[joint.Part1] = { joint.Part0, joint.C0 * joint.C1:Inverse() }
+			end
 		end
 	end
 	local worlds = { [model.PrimaryPart] = model.PrimaryPart.CFrame }
 	local function world(part)
 		if not worlds[part] then
-			local joint = joints[part]
-			worlds[part] = world(joint.Part0) * joint.C0 * joint.C1:Inverse()
+			local link = links[part]
+			worlds[part] = world(link[1]) * link[2]
 		end
 		return worlds[part]
 	end
@@ -91,25 +97,52 @@ local function place(model)
 	end
 end
 
-local function buildView(heroId, silhouette)
-	local rig = HeroRig.build(heroId)
-	if silhouette then
-		for _, part in rig.model:GetDescendants() do
-			if part:IsA("BasePart") then
-				part.Color = Color3.fromHex(LAYOUT.silhouette)
-				part.Material = Enum.Material.SmoothPlastic
-			end
-		end
-		rig.shadow.Transparency = 1
-		rig.rim.Transparency = 1
+-- The server-built hero model (HeroMorph's avatar); the part rig only when it never arrives.
+local modelsMissing = false
+local function heroModel(heroId)
+	local models = not modelsMissing and ReplicatedStorage:WaitForChild("HeroModels", LAYOUT.modelWaitS)
+	local template = models and models:WaitForChild(heroId, LAYOUT.modelWaitS)
+	if template then
+		return template:Clone()
 	end
-	place(rig.model)
+	modelsMissing = true
+	local rig = HeroRig.build(heroId)
+	return rig.model, rig
+end
+
+-- All parts one flat colour, no clothing, face or textures.
+local function silhouetteOf(model)
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.Color = Color3.fromHex(LAYOUT.silhouette)
+			item.Material = Enum.Material.SmoothPlastic
+			if item:IsA("MeshPart") then
+				item.TextureID = ""
+			end
+		elseif item:IsA("SpecialMesh") then
+			item.TextureId = ""
+		elseif item:IsA("Clothing") or item:IsA("ShirtGraphic") or item:IsA("BodyColors") or item:IsA("Decal") or item:IsA("SurfaceAppearance") then
+			item:Destroy()
+		end
+	end
+end
+
+local function buildView(heroId, silhouette)
+	local model, rig = heroModel(heroId)
+	if silhouette then
+		silhouetteOf(model)
+		if rig then
+			rig.shadow.Transparency = 1
+			rig.rim.Transparency = 1
+		end
+	end
+	place(model)
 
 	local view = Instance.new("ViewportFrame")
 	view.BackgroundTransparency = 1
 	view.Size = UDim2.fromScale(1, 1)
-	rig.model.Parent = view
-	local center, size = rig.model:GetBoundingBox()
+	model.Parent = view
+	local center, size = model:GetBoundingBox()
 	local yaw = math.rad(VIEW.yawDeg)
 	local direction = Vector3.new(math.sin(yaw), VIEW.pitchRatio, -math.cos(yaw)).Unit
 	local camera = Instance.new("Camera")

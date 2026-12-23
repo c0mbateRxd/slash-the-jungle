@@ -20,6 +20,8 @@ local LiveOps = require(Server:WaitForChild("LiveOps"))
 
 -- Step ids from GDD 06 (names in Telemetry); steps 1-6 belong to Ftue.luau.
 local FTUE_STEP = { first_upgrade = 6, epic_granted = 7, second_summon = 8 }
+-- shortcut: a hero id here, not in Economy.json (not in this task's files); move it there with the other *_id keys.
+local STARTER_HERO_ID = "kenta_windstep"
 local SECONDS_PER_HOUR = 60 * 60
 
 local VALID_CURRENCIES = { gems = "Gems", crystals = "Crystals" }
@@ -357,11 +359,10 @@ function Summon.markHeroSeen(player, heroIds)
 	PlayerData.pushState(player, { SeenHeroes = seen })
 end
 
--- Grants the scripted Epic as squad lead.
-local function grantFtueEpic(profile)
+-- Grants a hero and makes it squad lead.
+local function grantAsLead(profile, heroId)
 	local data = profile.Data
-	data.FtueEpicGranted = true
-	local _, uid = Summon.addHero(profile, Economy.ftue_epic_id, false, false)
+	local _, uid = Summon.addHero(profile, heroId, false, false)
 	if not uid then
 		return
 	end
@@ -373,6 +374,22 @@ local function grantFtueEpic(profile)
 	while #data.Squad > squadSize(data) do
 		table.remove(data.Squad)
 	end
+end
+
+-- Grants the scripted Epic as squad lead.
+local function grantFtueEpic(profile)
+	profile.Data.FtueEpicGranted = true
+	grantAsLead(profile, Economy.ftue_epic_id)
+end
+
+-- A profile with no heroes gets one Rare as lead, so the player always has a hero to morph into.
+function Summon.grantStarter(player)
+	local profile = activeProfile(player)
+	if not profile or #profile.Data.Heroes > 0 then
+		return
+	end
+	grantAsLead(profile, STARTER_HERO_ID)
+	pushHeroes(player, profile.Data)
 end
 
 -- The Epic's reveal waits for the first bank, and plays in the hub only.
@@ -405,6 +422,7 @@ local function onLoaded(player)
 	if not profile then
 		return
 	end
+	Summon.grantStarter(player)
 	syncFtue(player)
 	-- Bootstrap connected first, so InitState is already on its way.
 	revealFtueEpic(player)
