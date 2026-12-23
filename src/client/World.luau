@@ -137,6 +137,8 @@ local World = {}
 local builtFolder = nil
 local partCount = 0
 local skirtCount = 0
+local decorCount = 0
+local islandParts = {} -- { part, island, offset, rotation, key, index }
 local treeTemplates, bushTemplates = {}, {}
 
 -- Sourced meshes saved in the place (not Rojo); either list stays empty without them and the part art is used.
@@ -454,7 +456,7 @@ local function buildFloorDetail(parent, startX, endX, rng)
 			if not inKeepOut(fx, 0.5) then
 				local z = if i == 1 then between(rng, { -7.5, -2.5 }) else between(rng, { 2.5, 6 })
 				local color = tone("flowers", fx, rng:NextInteger(1, 3))
-				ball(chunk, "Flower", 0.55, Vector3.new(fx, 0.1, z), color, Enum.Material.Grass)
+				dome(chunk, "Flower", Theme.world.flowerSize, Vector3.new(fx, 0.12, z), color, Enum.Material.Grass)
 			end
 		end
 		x0 += width
@@ -695,11 +697,12 @@ local function buildLayers(parent, startX, endX, factor, rng, skirtRng)
 		end
 	end)
 
-	-- Balls sunk into the meadow read as rounded hills.
+	-- Wide ellipsoids sunk into the meadow read as rolling hills.
 	along(startX, endX, hill.step * factor, rng, function(x)
 		local d = between(rng, hill.diameter)
 		local pos = Vector3.new(x, between(rng, hill.top) - d * 0.5, between(rng, hill.z))
-		ball(parent, "Hill", d, pos, hazed(tone("hill", x), x, Theme.world.hillBlend), Enum.Material.Grass)
+		local size = Vector3.new(d * Theme.world.hillWidth, d, d)
+		dome(parent, "Hill", size, pos, hazed(tone("hill", x), x, Theme.world.hillBlend), Enum.Material.Grass)
 	end)
 
 	-- Half-buried ellipsoids read as round-top mountains; alternate depths and shades so faces never coincide.
@@ -821,6 +824,167 @@ local function buildRuin(parent, x, rng, skirtRng)
 	makePart(parent, "RuinBlock", Vector3.new(r.diameter * 2, r.diameter, r.diameter), fallen, stone, slate)
 end
 
+-- Lantern box centred on (cx, cy, z): four frame bars and a warm core, which is returned.
+local function buildLantern(parent, cx, cy, z)
+	local h = LOOK.hub
+	local l = h.lantern
+	local dark = h.door
+	local wood = Enum.Material.Wood
+	local bar = l.bar
+	local rail = Vector3.new(l.width, bar, l.depth)
+	local stile = Vector3.new(bar, l.height - bar * 2, l.depth)
+	local railY = (l.height - bar) * 0.5
+	local sideX = (l.width - bar) * 0.5
+	makePart(parent, "LanternFrame", rail, CFrame.new(cx, cy + railY, z), dark, wood)
+	makePart(parent, "LanternFrame", rail, CFrame.new(cx, cy - railY, z), dark, wood)
+	makePart(parent, "LanternFrame", stile, CFrame.new(cx - sideX, cy, z), dark, wood)
+	makePart(parent, "LanternFrame", stile, CFrame.new(cx + sideX, cy, z), dark, wood)
+	return makePart(
+		parent,
+		"LanternCore",
+		Vector3.new(l.width - (bar + l.coreInset) * 2, l.height - (bar + l.coreInset) * 2, l.depth * l.coreDepthRatio),
+		CFrame.new(cx, cy, z),
+		h.lightColor,
+		Enum.Material.SmoothPlastic
+	)
+end
+
+local function buildCrate(parent, x, baseY, z, size)
+	local c = Theme.world.hubDecor.crate
+	local trunk = Color3.fromHex(Zones.hub.scenery.trunk)
+	local body = CFrame.new(x, baseY + size * 0.5, z)
+	local planks = Enum.Material.WoodPlanks
+	makePart(parent, "Crate", Vector3.one * size, body, trunk:Lerp(Color3.new(1, 1, 1), 0.25), planks)
+	local lid = Vector3.new(size + c.lid, c.lid, size + c.lid)
+	makePart(parent, "CrateLid", lid, body + Vector3.new(0, size * 0.5, 0), trunk, Enum.Material.Wood)
+	local brace = Vector3.new(size * 1.25, c.brace, c.brace)
+	local front = body * CFrame.new(0, 0, size * 0.5) * CFrame.Angles(0, 0, math.pi / 4)
+	makePart(parent, "CrateBrace", brace, front, trunk, Enum.Material.Wood)
+end
+
+local DECOR = {
+	crate = function(parent, x, baseY, z)
+		buildCrate(parent, x, baseY, z, Theme.world.hubDecor.crate.size)
+	end,
+	crateStack = function(parent, x, baseY, z)
+		local c = Theme.world.hubDecor.crate
+		buildCrate(parent, x, baseY, z, c.size)
+		buildCrate(parent, x + c.size * 0.15, baseY + c.size + c.lid * 0.4, z, c.size * c.topScale)
+	end,
+	lantern = function(parent, x, baseY, z)
+		buildLantern(parent, x, baseY + LOOK.hub.lantern.height * 0.5, z)
+	end,
+	pot = function(parent, x, baseY, z, rng)
+		local p = Theme.world.hubDecor.pot
+		local scenery = Zones.hub.scenery
+		pole(parent, "FlowerPot", p.height, p.diameter, x, baseY, z, p.color, Enum.Material.Slate)
+		local rimY = baseY + p.height - p.rim * 0.5
+		pole(parent, "FlowerPotRim", p.rim, p.diameter + p.rim, x, rimY, z, p.color, Enum.Material.Brick)
+		local y = baseY + p.height + p.leaves * 0.3
+		local leaves = Color3.fromHex(scenery.leaves[rng:NextInteger(1, #scenery.leaves)])
+		ball(parent, "PotLeaves", p.leaves, Vector3.new(x, y, z), leaves, Enum.Material.Grass)
+		for i = 1, 3 do
+			local pos = Vector3.new(x + (i - 2) * p.flower, y + p.leaves * (if i == 2 then 0.55 else 0.35), z + 0.35)
+			local color = Color3.fromHex(scenery.flowers[i])
+			dome(parent, "PotFlower", Vector3.new(p.flower, p.flower * 0.6, p.flower), pos, color, Enum.Material.Grass)
+		end
+	end,
+	signpost = function(parent, x, baseY, z)
+		local s = Theme.world.hubDecor.signpost
+		local trunk = Color3.fromHex(Zones.hub.scenery.trunk)
+		local light = trunk:Lerp(Color3.new(1, 1, 1), 0.3)
+		pole(parent, "Signpost", s.height, s.diameter, x, baseY, z, trunk, Enum.Material.Wood)
+		for i, armY in s.armY do
+			local side = if i == 1 then 1 else -1
+			local at = Vector3.new(x + side * s.board.X * 0.35, baseY + armY, z + s.diameter * 0.5)
+			makePart(parent, "SignArm", s.board, CFrame.new(at), light, Enum.Material.WoodPlanks)
+			local edge = s.board.Y / math.sqrt(2) -- a square on its corner makes the arrow point
+			local tip = CFrame.new(at + Vector3.new(side * s.board.X * 0.5, 0, 0)) * CFrame.Angles(0, 0, math.pi / 4)
+			local size = Vector3.new(edge, edge, s.board.Z * 0.9)
+			makePart(parent, "SignTip", size, tip, light, Enum.Material.WoodPlanks)
+		end
+	end,
+}
+
+local function buildHubDecor(parent, rng)
+	local w = Theme.world
+	local a, decor = w.hubArch, w.hubDecor
+	local trunk = Color3.fromHex(Zones.hub.scenery.trunk)
+	local sink = w.sinkStuds
+	local wood = Enum.Material.Wood
+	for side = -1, 1, 2 do
+		pole(parent, "ArchPost", a.postHeight + sink, a.postDiameter, side * a.halfSpan, -sink, a.z, trunk, wood)
+		buildSkirt(parent, side * a.halfSpan, a.z, a.postDiameter, rng)
+		local roofAt = CFrame.new(side * a.roof.X * 0.45, a.postHeight + a.beam.Y + a.roof.X * 0.15, a.z)
+		local size = a.roof + Vector3.new(0, 0, side * 0.1) -- unequal depths: the ridge never z-fights
+		local tilt = CFrame.Angles(0, 0, -side * a.roofPitch)
+		makePart(parent, "ArchRoof", size, roofAt * tilt, LOOK.hub.roof, Enum.Material.WoodPlanks)
+		buildLantern(parent, side * a.lanternX, a.postHeight - a.lanternDrop, a.z)
+	end
+	makePart(parent, "ArchBeam", a.beam, CFrame.new(0, a.postHeight, a.z), trunk, wood)
+
+	for _, item in decor.items do
+		DECOR[item[1]](parent, item[2], decor.baseY, item[3], rng)
+	end
+	for _, at in decor.skirts do
+		buildSkirt(parent, at[1], at[2], decor.skirtRadius, rng)
+	end
+end
+
+local function wrap(x, span)
+	return (x + span * 0.5) % span - span * 0.5
+end
+
+-- Rounded rock underside, grass cap and one tree. startMotion places and tints them.
+local function buildIslands(parent)
+	table.clear(islandParts)
+	for i, island in Theme.world.islands.list do
+		local w = island.width
+		local rock, cap, depth = w * 0.55, w * 0.17, w * 0.4
+		local function add(offset, part, key, index)
+			table.insert(islandParts, {
+				part = part,
+				island = i,
+				offset = offset,
+				rotation = part.CFrame.Rotation,
+				key = key,
+				index = index,
+			})
+		end
+		local function lump(name, size, offset, material, key, index)
+			add(offset, dome(parent, name, size, Vector3.zero, Color3.new(), material), key, index)
+		end
+		local under = Vector3.new(w * 0.85, rock, depth * 0.85)
+		lump("IslandRock", under, Vector3.new(0, cap * 0.25 - rock * 0.5, 0), Enum.Material.Rock, "rock")
+		local tip = Vector3.new(w * 0.4, rock * 0.8, depth * 0.5)
+		lump("IslandTip", tip, Vector3.new(w * 0.08, -rock * 0.75, 0.5), Enum.Material.Rock, "rock")
+		lump("IslandGrass", Vector3.new(w, cap, depth), Vector3.zero, Enum.Material.Grass, "grass")
+		local height = w * 0.25
+		local x = -w * 0.15
+		local trunk = pole(parent, "IslandTrunk", height, w * 0.05, 0, 0, 0, Color3.new(), Enum.Material.Wood)
+		add(Vector3.new(x, height * 0.5, 0), trunk, "trunk")
+		local leaf = Vector3.new(w * 0.3, w * 0.24, w * 0.24)
+		lump("IslandCanopy", leaf, Vector3.new(x, height + leaf.Y * 0.3, 0), Enum.Material.Grass, "leaves", 1)
+		lump("IslandCanopy", leaf * 0.65, Vector3.new(x + leaf.X * 0.4, height, 0.6), Enum.Material.Grass, "leaves", 2)
+	end
+end
+
+-- camX is the camera; `travel` is the camera distance the drift follows (0 keeps them still on screen).
+local function placeIslands(camX, travel)
+	local cfg = Theme.world.islands
+	for _, e in islandParts do
+		local island = cfg.list[e.island]
+		local x = camX + wrap(island.x - travel * cfg.drift, cfg.span)
+		e.part.CFrame = e.rotation + (Vector3.new(x, island.y, cfg.z) + e.offset)
+	end
+end
+
+local function tintIslands(camX)
+	for _, e in islandParts do
+		e.part.Color = hazed(tone(e.key, camX, e.index), camX, Theme.world.islands.haze)
+	end
+end
+
 local function buildHub(parent, skirtRng)
 	local h = LOOK.hub
 	local hubCfg = Zones.hub
@@ -839,7 +1003,6 @@ local function buildHub(parent, skirtRng)
 
 	for _, x in h.lampX do
 		local l = h.lantern
-		local dark = h.door
 		pole(parent, "LampPost", l.postHeight + sink, l.postDiameter, x, -sink, h.lampZ, trunk, wood)
 		makePart(
 			parent,
@@ -849,38 +1012,7 @@ local function buildHub(parent, skirtRng)
 			trunk,
 			wood
 		)
-		local cx = x + l.armLength - l.width * 0.5
-		local cy = l.lanternY
-		local bar = l.bar
-		local topY = cy + (l.height - bar) * 0.5
-		local bottomY = cy - (l.height - bar) * 0.5
-		local sideX = (l.width - bar) * 0.5
-		makePart(parent, "LanternFrame", Vector3.new(l.width, bar, l.depth), CFrame.new(cx, topY, h.lampZ), dark, wood)
-		makePart(parent, "LanternFrame", Vector3.new(l.width, bar, l.depth), CFrame.new(cx, bottomY, h.lampZ), dark, wood)
-		makePart(
-			parent,
-			"LanternFrame",
-			Vector3.new(bar, l.height - bar * 2, l.depth),
-			CFrame.new(cx - sideX, cy, h.lampZ),
-			dark,
-			wood
-		)
-		makePart(
-			parent,
-			"LanternFrame",
-			Vector3.new(bar, l.height - bar * 2, l.depth),
-			CFrame.new(cx + sideX, cy, h.lampZ),
-			dark,
-			wood
-		)
-		local core = makePart(
-			parent,
-			"LanternCore",
-			Vector3.new(l.width - (bar + l.coreInset) * 2, l.height - (bar + l.coreInset) * 2, l.depth * l.coreDepthRatio),
-			CFrame.new(cx, cy, h.lampZ),
-			h.lightColor,
-			Enum.Material.SmoothPlastic
-		)
+		local core = buildLantern(parent, x + l.armLength - l.width * 0.5, l.lanternY, h.lampZ)
 		buildSkirt(parent, x, h.lampZ, Theme.world.grounding.lamp, skirtRng)
 		local light = Instance.new("PointLight")
 		light.Color = h.lightColor
@@ -1021,6 +1153,7 @@ local function startMotion(folder)
 	end)
 
 	local function refresh(camX)
+		tintIslands(camX)
 		local state = ClientState.get()
 		low = ZoneLighting.isLow(state and state.Settings and state.Settings.lowGfx, UserInputService.PreferredInput)
 		if low ~= hidden then
@@ -1069,6 +1202,8 @@ local function startMotion(folder)
 			sinceRefresh = 0
 			refresh(camX)
 		end
+
+		placeIslands(camX, if reduced then 0 else camX)
 
 		for layer, list in layers do
 			local offset = if reduced then Vector3.zero else Vector3.new(camX * m.parallaxRate[layer], 0, 0)
@@ -1194,6 +1329,11 @@ function World.start()
 	buildLayers(folder, lastEndX, LOOK.laneEndX, LOOK.sparseFactor, rng)
 	buildCliff(folder, LOOK.laneEndX + 1, 1, rng)
 
+	local decorStart, decorSkirts = partCount, skirtCount
+	buildHubDecor(folder, Random.new(LOOK.seed + 4)) -- own rng, like the skirts
+	buildIslands(folder)
+	decorCount = partCount - decorStart - (skirtCount - decorSkirts)
+
 	if mainCount > LOOK.partBudget then
 		warn(("World dressing part budget exceeded: %d > %d"):format(mainCount, LOOK.partBudget))
 	end
@@ -1202,6 +1342,9 @@ function World.start()
 	end
 	if skirtCount > Theme.world.skirtBudget then
 		warn(("World skirt budget exceeded: %d > %d"):format(skirtCount, Theme.world.skirtBudget))
+	end
+	if decorCount > Theme.world.hubDecor.budget then
+		warn(("World hub decor budget exceeded: %d > %d"):format(decorCount, Theme.world.hubDecor.budget))
 	end
 	startMotion(folder)
 	builtFolder = folder
@@ -1288,11 +1431,23 @@ function World.selfTest()
 	end
 	-- lamps, hut, 2 portal pillars, 2 ruin pillars, then each zone's sign posts and gate
 	bases += #LOOK.hub.lampX + 5
+	bases += 2 + #Theme.world.hubDecor.skirts -- arch posts and prop clusters
 	for i = 1, configuredZones() do
 		local depth = Economy.zones[i].depth
 		bases += math.floor((depth[2] - depth[1]) / 25)
 	end
 	assert(bases * Theme.world.skirtPerBase <= Theme.world.skirtBudget, "World: skirt parts stay within budget")
+
+	local a, decor, sky = Theme.world.hubArch, Theme.world.hubDecor, Theme.world.islands
+	assert(a.z <= -4, "World: the entrance arch stays in the back plane")
+	for _, item in decor.items do
+		assert(DECOR[item[1]], "World: unknown hub prop " .. item[1])
+		assert(item[2] > LOOK.hubStartX - 2 and item[2] < 0 and item[3] <= -4, "World: hub props stay behind the lane")
+	end
+	assert(#sky.list >= 2 and #sky.list <= 3, "World: 2-3 floating islands")
+	assert(sky.z < b.z[3] - 4 * b.zStagger - Theme.world.backdropDome.depth, "World: islands sit behind the backdrop")
+	assert(wrap(10, 100) == 10 and wrap(60, 100) == -40 and wrap(-60, 100) == 40, "World: island wrap")
+	assert(decorCount <= decor.budget, "World: hub decor stays within budget")
 
 	from, to, t = blendAt(700)
 	assert(from == "deep" and to == "deep" and t == 0, "World: Deep Marsh has its own palette past 150 m")
