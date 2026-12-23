@@ -19,6 +19,10 @@ local TWEEN_S = worldTheme.zoneTweenS
 
 local ZoneLighting = {}
 
+local LOOK = {
+	contrastBoost = 0.05, -- extra ColorCorrection contrast on top of each zone's config value
+}
+
 local started = false
 local currentZoneKey = nil
 local activeTweens = {}
@@ -78,7 +82,7 @@ local function goalsFor(pal)
 		[effects.colorCorrection] = {
 			TintColor = Color3.fromHex(pal.tintColor),
 			Saturation = pal.saturation,
-			Contrast = pal.contrast,
+			Contrast = pal.contrast + LOOK.contrastBoost,
 		},
 		[effects.bloom] = { Intensity = pal.bloomIntensity },
 		[effects.sunRays] = { Intensity = pal.sunRays },
@@ -210,7 +214,9 @@ function ZoneLighting.selfTest()
 				and type(pal.atmoDensity) == "number",
 			"ZoneLighting: invalid lighting fields for " .. tostring(key)
 		)
+		assert(pal.atmoDensity == Zones[key].lighting.atmoDensity, "ZoneLighting: density comes from Zones config")
 	end
+	assert(LOOK.contrastBoost == 0.05, "ZoneLighting: expected +0.05 contrast boost")
 end
 
 return ZoneLighting

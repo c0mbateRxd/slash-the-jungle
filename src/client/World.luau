@@ -19,13 +19,13 @@ local LOOK = {
 	partBudget = 400, -- hub + configured zones (the stretch past them is counted apart)
 	hubStartX = -60, -- the invisible HubBackWall stands just left of this
 	laneEndX = 2000, -- LaneEndWall
-	groundX = { -260, 2160 },
+	groundX = { -360, 2300 }, -- runs past the widest camera frustum on both ends
 	blendStuds = 20, -- palette cross-fade at zone borders
 	blendSteps = 4,
 	floorNames = { "HubFloor", "LaneFloor", "Zone2Floor", "LaneFloorFar" },
 	ground = { height = 8, halfDepth = 8 },
 	lip = { z = 7.2, depth = 1.4, top = 0.04 },
-	meadow = { z = -54, depth = 92, top = -0.06, shade = 0.12 },
+	meadow = { z = -100, depth = 184, top = -0.06, shade = 0.12 }, -- reaches past the far backdrop
 	chunkStuds = 40,
 	flatKeepOut = { { -39, -25 }, { -9, 2 } }, -- Dojo mat, bank pad and threshold
 	sparseFactor = 3, -- spacing multiplier past the last configured zone
@@ -40,6 +40,26 @@ local LOOK = {
 	hill = { step = 50, z = { -56, -46 }, diameter = { 34, 52 }, top = { 8, 17 } },
 	peak = { step = 120, z = -82, side = { 34, 48 }, y = { -2, 4 }, fade = 0.15 },
 	cliff = { steps = 6, stepStuds = 5, boulder = 10, baseHeight = 8, riseStuds = 4.5, z = -4 },
+	-- Parallax backdrop layers (3 layers at fixed Z), behind the 3D trees, hills and peaks.
+	backdrop = {
+		z = { -96, -114, -132 },
+		atmoLerp = { 0.15, 0.35, 0.6 }, -- near, mid, far
+		satMul = { 0.9, 0.75, 0.6 }, -- saturation multiplier per layer
+		top = Theme.world.backdropTops,
+		blocks = { hub = Theme.world.backdropBlocks.hub, zone = Theme.world.backdropBlocks.zone },
+		sparseBlocks = { 10, 8, 7 },
+		materials = { Enum.Material.Grass, Enum.Material.Grass, Enum.Material.Slate },
+		bottomY = -12,
+		thickness = 1,
+		gap = 0.35, -- no two parts share a face, not even at zone borders
+		zStagger = Theme.world.backdropZStagger,
+		hedge = { height = 3.4, depth = 4.4, y = 0.3, front = 2.2 }, -- low row in front of each layer base
+		maxAddedParts = 149,
+	},
+	prop = {
+		rock = { step = 260, z = { -88, -60 }, size = { 2, 5 }, count = 3 }, -- 2-3 parts per rock
+		fern = { step = 300, z = { -84, -55 }, size = { 1.5, 3 }, count = 2, lean = 0.55, blade = Vector2.new(0.45, 0.28) },
+	},
 	hub = {
 		lampX = { -52, -26, -16, -2.5 }, -- one PointLight each (4 is the cap)
 		lampZ = -7.8,
@@ -177,6 +197,35 @@ local function tone(key, x, index)
 		va, vb = va[(index - 1) % #va + 1], vb[(index - 1) % #vb + 1]
 	end
 	return Color3.fromHex(va):Lerp(Color3.fromHex(vb), t)
+end
+
+local function atmoAt(x)
+	local a, b, t = blendAt(x)
+	return Color3.fromHex(Zones[a].lighting.atmoColor):Lerp(Color3.fromHex(Zones[b].lighting.atmoColor), t)
+end
+
+local function luminance(c)
+	return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B
+end
+
+-- Backdrop layer colours: zone hill colour lerped towards atmoColor by depth, desaturated, never darker than the layer in front.
+local function backdropPalette(x)
+	local b = LOOK.backdrop
+	local atmo = atmoAt(x)
+	local out = {}
+	local prev = 0
+	for layer = 1, #b.z do
+		local c = tone("hill", x):Lerp(atmo, b.atmoLerp[layer])
+		local h, s, v = c:ToHSV()
+		c = Color3.fromHSV(h, math.clamp(s * b.satMul[layer], 0, 1), v)
+		local lum = luminance(c)
+		if lum < prev and lum > 1e-4 then
+			c = Color3.fromHSV(h, s * b.satMul[layer], math.clamp(v * prev / lum, 0, 1))
+		end
+		out[layer] = c
+		prev = math.max(prev, luminance(c))
+	end
+	return out
 end
 
 -- Ground slab edges: one long piece per palette, short steps across each border.
@@ -319,6 +368,119 @@ local function along(startX, endX, step, rng, fn)
 		i += 1
 		fn(x + between(rng, { -0.25, 0.25 }) * step, i)
 	end
+end
+
+local function alongCount(startX, endX, step)
+	local n = 0
+	for _ = startX + step * 0.5, endX, step do
+		n += 1
+	end
+	return n
+end
+
+-- One call builds the 3 layers across startX..endX: staggered blocks plus a low hedge in front of each base.
+local function buildBackdrop(parent, tag, startX, endX, blockCounts, callIndex, rng)
+	local b = LOOK.backdrop
+	local zStagger = callIndex * b.zStagger
+	for layer = 1, #b.z do
+		local z = b.z[layer] - zStagger
+		local count = blockCounts[layer]
+		local weights = {}
+		local total = 0
+		for k = 1, count do
+			local w = rng:NextNumber(0.6, 1.4)
+			weights[k] = w
+			total += w
+		end
+		local usable = (endX - startX) - b.gap * count
+		local cursor = startX + b.gap * 0.5
+		local range = b.top[layer]
+		local midTop = (range[1] + range[2]) * 0.5
+		for k = 1, count do
+			local width = usable * weights[k] / total
+			local topY = if k % 2 == 1 then rng:NextNumber(range[1], midTop) else rng:NextNumber(midTop, range[2])
+			local x = cursor + width * 0.5
+			makePart(
+				parent,
+				("%s_Backdrop_%d_%d"):format(tag, layer, k),
+				Vector3.new(width, topY - b.bottomY, b.thickness),
+				CFrame.new(x, (topY + b.bottomY) * 0.5, z),
+				backdropPalette(x)[layer],
+				b.materials[layer]
+			)
+			cursor += width + b.gap
+		end
+		local hedge = b.hedge
+		makePart(
+			parent,
+			("%s_Horizon_%d"):format(tag, layer),
+			Vector3.new(endX - startX - b.gap * 2, hedge.height, hedge.depth),
+			CFrame.new((startX + endX) * 0.5, hedge.y, z + hedge.front),
+			backdropPalette((startX + endX) * 0.5)[layer],
+			b.materials[layer],
+			Enum.PartType.Cylinder
+		)
+	end
+end
+
+local function buildRock(parent, x, z, size, rng)
+	local rock = LOOK.prop.rock
+	local shade = tone("dirt", x)
+	local base = tone("rock", x)
+	ball(parent, "PropRock", size, Vector3.new(x, size * 0.35, z), base, Enum.Material.Slate)
+	for i = 2, rock.count do
+		local d = size * between(rng, { 0.35, 0.65 })
+		local side = if i % 2 == 0 then 1 else -1
+		ball(
+			parent,
+			"PropRock",
+			d,
+			Vector3.new(x + side * size * 0.55, d * 0.3, z + between(rng, { -0.6, 0.6 })),
+			base:Lerp(shade, 0.15 * i),
+			Enum.Material.Slate
+		)
+	end
+end
+
+local function buildFern(parent, x, z, size, rng)
+	local p = LOOK.prop.fern
+	for i = 1, p.count do
+		local side = if i % 2 == 1 then 1 else -1
+		local blade = p.blade
+		makePart(
+			parent,
+			"PropFern",
+			Vector3.new(blade.X, size, blade.Y),
+			CFrame.new(x + side * size * 0.16, size * 0.42, z + (i - 1) * blade.Y * 0.6)
+				* CFrame.Angles(0, 0, -side * p.lean * between(rng, { 0.75, 1.15 })),
+			tone("leaves", x, i),
+			Enum.Material.Grass
+		)
+	end
+end
+
+local function buildProps(parent, rng)
+	local p = LOOK.prop
+	along(LOOK.hubStartX, LOOK.laneEndX, p.rock.step, rng, function(x)
+		buildRock(parent, x, between(rng, p.rock.z), between(rng, p.rock.size), rng)
+	end)
+	along(LOOK.hubStartX, LOOK.laneEndX, p.fern.step, rng, function(x)
+		buildFern(parent, x, between(rng, p.fern.z), between(rng, p.fern.size), rng)
+	end)
+end
+
+local function buildBackdrops(parent, rng)
+	local b = LOOK.backdrop
+	local last = configuredZones()
+	local call = 0
+	buildBackdrop(parent, "Hub", LOOK.groundX[1], 0, b.blocks.hub, call, rng)
+	call += 1
+	for i = 1, last do
+		local startX, endX = zoneRange(i)
+		buildBackdrop(parent, ("Zone%d"):format(i), startX, endX, b.blocks.zone, call, rng)
+		call += 1
+	end
+	buildBackdrop(parent, "Far", select(2, zoneRange(last)), LOOK.groundX[2], b.sparseBlocks, call, rng)
 end
 
 -- Near bushes and ferns, mid trees, far hills and peaks.
@@ -612,12 +774,22 @@ function World.start()
 
 	local mainCount = partCount
 
+	-- Backdrops and props use their own rng so the existing scenery layout keeps its seed.
+	local detailRng = Random.new(LOOK.seed + 1)
+	local addedStart = partCount
+	buildBackdrops(folder, detailRng)
+	buildProps(folder, detailRng)
+	local addedCount = partCount - addedStart
+
 	-- The walkable floor runs on to LaneEndWall: sparse scenery there, closed by a second cliff.
 	buildLayers(folder, lastEndX, LOOK.laneEndX, LOOK.sparseFactor, rng)
 	buildCliff(folder, LOOK.laneEndX + 1, 1, rng)
 
 	if mainCount > LOOK.partBudget then
 		warn(("World dressing part budget exceeded: %d > %d"):format(mainCount, LOOK.partBudget))
+	end
+	if addedCount > LOOK.backdrop.maxAddedParts then
+		warn(("World terrain detail budget exceeded: %d > %d"):format(addedCount, LOOK.backdrop.maxAddedParts))
 	end
 	builtFolder = folder
 	return folder
@@ -642,6 +814,54 @@ function World.selfTest()
 	for i = 1, #cuts - 1 do
 		assert(cuts[i] < cuts[i + 1], "World: ground cuts must increase")
 	end
+
+	local b = LOOK.backdrop
+	assert(#b.z == 3 and #b.atmoLerp == 3 and #b.satMul == 3, "World: expected 3 backdrop layers")
+	assert(b.atmoLerp[1] == 0.15 and b.atmoLerp[2] == 0.35 and b.atmoLerp[3] == 0.6, "World: backdrop atmo lerp per depth")
+	assert(b.satMul[1] > b.satMul[2] and b.satMul[2] > b.satMul[3], "World: backdrop saturation falls with depth")
+	assert(
+		LOOK.meadow.z - LOOK.meadow.depth * 0.5 < b.z[3] - 4 * b.zStagger,
+		"World: meadow must run past the far backdrop"
+	)
+	assert(
+		LOOK.groundX[1] <= LOOK.hubStartX - 250 and LOOK.groundX[2] >= LOOK.laneEndX + 250,
+		"World: ground must extend past the camera frustum on both ends"
+	)
+
+	for _, x in ipairs({ -200, -30, 0, 200, 405, 600, 900, 2000 }) do
+		local pal = backdropPalette(x)
+		local baseSat = select(2, tone("hill", x):ToHSV())
+		for layer = 1, #b.z do
+			local lum = luminance(pal[layer])
+			if layer > 1 then
+				assert(lum >= luminance(pal[layer - 1]) - 1e-4, "World: far backdrop must not be darker than the layer in front")
+			end
+			local _, s = pal[layer]:ToHSV()
+			assert(s <= baseSat + 1e-4, "World: backdrop must not gain saturation")
+		end
+	end
+
+	for _, prop in ipairs({ LOOK.prop.rock, LOOK.prop.fern }) do
+		assert(prop.z[2] < -2, "World: props stay on the back plane")
+		assert(prop.count >= 2 and prop.count <= 3, "World: each prop uses 2-3 parts")
+	end
+
+	local blocks = 0
+	for _, n in ipairs(b.blocks.hub) do
+		blocks += n
+	end
+	for _ = 1, configuredZones() do
+		for _, n in ipairs(b.blocks.zone) do
+			blocks += n
+		end
+	end
+	for _, n in ipairs(b.sparseBlocks) do
+		blocks += n
+	end
+	local hedges = #b.z * (configuredZones() + 2)
+	local props = alongCount(LOOK.hubStartX, LOOK.laneEndX, LOOK.prop.rock.step) * LOOK.prop.rock.count
+		+ alongCount(LOOK.hubStartX, LOOK.laneEndX, LOOK.prop.fern.step) * LOOK.prop.fern.count
+	assert(blocks + hedges + props <= b.maxAddedParts, "World: terrain detail adds under 150 parts")
 end
 
 return World
