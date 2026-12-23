@@ -12,7 +12,7 @@ Pets.items = {
 	cat = { id = "cat", name = "Lucky Neko", model = "Cat", kind = "luck", archetype = "fortune", cost = P.cost.cat },
 	panda = { id = "panda", name = "Pan-Pan Breath", model = "Panda", kind = "spore", archetype = "endurance", cost = P.cost.panda },
 	tiger = { id = "tiger", name = "Tora Fang", model = "Tiger", kind = "damage", archetype = "ferocity", cost = P.cost.tiger },
-	penguin = { id = "penguin", name = "Grim Pengu", model = "Penguin", kind = "damage", archetype = "slayer", cost = P.cost.penguin },
+	penguin = { id = "penguin", name = "Grim Pengu", model = "Penguin", kind = "boss", archetype = "slayer", cost = P.cost.penguin },
 	bunny = { id = "bunny", name = "Zippy Bunny", model = "Rabbit", kind = "swing", archetype = "haste", cost = P.cost.bunny },
 }
 Pets.order = { "fox", "cat", "panda", "tiger", "penguin", "bunny" }
