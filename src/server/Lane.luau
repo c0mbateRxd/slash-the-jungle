@@ -1724,6 +1724,7 @@ local function onHeartbeat(dt)
 end
 
 function Lane.selfTest()
+	assert(KICK_SLACK_M > Economy.limits.drift_snap_m + TOTAL_REACH_M, "kick slack must exceed the honest drift + reach")
 	local alive = { [13] = true }
 	assert(dashStopX(10.4, 20.4, function(j)
 		return not alive[j]

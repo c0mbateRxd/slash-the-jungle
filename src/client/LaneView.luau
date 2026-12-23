@@ -49,6 +49,7 @@ local TILT_DURATION_S = Theme.lane.tiltDurationS
 local TILT_ANGLE_RAD = Theme.lane.tiltAngleRad
 local ENTRY_POOL_SIZE = Theme.lane.entryPoolSize
 local BARRIER_SIZE = Theme.lane.barrierSize
+local ROOT_HALF_WIDTH_STUDS = Theme.lane.rootHalfWidthStuds
 local VINES = Theme.vines
 local CLUMP_PARTS = #VINES.blades + 1 -- blades and the tip
 local VINE_POOL_SIZE = VINES.maxPooledParts - VINES.debrisCount - 1 -- 1 = sweep
@@ -79,6 +80,8 @@ LaneView.onSwing = swingEvent.Event
 
 local bossGroup = nil
 local weakPart = nil
+local bossBarAnchor = nil
+local bossBarFill = nil
 local shownBossZone = 0
 local shownWeakOpen = nil
 
@@ -500,11 +503,13 @@ local function updateWindow(playerX, serverNow, now)
 	end
 end
 
-local function updateBarrier(playerX, serverNow)
+local function updateBarrier(playerX, serverNow, rootPart)
 	if not barrierPart then
 		return
 	end
-	local startCol = math.max(1, math.floor(playerX) + 1)
+	-- Search from REACH_M behind like the server: a column the hero slipped past (barrier one frame late, or revived by
+	-- the server) dropped out of an ahead-only search, the wall jumped forward and the server snapped the hero 6 m.
+	local startCol = math.max(1, math.floor(playerX - REACH_M) + 1)
 	local zoneCleared = getEffectiveZoneCleared()
 	local maxSearch = startCol + WINDOW_M * 2
 	local bossWallCol = if zoneCleared < MAX_ZONES then (zoneCleared + 1) * ZONE_LENGTH_M else nil
@@ -521,23 +526,28 @@ local function updateBarrier(playerX, serverNow)
 			break
 		end
 		-- The server lets the player walk REACH_M past the first column it still holds alive.
-		if entry.dead and entry.predictedAt > 0 and not unconfirmedCol then
+		-- Only ahead: an unconfirmed kill behind the hero already sits inside the server's reach.
+		if entry.dead and entry.predictedAt > 0 and not unconfirmedCol and col > playerX then
 			unconfirmedCol = col
 		end
 	end
 
-	local target
+	local edgeStuds = nil
 	if unconfirmedCol and (not frontCol or unconfirmedCol < frontCol) then
-		local edgeStuds = (unconfirmedCol - 1 + REACH_M) * STUDS_PER_M
-		target = CFrame.new(edgeStuds + BARRIER_SIZE.X * 0.5, GROUND_Y + BARRIER_SIZE.Y * 0.5, 0)
+		edgeStuds = (unconfirmedCol - 1 + REACH_M) * STUDS_PER_M
 	elseif frontCol then
-		local edgeStuds = (frontCol - 1) * STUDS_PER_M
-		target = CFrame.new(edgeStuds + BARRIER_SIZE.X * 0.5, GROUND_Y + BARRIER_SIZE.Y * 0.5, 0)
+		edgeStuds = (frontCol - 1) * STUDS_PER_M
 	elseif bossWallCol then
-		local edgeStuds = bossWallCol * STUDS_PER_M
+		edgeStuds = bossWallCol * STUDS_PER_M
+	end
+	local target = Pools.PARK_CF
+	if edgeStuds then
 		target = CFrame.new(edgeStuds + BARRIER_SIZE.X * 0.5, GROUND_Y + BARRIER_SIZE.Y * 0.5, 0)
-	else
-		target = Pools.PARK_CF
+		-- Already past the wall: step back to it here (a few cm) instead of waiting for the server's drift snap.
+		local maxRootX = edgeStuds - ROOT_HALF_WIDTH_STUDS
+		if rootPart.Position.X > maxRootX then
+			rootPart.CFrame += Vector3.new(maxRootX - rootPart.Position.X, 0, 0)
+		end
 	end
 	-- Write only on change: re-setting the CFrame every frame re-solves the contact with the player (stutter).
 	if barrierPart.CFrame ~= target then
@@ -569,6 +579,15 @@ local function updateBoss(serverNow)
 			end
 			placeGroup(bossGroup, CFrame.new(wallX, GROUND_Y, 0))
 		end
+	end
+
+	if zone == 0 then
+		bossBarAnchor.CFrame = Pools.PARK_CF
+	else
+		local bossEntry = columnState[-zone]
+		local frac = if bossEntry then math.clamp(bossEntry.hpFraction, 0, 1) else 1
+		bossBarAnchor.CFrame = CFrame.new(wallX, GROUND_Y + LOOK.bossBarY, 0)
+		bossBarFill.Size = UDim2.fromScale(frac, 1)
 	end
 
 	local weakStartUtc = (clientState and clientState.weakStartUtc) or 0
@@ -724,7 +743,9 @@ local function findSwingTarget(playerX, rootPart, humanoid, serverNow, autoOn)
 
 	-- Walking left only swings left: an ahead target made the blade slash backwards (owner report 2026-12-23).
 	local walkingLeft = rootPart.AssemblyLinearVelocity.X < -0.5 or humanoid.MoveDirection.X < -0.1
-	local aheadStart = math.max(1, math.floor(playerX) + 1)
+	-- Start where the server does (REACH_M behind): a column the server revived behind the hero takes the swing on both
+	-- sides; searching only ahead spent predictions on columns the server never hit and snapped the hero 6 m (2026-12-23).
+	local aheadStart = math.max(1, math.floor(playerX - REACH_M) + 1)
 	local aheadEnd = if walkingLeft then 0 else math.min(maxCol, math.floor(playerX + REACH_M) + 1)
 	for col = aheadStart, aheadEnd do
 		if (col - 1) <= playerX + REACH_M then
@@ -1068,7 +1089,7 @@ local function onHeartbeat(dt)
 	local isAirborne = humState == Enum.HumanoidStateType.Jumping or humState == Enum.HumanoidStateType.Freefall
 
 	updateWindow(playerX, serverNow, now)
-	updateBarrier(playerX, serverNow)
+	updateBarrier(playerX, serverNow, rootPart)
 	updateBoss(serverNow)
 	updateWaves(playerX, serverNow)
 	updateHangings(playerX)
@@ -1172,6 +1193,23 @@ function LaneView.start(state)
 		local d = LOOK.bulbDiameter
 		weakPart = createDecorPart("BossWeakPoint", Vector3.new(d, d, d), Enum.Material.Neon, WHITE)
 		weakPart.Shape = Enum.PartType.Ball
+		-- Boss HP bar: the server already sends the boss hpFraction; nothing showed it (playtest 2026-12-23).
+		bossBarAnchor = createDecorPart("BossBarAnchor", Vector3.one, Enum.Material.SmoothPlastic, WHITE)
+		bossBarAnchor.Transparency = 1
+		local bar = Instance.new("BillboardGui")
+		bar.Size = LOOK.bossBarSize
+		bar.LightInfluence = 0
+		bar.Parent = bossBarAnchor
+		local back = Instance.new("Frame")
+		back.Size = UDim2.fromScale(1, 1)
+		back.BackgroundColor3 = Theme.colors.panel
+		back.BorderSizePixel = 0
+		back.Parent = bar
+		bossBarFill = Instance.new("Frame")
+		bossBarFill.Size = UDim2.fromScale(1, 1)
+		bossBarFill.BackgroundColor3 = Theme.colors.sporeDanger
+		bossBarFill.BorderSizePixel = 0
+		bossBarFill.Parent = back
 	end
 
 	cutBatchRemote = Remotes.get("CutBatch")

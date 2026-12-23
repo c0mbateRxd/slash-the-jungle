@@ -1,6 +1,11 @@
 -- Player feel animation (GDD 17): run lean, jump stretch, landing squash, swing dip and follow-through.
 -- Visual only: cosmetic offsets layered on joint Transforms; no physics, Humanoid or server state is written.
 local Players = game:GetService("Players")
+local TRIP_STATES = {
+	Enum.HumanoidStateType.FallingDown,
+	Enum.HumanoidStateType.Ragdoll,
+	Enum.HumanoidStateType.PlatformStanding,
+}
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -202,6 +207,13 @@ local function track(player, character)
 			end
 		elseif item:IsA("Humanoid") then
 			record.humanoid = item
+			-- Humanoid state is client-owned: the server's SetStateEnabled never reached it, so the hero tripped
+			-- into FallingDown and stayed flat near the boss (playtest 2026-12-23).
+			if player == Players.LocalPlayer then
+				for _, state in TRIP_STATES do
+					item:SetStateEnabled(state, false)
+				end
+			end
 		elseif item:IsA("Animator") then
 			record.animator = item
 		elseif item.Name == "HumanoidRootPart" then

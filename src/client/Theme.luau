@@ -135,6 +135,7 @@ Theme.lane = {
 	tiltAngleRad = -0.22,
 	entryPoolSize = 512,
 	barrierSize = Vector3.new(1, 50, 16),
+	rootHalfWidthStuds = 1, -- HumanoidRootPart half width: the hero stops this far before the lane wall
 }
 
 -- Player blade (BladeVisual): visual sizes only.
@@ -385,6 +386,8 @@ for i = 0, 3 do
 end
 
 Theme.hazardsLook = {
+	bossBarY = 13.5, -- studs above the ground, over the boss head and below the HUD top bar
+	bossBarSize = UDim2.fromScale(8, 0.7), -- studs, like the plot labels (AlwaysOnTop pixel billboards did not render)
 	wave = wave,
 	wavePool = 4,
 	waveCullBehindM = 20, -- waves this far behind the player are off screen and give their parts back
