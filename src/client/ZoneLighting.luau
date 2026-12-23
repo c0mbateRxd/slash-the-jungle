@@ -19,10 +19,6 @@ local TWEEN_S = worldTheme.zoneTweenS
 
 local ZoneLighting = {}
 
-local LOOK = {
-	contrastBoost = 0.05, -- extra ColorCorrection contrast on top of each zone's config value
-}
-
 local started = false
 local currentZoneKey = nil
 local activeTweens = {}
@@ -46,10 +42,13 @@ local function zoneKeyForX(x)
 	local zoneCount = #Economy.zones
 	for i = 1, zoneCount do
 		if x <= Economy.zones[i].depth[2] * STUDS_PER_M and Zones[i] then
+			if i == 2 and x >= Zones.deep.fromM * STUDS_PER_M then
+				return "deep"
+			end
 			return i
 		end
 	end
-	return zoneCount
+	return if zoneCount == 2 then "deep" else zoneCount
 end
 
 local function cancelTweens()
@@ -82,7 +81,7 @@ local function goalsFor(pal)
 		[effects.colorCorrection] = {
 			TintColor = Color3.fromHex(pal.tintColor),
 			Saturation = pal.saturation,
-			Contrast = pal.contrast + LOOK.contrastBoost,
+			Contrast = pal.contrast,
 		},
 		[effects.bloom] = { Intensity = pal.bloomIntensity },
 		[effects.sunRays] = { Intensity = pal.sunRays },
@@ -145,6 +144,7 @@ function ZoneLighting.start()
 	started = true
 
 	local lightCfg = worldTheme.lighting
+	Lighting.GeographicLatitude = Zones.sunLatitude
 	Lighting.Brightness = lightCfg.brightness
 	Lighting.GlobalShadows = lightCfg.globalShadows
 	Lighting.EnvironmentDiffuseScale = lightCfg.environmentDiffuseScale
@@ -162,6 +162,7 @@ function ZoneLighting.start()
 	effects.bloom.Size = worldTheme.bloom.size
 
 	effects.sunRays = ensureEffect("SunRaysEffect")
+	effects.sunRays.Spread = worldTheme.sunRaysSpread
 	for _, child in Lighting:GetChildren() do
 		if child:IsA("DepthOfFieldEffect") then
 			child.Enabled = false -- no blur during gameplay
@@ -203,13 +204,16 @@ function ZoneLighting.selfTest()
 	assert(zoneKeyForX(1) == 1, "ZoneLighting: X > 0 is zone 1")
 	assert(zoneKeyForX(400) == 1, "ZoneLighting: X = 400 is zone 1")
 	assert(zoneKeyForX(401) == 2, "ZoneLighting: X = 401 is zone 2")
-	assert(zoneKeyForX(800) == 2, "ZoneLighting: X = 800 is zone 2")
-	assert(zoneKeyForX(9999) == #Economy.zones, "ZoneLighting: far X clamps to last zone")
+	assert(zoneKeyForX(599) == 2, "ZoneLighting: X = 599 is zone 2")
+	assert(zoneKeyForX(601) == "deep", "ZoneLighting: X = 601 is Deep Marsh")
+	assert(zoneKeyForX(9999) == "deep", "ZoneLighting: far X stays in Deep Marsh")
 
-	for _, key in ipairs({ "hub", 1, 2 }) do
+	for _, key in ipairs({ "hub", 1, 2, "deep" }) do
 		local pal = zonePalette(key)
 		assert(pal ~= nil, "ZoneLighting: missing lighting palette for " .. tostring(key))
-		assert(pal.saturation >= 0.1 and pal.saturation <= 0.25, "ZoneLighting: saturation out of range")
+		assert(pal.saturation >= 0 and pal.saturation <= 0.1, "ZoneLighting: saturation out of range")
+		assert(pal.sunRays >= 0.08 and pal.sunRays <= 0.15, "ZoneLighting: sun rays out of range")
+		assert(pal.clockTime >= 15.5 and pal.clockTime <= 16.5, "ZoneLighting: sun is not late afternoon")
 		assert(
 			type(pal.ambient) == "string"
 				and type(pal.outdoorAmbient) == "string"
@@ -219,9 +223,8 @@ function ZoneLighting.selfTest()
 				and type(pal.atmoDensity) == "number",
 			"ZoneLighting: invalid lighting fields for " .. tostring(key)
 		)
-		assert(pal.atmoDensity == Zones[key].lighting.atmoDensity, "ZoneLighting: density comes from Zones config")
+		assert(pal.atmoDensity >= 0.25 and pal.atmoDensity <= 0.36, "ZoneLighting: density out of range")
 	end
-	assert(LOOK.contrastBoost == 0.05, "ZoneLighting: expected +0.05 contrast boost")
 end
 
 return ZoneLighting
