@@ -48,7 +48,7 @@ local gemLabel = nil
 local bagLabel = nil
 local sporeFill = nil
 local sporeLabel = nil
-local returnTick = nil
+local returnTick, returnCaption = nil, nil
 local returnDepth, returnCost = 0, 0
 local petSporeCap = 0
 local comboLabel = nil
@@ -261,8 +261,13 @@ local function refreshUi(inLane)
 
 	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 	returnTick.Visible = inLane and root ~= nil
+	returnCaption.Visible = returnTick.Visible
 	if returnTick.Visible then
-		returnTick.Position = UDim2.fromScale(returnFrac(root.Position.X / Economy.units.studs_per_m, cap), 0)
+		local tickFrac = returnFrac(root.Position.X / Economy.units.studs_per_m, cap)
+		returnTick.Position = UDim2.fromScale(tickFrac, 0)
+		-- Anchor follows the tick so the caption never sticks out past either end of the bar.
+		returnCaption.AnchorPoint = Vector2.new(tickFrac, 0)
+		returnCaption.Position = UDim2.fromScale(tickFrac, 1)
 	end
 
 	recallButton.Visible = inLane and cap > 0 and spore < cap * Economy.recall.red_spore_frac
@@ -441,7 +446,6 @@ local function buildUi()
 	sporeTrack.Size = UDim2.fromOffset(Theme.sizes.sporeBarWidthPx, Theme.sizes.sporeBarHeightPx)
 	sporeTrack.LayoutOrder = 6
 	sporeTrack.BackgroundColor3 = Style.colors.track
-	sporeTrack.ClipsDescendants = true
 	sporeTrack.Parent = topBar
 	Style.corner(sporeTrack)
 	Style.stroke(sporeTrack)
@@ -475,6 +479,9 @@ local function buildUi()
 	returnTick.BorderSizePixel = 0
 	returnTick.Visible = false
 	returnTick.Parent = sporeTrack
+
+	returnCaption = makeLabel(sporeTrack, "ReturnCaption", "Return", Theme.fonts.body, Theme.sizes.minTextPx, Theme.colors.text)
+	returnCaption.Visible = false
 
 	comboLabel = makeLabel(gui, "ComboBadge", "", Theme.fonts.title, Theme.combo.textPx, Theme.colors.coins)
 	comboLabel.AutoLocalize = false -- combo count
