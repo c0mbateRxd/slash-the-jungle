@@ -189,6 +189,201 @@ function Formulas.ultimateMove(heroId)
 	return Economy.ultimate.templates.dash.move_m
 end
 
+-- Unified math core (docs/gdd/math-spec.md). Pure: constants from Economy.math; the only state is the prdC cache.
+local M = Economy.math
+
+-- rarity is a tier index 1..5 or a tier name from Economy.pets.tiers.
+local function tierIndex(rarity)
+	if type(rarity) == "number" then
+		return rarity
+	end
+	return table.find(Economy.pets.tiers, rarity) or 1
+end
+
+-- Per-pet effective value for each bucket the archetype feeds, e.g. { dmg = 0.1 }.
+function Formulas.petStat(archetype, rarity, stars, shiny)
+	local row = M.pet_archetypes[archetype]
+	local scale = if row.scale == "bounded" then M.pet_scale_bounded else M.pet_scale_unbounded
+	local mult = scale[tierIndex(rarity)] * (1 + M.pet_star_add * (stars or 0)) * (if shiny then M.pet_shiny_mult else 1)
+	local out = {}
+	for bucket, base in row.base do
+		out[bucket] = base * mult
+	end
+	return out
+end
+
+-- Linear up to T, then a log tail with 1/3 of the slope growth; value and slope are continuous at T.
+function Formulas.petStackEffective(rawSum, T)
+	if rawSum <= T then
+		return rawSum
+	end
+	return (3 * T + T * math.log((3 * rawSum - 2 * T) / T)) / 3
+end
+
+-- pets = list of { archetype, rarity, stars, shiny }. bossMult is a multiplier (1 + bonus); the rest are additive fractions.
+function Formulas.petBuffs(pets)
+	local raw = {}
+	for bucket in M.pet_stack_T do
+		raw[bucket] = 0
+	end
+	for _, pet in pets do
+		for bucket, v in Formulas.petStat(pet.archetype, pet.rarity, pet.stars, pet.shiny) do
+			raw[bucket] += v
+		end
+	end
+	local out = {}
+	for bucket, sum in raw do
+		out[bucket] = Formulas.petStackEffective(sum, M.pet_stack_T[bucket])
+	end
+	out.hazardResist = math.min(out.hazardResist, M.hazard_resist_max)
+	out.bossMult += 1
+	return out
+end
+
+function Formulas.armorMult(armor, pen)
+	return M.armor_K / (M.armor_K + math.max(0, armor - (pen or 0)))
+end
+
+function Formulas.armoredDamage(dmg, armor, pen)
+	return math.max(M.damage_floor, dmg * Formulas.armorMult(armor, pen))
+end
+
+function Formulas.critTier(c, hit)
+	return math.floor(c) + (if hit then 1 else 0)
+end
+
+function Formulas.critMult(tier)
+	return 1 + tier * (Economy.crit_mult - 1)
+end
+
+local prdCache = {}
+
+-- Dota PRD constant C: hit chance min(1, n*C) after n-1 misses gives a long-run hit rate of f. Bisection.
+function Formulas.prdC(f)
+	if f <= 0 then
+		return 0
+	end
+	if f >= 1 then
+		return 1
+	end
+	local cached = prdCache[f]
+	if cached then
+		return cached
+	end
+	local function rate(c)
+		local procBy, sumN = 0, 0
+		for n = 1, math.ceil(1 / c) do
+			local on = math.min(1, n * c) * (1 - procBy)
+			procBy += on
+			sumN += n * on
+		end
+		return 1 / sumN
+	end
+	local lo, hi = 0, f
+	for _ = 1, M.prd_iterations do
+		local mid = (lo + hi) / 2
+		if rate(mid) < f then
+			lo = mid
+		else
+			hi = mid
+		end
+	end
+	local c = (lo + hi) / 2
+	prdCache[f] = c
+	return c
+end
+
+-- n = swings since the last hit, counting this one (>= 1).
+function Formulas.prdChance(f, n)
+	return math.min(1, n * Formulas.prdC(f))
+end
+
+-- Over fCap, the surplus rate becomes extra hits per capped swing: expected hits per swing = fRaw / fCap (linear).
+function Formulas.multiStrike(fRaw, fCap, roll)
+	if fRaw <= fCap then
+		return fRaw, 0
+	end
+	local m = fRaw / fCap
+	local base = math.floor(m)
+	return fCap, base + (if roll < m - base then 1 else 0)
+end
+
+function Formulas.overkillCarry(leftover)
+	return leftover * M.overkill_carry_frac
+end
+
+function Formulas.returnSporeCost(depth, drainMult, retreatSpeed)
+	local speed = retreatSpeed or M.retreat_speed
+	local total = 0
+	for i = 1, math.ceil(depth) do
+		total += Formulas.sporeDrain(i, drainMult) / speed
+	end
+	return total
+end
+
+function Formulas.comboMult(k)
+	return 1 + M.combo_max * (k / (k + M.combo_half))
+end
+
+function Formulas.hazardLoss(flatS, pctCap, sporeCap, resists)
+	local loss = flatS + pctCap * sporeCap
+	for _, r in resists do
+		loss *= 1 - math.clamp(r, 0, M.hazard_resist_max)
+	end
+	return loss
+end
+
+function Formulas.softCap(x, threshold, exp)
+	if x <= threshold then
+		return x
+	end
+	return threshold * (x / threshold) ^ exp
+end
+
+-- p = per-pull rate, pity = hard-pity pull count.
+function Formulas.expectedPulls(p, pity)
+	return (1 - (1 - p) ^ pity) / p
+end
+
+function Formulas.consolidatedRate(p, pity)
+	return 1 / Formulas.expectedPulls(p, pity)
+end
+
+function Formulas.couponCollector(m)
+	local h = 0
+	for k = 1, m do
+		h += 1 / k
+	end
+	return m * h
+end
+
+-- Closed-form guess, then reconciled against exact round3 prices so it always equals buyMax.
+function Formulas.buyMaxFast(card, L, coins)
+	local maxBuy = Economy.buy_max_cap
+	if card == "speed" then
+		maxBuy = math.min(maxBuy, math.max(0, Economy.speed_max - L))
+	end
+	local r = Economy[card .. "_cost_growth"]
+	local guess = math.log(1 + coins * (r - 1) / (Economy[card .. "_cost0"] * r ^ L)) / math.log(r)
+	if guess ~= guess or guess == math.huge then -- NaN or overflow: the exact loop is the fallback
+		return Formulas.buyMax(card, L, coins)
+	end
+	local n = math.clamp(math.floor(guess), 0, maxBuy)
+	local total = 0
+	for i = 0, n - 1 do
+		total += Formulas.cost(card, L + i)
+	end
+	while n > 0 and total > coins do
+		n -= 1
+		total -= Formulas.cost(card, L + n)
+	end
+	while n < maxBuy and total + Formulas.cost(card, L + n) <= coins do
+		total += Formulas.cost(card, L + n)
+		n += 1
+	end
+	return n, total
+end
+
 function Formulas.selfTest()
 	local Parity = require(script.Parent.Config.Parity)
 
@@ -212,6 +407,67 @@ function Formulas.selfTest()
 	for d = 1, 200 do
 		assert(Formulas.columnCoins(d + 1) > Formulas.columnCoins(d), "columnCoins did not rise at d=" .. tostring(d))
 		assert(Formulas.sporeDrain(d) > Formulas.sporeDrain(d - 1), "sporeDrain did not rise at d=" .. tostring(d))
+	end
+
+	-- Unified math core.
+	local T, eps = 1.0, 1e-6
+	assert(approxEqual(Formulas.petStackEffective(T, T), T), "stack value at T")
+	assert(math.abs(Formulas.petStackEffective(T + eps, T) - T - eps) < 1e-9, "stack slope at T")
+	local e2, e4 = Formulas.petStackEffective(2 * T, T), Formulas.petStackEffective(4 * T, T)
+	assert(T < e2 and e2 < e4 and e2 < 2 * T and e4 < 4 * T, "stack monotonic and compressed at 2T, 4T")
+
+	for _, fRaw in { 3, 5, 6.5, 11 } do
+		local cap = 2
+		local _, lo = Formulas.multiStrike(fRaw, cap, 1) -- roll 1 never beats the fraction
+		local _, hi = Formulas.multiStrike(fRaw, cap, 0) -- roll 0 beats it whenever the fraction > 0
+		local m = fRaw / cap
+		local frac = m - math.floor(m)
+		assert(approxEqual(lo + frac * (hi - lo), m), "multiStrike expectation at " .. tostring(fRaw))
+	end
+
+	for _, c in { 0.25, 1.4 } do
+		local rng = Random.new(M.sample_seed)
+		local f = c - math.floor(c)
+		local n, sum = 1, 0
+		for _ = 1, M.sample_swings do
+			local hit = rng:NextNumber() < Formulas.prdChance(f, n)
+			n = if hit then 1 else n + 1
+			sum += Formulas.critMult(Formulas.critTier(c, hit))
+		end
+		local want = 1 + c * (Economy.crit_mult - 1)
+		assert(math.abs(sum / M.sample_swings / want - 1) < 0.01, "PRD overcrit mean at c=" .. tostring(c))
+	end
+
+	assert(Formulas.hazardLoss(1, 0.1, 100, { 0.99, 0.99, 0.99 }) > 0, "hazardLoss stays positive")
+	assert(Formulas.hazardLoss(1, 0.1, 100, { 5 }) > 0, "hazardLoss clamps resist")
+	assert(Formulas.armorMult(1e9, 0) > 0 and Formulas.armoredDamage(0.001, 1e9, 0) >= M.damage_floor, "armor stays positive")
+
+	for _, case in {
+		{ "blade", 0, 1e3 },
+		{ "blade", 5, 1e6 },
+		{ "blade", 20, 1e9 },
+		{ "blade", 40, 1e12 },
+		{ "lungs", 3, 5e4 },
+		{ "lungs", 30, 1e10 },
+		{ "speed", 0, 1e9 },
+		{ "speed", 15, 1e7 },
+		{ "blade", 10, 0 },
+		{ "lungs", 80, 1e30 },
+	} do
+		local a, at = Formulas.buyMax(case[1], case[2], case[3])
+		local b, bt = Formulas.buyMaxFast(case[1], case[2], case[3])
+		assert(a == b and at == bt, "buyMaxFast mismatch: " .. case[1] .. " L=" .. tostring(case[2]))
+	end
+
+	local prev = 0
+	for depth = 1, 500 do
+		local cost = Formulas.returnSporeCost(depth, nil, M.retreat_speed)
+		assert(cost > prev, "returnSporeCost not increasing at " .. tostring(depth))
+		prev = cost
+	end
+
+	for _, v in { Formulas.rebirthCost(50), Formulas.bossHp(5), Formulas.columnCoins(5 * Economy.zone_length_m + 1), Formulas.tierMult(5) } do
+		assert(v == v and v > 0 and v < 1e300, "late-game value out of range")
 	end
 end
 
