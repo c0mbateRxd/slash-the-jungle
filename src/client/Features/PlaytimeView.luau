@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
+local GROUP_ON = require(Shared.Config:WaitForChild("Events")).groupId ~= 0 -- no group yet: no chest to show
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Client = script.Parent.Parent
@@ -115,7 +116,7 @@ local function refresh()
 	if view.text then
 		pill.Text = view.text
 	end
-	chest.Visible = inHub and state.GroupChestClaimed ~= true and not covered
+	chest.Visible = GROUP_ON and inHub and state.GroupChestClaimed ~= true and not covered
 	if not window.isOpen() then
 		return
 	end
@@ -164,6 +165,7 @@ local function build()
 		rows[i] = row
 	end
 	chestRow = buildRow(list, #MILESTONES + 1, CFG.group_chest_gems_label)
+	chestRow.button.Parent.Visible = GROUP_ON
 	chestRow.button.Activated:Connect(function()
 		fire("ClaimGroupChest")
 	end)

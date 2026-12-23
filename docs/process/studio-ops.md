@@ -15,7 +15,8 @@ Studio and Rojo housekeeping that cost time once. Follow the steps as written.
    - Read the `Connect` ImageButton's AbsolutePosition and AbsoluteSize, then `user_mouse_input` click its centre with that `plugin_gui_id`. Last time the click was at (33, 182).
    - On a place Rojo hasn't synced before, it shows a "Sync changes" preview: find the visible GuiButton whose TextLabel says "Accept" and click its centre (last time (51, 247)).
    - Confirm with `capture_plugin_gui`: it shows "Rootbound · localhost" and a Disconnect button.
-3. If you change `default.project.json`, `rojo serve` picks it up. If it doesn't, run `rojo build -o build.rbxlx` and reopen once.
+3. If `rojo serve` ever reads a file mid-merge (conflict markers in a .json), it logs "malformed JSON" and stops syncing that folder: new modules never reach Studio and the server hangs on `WaitForChild`. Fix the file, then `touch` every file in the folder; Rojo re-snapshots it (2026-12-23).
+4. If you change `default.project.json`, `rojo serve` picks it up. If it doesn't, run `rojo build -o build.rbxlx` and reopen once.
 
 ## Save prompt
 - Closing an edited place shows "Save changes?" and `close_place` hangs for 60 s. Call `save_place` first, then `close_place`.
