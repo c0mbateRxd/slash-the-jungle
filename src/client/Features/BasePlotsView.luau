@@ -18,6 +18,7 @@ local Theme = require(Client:WaitForChild("Theme"))
 local Style = require(Client:WaitForChild("Style"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
 local HeroAura = require(script.Parent:WaitForChild("HeroAura"))
+local ContactShadows = require(script.Parent:WaitForChild("ContactShadows"))
 
 local CFG = Economy.base_plots
 
@@ -76,6 +77,7 @@ end
 local function clearModel(plot)
 	if plot.model then
 		HeroAura.removePlot(plot.model)
+		ContactShadows.detach(plot.model)
 		plot.model:Destroy() -- rebuilt only when the slot's hero changes, never per frame
 		plot.model, plot.heroId = nil, nil
 	end
@@ -102,6 +104,7 @@ local function placeModel(plot, heroId)
 	model.Parent = plot.part
 	plot.model, plot.heroId = model, heroId
 	HeroAura.addPlot(model, heroId)
+	ContactShadows.attach(model)
 end
 
 local function refresh()

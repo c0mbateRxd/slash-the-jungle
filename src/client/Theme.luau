@@ -167,6 +167,18 @@ Theme.world = {
 	},
 }
 
+-- Contact shadows (Features/ContactShadows): one flat disc under each character and pet.
+Theme.shadow = {
+	color = Color3.new(0, 0, 0),
+	transparency = 0.6,
+	footprintScale = 0.8, -- x the model's footprint
+	heroFootprintStuds = 3,
+	thicknessStuds = 0.02,
+	liftStuds = 0.05, -- above the ground hit
+	maxDropStuds = 9, -- from the model pivot; higher than this (a big jump) hides the disc
+	poolSize = 64, -- players, their pets and the 6 plot heroes; past this, extras go without
+}
+
 -- Combat juice (GDD 17); read by Fx.
 -- Lane view (LaneView): vine hit tilt, delta-entry pool and the invisible barrier.
 Theme.lane = {

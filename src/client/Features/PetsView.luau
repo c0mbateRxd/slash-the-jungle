@@ -21,6 +21,7 @@ local Pools = require(Client:WaitForChild("Pools"))
 local Style = require(Client:WaitForChild("Style"))
 local Theme = require(Client:WaitForChild("Theme"))
 local HubMenu = require(script.Parent:WaitForChild("HubMenu"))
+local ContactShadows = require(script.Parent:WaitForChild("ContactShadows"))
 
 local LAYOUT = {
 	poolPerPet = 8, -- clones kept per pet type; more wearers than this just skip the extra pet
@@ -81,6 +82,7 @@ end
 
 local function release(wearer)
 	for _, pet in wearer.pets do
+		ContactShadows.detach(pet.model)
 		pools[pet.id].release(pet.model)
 	end
 	table.clear(wearer.pets)
@@ -103,6 +105,8 @@ local function refresh(player)
 		local model = pool and pool.acquire()
 		if model then
 			table.insert(wearer.pets, { id = id, model = model, pos = nil, vel = Vector3.zero })
+			local size = model:GetExtentsSize()
+			ContactShadows.attach(model, math.max(size.X, size.Z))
 		end
 	end
 end
