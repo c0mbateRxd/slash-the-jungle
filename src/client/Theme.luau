@@ -235,13 +235,14 @@ Theme.world = {
 	atmoStartStuds = 30,
 	zonePollS = 0.2,
 	zoneTweenS = 1.5,
+	sunRaysSpread = 0.7,
 	ccBase = {
 		saturation = 0.2,
 		contrast = 0.08,
-		brightness = 0.02,
+		brightness = 0.03,
 	},
 	bloom = {
-		threshold = 0.9,
+		threshold = 1.2,
 		intensity = 0.4,
 		size = 18,
 	},
