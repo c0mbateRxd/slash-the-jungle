@@ -1,6 +1,7 @@
 -- Client world dressing (GDD 16): grass ground, three -z depth layers, end cliffs, hub, depth markers, boss gates.
 -- Built once; no per-frame work. The side camera sits at +z, so only flat ground art may pass z = 2.
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -22,7 +23,7 @@ local LANDMARK_DEEP_MARSH_M = 150
 -- Layout and sizes in studs. Ranges are { min, max }. Colours live in Zones.scenery.
 local LOOK = {
 	seed = 16022026,
-	partBudget = 500, -- hub + configured zones (the stretch past them is counted apart)
+	partBudget = 520, -- hub + configured zones (the stretch past them is counted apart)
 	hubStartX = -60, -- the invisible HubBackWall stands just left of this
 	laneEndX = 2000, -- LaneEndWall
 	groundX = { -360, 2300 }, -- runs past the widest camera frustum on both ends
@@ -101,9 +102,9 @@ local LOOK = {
 		rope = { size = Vector3.new(3.1, 0.3, 0.18), y = 23.5, z = 1.88 },
 		darken = 0.35,
 	},
-	fireflies = {
-		color = Color3.fromHex("#FFF27A"),
-		rate = 40,
+	motes = { -- tinted per zone (Zones.*.scenery.mote)
+		rate = 40, -- per refStuds of width
+		refStuds = 400,
 		lifetime = NumberRange.new(4, 7),
 		speed = NumberRange.new(0.3, 1.2),
 		size = 0.3,
@@ -216,6 +217,23 @@ local function matte(part, material)
 	end
 end
 
+-- Hub and zone 1 keep the meshes' own painted textures; deeper palettes replace them.
+local retints -- set below, needs blendAt
+
+-- A texture hides Part.Color, so past zone 1 the SurfaceAppearance is tinted and a plain texture is dropped.
+local function tint(part, color, x)
+	part.Color = color
+	if not retints(x) then
+		return
+	end
+	local surface = part:FindFirstChildOfClass("SurfaceAppearance")
+	if surface then
+		surface.Color = color
+	elseif part:IsA("MeshPart") then
+		part.TextureID = ""
+	end
+end
+
 -- A bush mesh as wide as the ball it replaces, on the same centre.
 local function bush(parent, name, diameter, position, color, material, rng)
 	if #bushTemplates == 0 then
@@ -224,6 +242,7 @@ local function bush(parent, name, diameter, position, color, material, rng)
 	local part = bushTemplates[rng:NextInteger(1, #bushTemplates)]:Clone()
 	part.Name = name
 	matte(part, material)
+	tint(part, color, position.X)
 	part.Size *= diameter / math.max(part.Size.X, part.Size.Z)
 	part.CFrame = CFrame.new(position) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0)
 	part.Parent = parent
@@ -261,21 +280,38 @@ local function configuredZones()
 	return n
 end
 
+-- Where each palette starts, in x order: every zone, plus the Deep Marsh band inside its zone.
+local function paletteStarts()
+	local starts = {}
+	for i = 1, configuredZones() do
+		table.insert(starts, { x = (zoneRange(i)), key = i })
+	end
+	table.insert(starts, { x = LANDMARK_DEEP_MARSH_M * STUDS_PER_M, key = "deep" })
+	table.sort(starts, function(a, b)
+		return a.x < b.x
+	end)
+	return starts
+end
+
 -- Which two palettes meet at x, and how far towards the second one (0..1).
 local function blendAt(x)
-	local last = configuredZones()
 	local half = LOOK.blendStuds * 0.5
 	local from = "hub"
-	for i = 1, last do
-		local border = zoneRange(i)
-		if x < border - half then
+	for _, start in paletteStarts() do
+		if x < start.x - half then
 			break
-		elseif x < border + half then
-			return from, i, (x - border + half) / LOOK.blendStuds
+		elseif x < start.x + half then
+			return from, start.key, (x - start.x + half) / LOOK.blendStuds
 		end
-		from = i
+		from = start.key
 	end
 	return from, from, 0
+end
+
+function retints(x)
+	local a, b, t = blendAt(x)
+	local key = if t > 0.5 then b else a
+	return key ~= "hub" and key ~= 1
 end
 
 local function tone(key, x, index)
@@ -324,10 +360,9 @@ end
 local function groundCuts()
 	local cuts = { LOOK.groundX[1] }
 	local half = LOOK.blendStuds * 0.5
-	for i = 1, configuredZones() do
-		local border = zoneRange(i)
+	for _, start in paletteStarts() do
 		for step = 0, LOOK.blendSteps do
-			table.insert(cuts, border - half + step * LOOK.blendStuds / LOOK.blendSteps)
+			table.insert(cuts, start.x - half + step * LOOK.blendStuds / LOOK.blendSteps)
 		end
 	end
 	table.insert(cuts, LOOK.groundX[2])
@@ -457,9 +492,12 @@ local function buildTree(parent, x, baseY, z, rng, scale)
 		local box, size = tree:GetBoundingBox()
 		tree:PivotTo(tree:GetPivot() + Vector3.new(0, foot - (box.Y - size.Y * 0.5), 0))
 		tree.Parent = parent
+		local shade = rng:NextInteger(1, 3)
 		for _, d in tree:GetDescendants() do
 			if d:IsA("BasePart") then
-				matte(d, if d.Name:lower():find("trunk") then Enum.Material.Wood else Enum.Material.Grass)
+				local isTrunk = d.Name:lower():find("trunk") ~= nil
+				matte(d, if isTrunk then Enum.Material.Wood else Enum.Material.Grass)
+				tint(d, if isTrunk then tone("trunk", x) else tone("leaves", x, shade), x)
 				partCount += 1
 			end
 		end
@@ -764,7 +802,26 @@ local function buildBossGate(parent, zoneIndex, gateX, frameColor, accentColor)
 	makePart(parent, prefix .. "_Rope", g.rope.size, CFrame.new(gateX, g.rope.y, g.rope.z), dark, Enum.Material.Fabric)
 end
 
-local function buildHub(parent)
+-- Broken arch behind the lane where the Deep Marsh begins.
+local function buildRuin(parent, x, rng, skirtRng)
+	local r = Theme.world.ruin
+	local sink = Theme.world.sinkStuds
+	local stone = tone("rock", x)
+	local slate = Enum.Material.Slate
+	for side, height in { r.leftHeight, r.rightHeight } do
+		local px = x + (side * 2 - 3) * r.halfSpan
+		pole(parent, "RuinPillar", height + sink, r.diameter, px, -sink, r.z, stone, slate)
+		buildSkirt(parent, px, r.z, r.diameter * 0.5 + r.skirtPad, skirtRng)
+		bush(parent, "RuinMoss", r.moss, Vector3.new(px, height, r.z), tone("leaves", x, side), Enum.Material.Grass, rng)
+	end
+	-- The lintel still rests on the tall pillar; its other end has snapped off.
+	local lintel = CFrame.new(x - r.halfSpan * 0.4, r.leftHeight + 0.4, r.z) * CFrame.Angles(0, 0, -r.lintelTilt)
+	makePart(parent, "RuinLintel", Vector3.new(r.halfSpan * 1.6, r.diameter * 0.8, r.diameter), lintel, stone, slate)
+	local fallen = CFrame.new(x + r.halfSpan * 0.3, r.diameter * 0.5 - sink, r.z + 0.5) * CFrame.Angles(0.3, 0.5, 0.25)
+	makePart(parent, "RuinBlock", Vector3.new(r.diameter * 2, r.diameter, r.diameter), fallen, stone, slate)
+end
+
+local function buildHub(parent, skirtRng)
 	local h = LOOK.hub
 	local hubCfg = Zones.hub
 	local trunk = Color3.fromHex(hubCfg.scenery.trunk)
@@ -824,6 +881,7 @@ local function buildHub(parent)
 			h.lightColor,
 			Enum.Material.SmoothPlastic
 		)
+		buildSkirt(parent, x, h.lampZ, Theme.world.grounding.lamp, skirtRng)
 		local light = Instance.new("PointLight")
 		light.Color = h.lightColor
 		light.Range = h.lightRange
@@ -836,7 +894,9 @@ local function buildHub(parent)
 	local planks = Enum.Material.WoodPlanks
 	local hut = Theme.world.hut
 	local bodyColor = trunk:Lerp(Color3.new(1, 1, 1), 0.2)
-	makePart(parent, "HutBody", Vector3.new(9, hut.bodyHeight, 5), CFrame.new(x, hut.bodyHeight * 0.5, z), bodyColor, planks)
+	local body = CFrame.new(x, (hut.bodyHeight - sink) * 0.5, z)
+	makePart(parent, "HutBody", Vector3.new(9, hut.bodyHeight + sink, 5), body, bodyColor, planks)
+	buildSkirt(parent, x, z + 2.5, Theme.world.grounding.hut, skirtRng) -- at the front face
 	for side = -1, 1, 2 do
 		makePart(
 			parent,
@@ -847,8 +907,8 @@ local function buildHub(parent)
 			planks
 		)
 	end
-	local door = CFrame.new(x, hut.doorHeight * 0.5, z + 2.55)
-	makePart(parent, "HutDoor", Vector3.new(2.4, hut.doorHeight, 0.3), door, h.door, wood)
+	local door = CFrame.new(x, (hut.doorHeight - sink) * 0.5, z + 2.55)
+	makePart(parent, "HutDoor", Vector3.new(2.4, hut.doorHeight + sink, 0.3), door, h.door, wood)
 	local signY = hut.bodyHeight - hut.signDrop
 	buildSign(parent, "BankSign", "BANK", Vector3.new(5, 2, 0.4), Vector3.new(x, signY, z + 2.9), trunk)
 
@@ -857,6 +917,7 @@ local function buildHub(parent)
 	local stone = Color3.fromHex(hubCfg.scenery.rock)
 	for side = -1, 1, 2 do
 		pole(parent, "PortalPillar", 15 + sink, 2.6, px + side * 8.5, -sink, pz, stone, Enum.Material.Slate)
+		buildSkirt(parent, px + side * 8.5, pz, Theme.world.grounding.portal, skirtRng)
 		makePart(
 			parent,
 			"PortalArch",
@@ -868,22 +929,22 @@ local function buildHub(parent)
 	end
 	local gem = ball(parent, "PortalGem", h.portalGemSize, Vector3.new(px, h.portalGemY, pz), h.portalGlow, Enum.Material.Glass)
 	gem.Transparency = h.portalGlowTransparency
-
 end
 
-local function buildEmitter(parent, name, startX, endX, look)
+local function buildEmitter(parent, name, startX, endX, look, color, rate)
+	color = color or look.color
 	local box = makePart(
 		parent,
 		name,
 		Vector3.new(endX - startX, look.height, look.depth),
 		CFrame.new((startX + endX) * 0.5, look.y, look.z),
-		look.color
+		color
 	)
 	box.Transparency = 1
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Texture = look.texture
-	emitter.Color = ColorSequence.new(look.color)
-	emitter.Rate = look.rate
+	emitter.Color = ColorSequence.new(color)
+	emitter.Rate = rate or look.rate
 	emitter.Lifetime = look.lifetime
 	emitter.Speed = look.speed
 	emitter.SpreadAngle = Vector2.new(180, 180)
@@ -936,7 +997,13 @@ local function startMotion(folder)
 		}
 	end
 
-	local active, low = {}, false
+	local active, low, reduced = {}, false, false
+	local emitters = {}
+	for _, d in folder:GetDescendants() do
+		if d:IsA("ParticleEmitter") then
+			table.insert(emitters, d)
+		end
+	end
 	local hidden = false
 	local function setHidden(inst, on)
 		local parts = if inst:IsA("BasePart") then { inst } else inst:GetDescendants()
@@ -966,7 +1033,11 @@ local function startMotion(folder)
 			e.part.CFrame = e.base
 		end
 		table.clear(active)
-		if low then
+		reduced = GuiService.ReducedMotionEnabled
+		for _, emitter in emitters do
+			emitter.Enabled = not reduced
+		end
+		if low or reduced then
 			return
 		end
 		for _, e in candidates do
@@ -1000,7 +1071,7 @@ local function startMotion(folder)
 		end
 
 		for layer, list in layers do
-			local offset = Vector3.new(camX * m.parallaxRate[layer], 0, 0)
+			local offset = if reduced then Vector3.zero else Vector3.new(camX * m.parallaxRate[layer], 0, 0)
 			for _, e in list do
 				if math.abs(e.base.X - camX) < m.parallaxWindowStuds + e.half then
 					e.part.CFrame = e.base + offset
@@ -1009,7 +1080,7 @@ local function startMotion(folder)
 		end
 
 		for _, c in mist do
-			c.x += c.speed * dt
+			c.x += if reduced then 0 else c.speed * dt
 			if c.x - camX > mp.spanStuds then
 				c.x -= 2 * mp.spanStuds
 			elseif c.x - camX < -mp.spanStuds then
@@ -1054,7 +1125,7 @@ function World.start()
 	local _, lastEndX = zoneRange(last)
 
 	buildGround(folder, mapFolder)
-	buildHub(folder)
+	buildHub(folder, skirtRng)
 	buildCliff(folder, LOOK.hubStartX - 1, -1, rng)
 	buildFloorDetail(folder, LOOK.hubStartX, 0, rng)
 	buildLayers(folder, LOOK.hubStartX, 0, 1, rng, skirtRng)
@@ -1085,15 +1156,26 @@ function World.start()
 				local height = position.Y - size.Y * 0.5 + sink
 				local trunk = tone("trunk", position.X)
 				pole(folder, "SignPost", height, 0.7, position.X, -sink, -7.7, trunk, Enum.Material.Wood)
+				buildSkirt(folder, position.X, -7.7, Theme.world.grounding.sign, skirtRng)
 			end
 		end
 
 		local nextCfg = Zones[i + 1]
 		local gateAccent = Color3.fromHex(if nextCfg then nextCfg.colors.accent else zoneCfg.colors.accent)
 		buildBossGate(folder, i, endX, Color3.fromHex(zoneCfg.colors.skirt), gateAccent)
+		buildSkirt(folder, endX, -7.5, Theme.world.grounding.gate, skirtRng)
 	end
+	buildRuin(folder, LANDMARK_DEEP_MARSH_M * STUDS_PER_M, rng, skirtRng)
 
-	buildEmitter(folder, "Fireflies", zoneRange(1), select(2, zoneRange(1)), LOOK.fireflies)
+	local starts = paletteStarts()
+	table.insert(starts, 1, { x = LOOK.hubStartX, key = "hub" })
+	for i, start in starts do
+		local endX = if starts[i + 1] then starts[i + 1].x else lastEndX
+		local motes = LOOK.motes
+		local color = Color3.fromHex(Zones[start.key].scenery.mote)
+		local rate = motes.rate * (endX - start.x) / motes.refStuds
+		buildEmitter(folder, "Motes", start.x, endX, motes, color, rate)
+	end
 	if last >= 2 then
 		local startX, endX = zoneRange(2)
 		buildEmitter(folder, "Mist", startX, endX, LOOK.mist)
@@ -1204,7 +1286,20 @@ function World.selfTest()
 		local startX, endX = zoneRange(i)
 		bases += alongCount(startX, endX, LOOK.tree.step)
 	end
+	-- lamps, hut, 2 portal pillars, 2 ruin pillars, then each zone's sign posts and gate
+	bases += #LOOK.hub.lampX + 5
+	for i = 1, configuredZones() do
+		local depth = Economy.zones[i].depth
+		bases += math.floor((depth[2] - depth[1]) / 25)
+	end
 	assert(bases * Theme.world.skirtPerBase <= Theme.world.skirtBudget, "World: skirt parts stay within budget")
+
+	from, to, t = blendAt(700)
+	assert(from == "deep" and to == "deep" and t == 0, "World: Deep Marsh has its own palette past 150 m")
+	assert(retints(500) and retints(700) and not retints(200), "World: meshes keep their textures only up to zone 1")
+	for _, key in { "hub", 1, 2, "deep" } do
+		assert(Zones[key].scenery.mote, "World: every zone tints its motes: " .. tostring(key))
+	end
 
 	local sink = Theme.world.sinkStuds
 	assert(sink >= 0.5 and sink <= 1, "World: sink depth is 0.5 to 1 stud")
@@ -1219,7 +1314,7 @@ function World.selfTest()
 	local map = Workspace:FindFirstChild("Map")
 	local folder = builtFolder or (map and map:FindFirstChild("WorldDressing"))
 	if folder then
-		local smoothAllowed = { LanternCore = true, MistCard = true, Fireflies = true, Mist = true }
+		local smoothAllowed = { LanternCore = true, MistCard = true, Motes = true, Mist = true }
 		for _, d in folder:GetDescendants() do
 			if d:IsA("BasePart") and not smoothAllowed[d.Name] then
 				local m = d.Material

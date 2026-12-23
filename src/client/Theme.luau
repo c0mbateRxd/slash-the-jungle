@@ -149,10 +149,23 @@ Theme.world = {
 	sinkStuds = 0.65, -- trunks, rocks, ferns, pillars and posts reach this far into the ground (0.5 to 1)
 	-- Tuft and pebble at tree and rock bases.
 	skirtPerBase = 2,
-	skirtBudget = 70,
+	skirtBudget = 100,
 	skirtSize = { 0.8, 1.4 },
 	skirtRadius = 1.4, -- from a trunk's centre
 	skirtShade = 0.18, -- zone ground tone darkened by this much
+	-- Skirt distance from the centre of hub and lane structures.
+	grounding = { lamp = 0.5, hut = 4.9, portal = 1.7, gate = 1.6, sign = 0.6 },
+	-- Deep Marsh landmark: a broken arch in the back plane.
+	ruin = {
+		z = -12,
+		halfSpan = 5,
+		leftHeight = 13,
+		rightHeight = 7,
+		diameter = 2.2,
+		skirtPad = 0.4,
+		moss = 3,
+		lintelTilt = 0.12,
+	},
 	-- Bank hut: the door clears the ~5.5 stud hero with room to spare.
 	hut = { bodyHeight = 9.5, doorHeight = 7, roofRise = 1.6, signDrop = 1.3 },
 	cameraFollowRate = 8, -- 1/s, smoothing of camera X toward the player (filters stop-start jitter at vines)
@@ -211,10 +224,13 @@ Theme.world = {
 	},
 }
 
--- Contact shadows (Features/ContactShadows): one flat disc under each character and pet.
+-- Contact shadows (Features/ContactShadows): two stacked flat discs under each character and pet (soft edge).
 Theme.shadow = {
 	color = Color3.new(0, 0, 0),
-	transparency = 0.6,
+	outerTransparency = 0.85,
+	innerTransparency = 0.7, -- together about 0.6 at the centre
+	innerScale = 0.7, -- x the outer diameter
+	layerGapStuds = 0.025, -- above thicknessStuds, so the discs share no face
 	footprintScale = 0.8, -- x the model's footprint
 	heroFootprintStuds = 3,
 	thicknessStuds = 0.02,
