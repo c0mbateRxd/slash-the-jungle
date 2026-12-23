@@ -403,6 +403,15 @@ function Formulas.selfTest()
 		assert(Formulas.zoneAt(entry.index) == entry.output, "zoneAt parity mismatch at " .. tostring(entry.index))
 	end
 
+	-- Boss damage per second must match the simulator's boss rule (docs/review/boss-parity.md).
+	for _, e in Parity.bossDps do
+		local dps = Formulas.swingDamage({ bladeL = e.blade })
+			* (1 + Economy.crit_chance * (Economy.crit_mult - 1))
+			* Formulas.swingsPerSec(e.speed)
+			* Formulas.cutWidth(e.blade)
+		assert(approxEqual(dps, e.output), "bossDps parity mismatch at blade=" .. tostring(e.blade))
+	end
+
 	-- Guardrail 2: columnCoins and Spore drain rise every metre from 0 to 200 m.
 	for d = 1, 200 do
 		assert(Formulas.columnCoins(d + 1) > Formulas.columnCoins(d), "columnCoins did not rise at d=" .. tostring(d))
