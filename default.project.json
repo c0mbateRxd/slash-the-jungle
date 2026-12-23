@@ -189,6 +189,9 @@
     "ReplicatedStorage": {
       "Shared": { "$path": "src/shared" }
     },
+    "ReplicatedFirst": {
+      "$path": "src/client/ReplicatedFirst"
+    },
     "ServerScriptService": {
       "Server": { "$path": "src/server" }
     },
