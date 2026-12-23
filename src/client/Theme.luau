@@ -60,6 +60,27 @@ Theme.sizes = {
 	panelTransparency = 0.08,
 }
 
+-- Shared UI chrome (HubMenu buttons, windows, dots): chunky 2-layer controls and pop animation.
+Theme.ui = {
+	buttonLipPx = 4, -- darker lip frame offset under the face
+	buttonCornerPx = 12,
+	buttonStrokePx = 2,
+	buttonShade = 0.72, -- face gradient bottom multiplier (top is white)
+	lipDarken = 0.55, -- lip = variant colour lerped toward Theme.colors.stroke
+	pressScale = 0.94,
+	pressS = 0.08,
+	releaseS = 0.08,
+	textStrokeTransparency = 0.25,
+	iconSlotPx = 24,
+	iconPadPx = 6,
+	iconGapPx = 4,
+	titlePadPx = 8,
+	panelStrokePx = 2,
+	dotStrokePx = 2,
+	dotPulseScale = 1.2,
+	dotPulseS = 0.6,
+}
+
 Theme.world = {
 	cameraFovDeg = 50,
 	floorBottomFrac = 0.18,
