@@ -38,8 +38,8 @@ local function buttonList()
 	}
 	for rarity = 1, #Economy.odds do
 		local name = Strings.rarities[rarity]
-		table.insert(list, { "Reveal " .. name, "reveal", rarity })
-		table.insert(list, { "Shiny " .. name, "reveal_shiny", rarity })
+		table.insert(list, { Strings.admin_reveal:format(name), "reveal", rarity })
+		table.insert(list, { Strings.admin_reveal_shiny:format(name), "reveal_shiny", rarity })
 	end
 	return list
 end
@@ -53,7 +53,7 @@ local function heroButtons()
 	table.sort(ids)
 	local list = {}
 	for _, id in ids do
-		table.insert(list, { "Equip " .. Heroes[id].name, "equip_hero", id })
+		table.insert(list, { Strings.admin_equip:format(Heroes[id].name), "equip_hero", id })
 	end
 	return list
 end
@@ -93,6 +93,7 @@ function AdminPanel.start()
 		local label, command, arg = entry[1], entry[2], entry[3]
 		local button = Instance.new("TextButton")
 		button.Text = label
+		button.AutoLocalize = false -- QA panel: hero and rarity names
 		button.TextSize = Theme.sizes.bodyTextPx
 		Style.button(button, if command == "reset_profile" then Style.colors.danger else Style.colors.secondary)
 		button.Parent = panel

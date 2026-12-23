@@ -195,6 +195,7 @@ local function row(order, text, color, petId, tier)
 	frame.LayoutOrder = order
 	frame.Parent = list
 	local label = HubMenu.label(frame, text, color)
+	label.AutoLocalize = false -- pet names, boosts and costs
 	label.AutomaticSize = Enum.AutomaticSize.None
 	label.Size = UDim2.new(1, -2 * (LAYOUT.buttonWidthPx + Theme.sizes.gapPx), 1, 0)
 	if petId then
@@ -233,7 +234,9 @@ local function render()
 		order += 1
 		return order
 	end
-	HubMenu.label(list, oddsText(), Style.colors.mutedText).LayoutOrder = nextOrder()
+	local odds = HubMenu.label(list, oddsText(), Style.colors.mutedText)
+	odds.AutoLocalize = false -- percentages
+	odds.LayoutOrder = nextOrder()
 
 	for _, id in PetConfig.order do
 		local item = PetConfig.items[id]
@@ -243,8 +246,9 @@ local function render()
 		end)
 	end
 
-	HubMenu.label(list, ("Your pets (%d of %d out)"):format(#equipped, Economy.pets.max_equipped), Style.colors.text, Theme.fonts.title).LayoutOrder =
-		nextOrder()
+	local header = HubMenu.label(list, ("Your pets (%d of %d out)"):format(#equipped, Economy.pets.max_equipped), Style.colors.text, Theme.fonts.title)
+	header.AutoLocalize = false -- counts
+	header.LayoutOrder = nextOrder()
 	for _, entry in owned do
 		local isOut = table.find(equipped, entry.uid) ~= nil
 		local cost = Formulas.round3(Economy.pets.reroll_amber * Economy.pets.reroll_growth ^ entry.rerolls)

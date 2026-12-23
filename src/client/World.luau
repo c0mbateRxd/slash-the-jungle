@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Economy = require(Config:WaitForChild("Economy"))
 local Zones = require(Config:WaitForChild("Zones"))
+local Strings = require(Config:WaitForChild("Strings"))
 local Format = require(Shared:WaitForChild("Format"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
@@ -656,7 +657,7 @@ end
 local function signLabel(meters)
 	local base = Format.short(meters) .. "m"
 	if meters == LANDMARK_DEEP_MARSH_M then
-		return base .. "\nDeep Marsh"
+		return Strings.deep_marsh_sign:format(base)
 	end
 	return base
 end
@@ -677,6 +678,7 @@ local function buildSign(parent, name, text, size, position, boardColor)
 	label.TextColor3 = Theme.colors.text
 	label.TextScaled = true
 	label.Parent = gui
+	return label
 end
 
 local function buildBossGate(parent, zoneIndex, gateX, frameColor, accentColor)
@@ -997,7 +999,7 @@ function World.start()
 		local signColor = Color3.fromHex(zoneCfg.colors.skirt)
 		for m = startM + 25, endM, 25 do
 			local position = Vector3.new(m * STUDS_PER_M, 5, -7)
-			buildSign(folder, ("Sign_%dm"):format(m), signLabel(m), Vector3.new(5, 3.5, 0.6), position, signColor)
+			buildSign(folder, ("Sign_%dm"):format(m), signLabel(m), Vector3.new(5, 3.5, 0.6), position, signColor).AutoLocalize = false
 		end
 
 		local nextCfg = Zones[i + 1]

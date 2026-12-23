@@ -160,6 +160,7 @@ local function buildPlot(folder, slot)
 	Style.corner(label)
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Theme.fonts.title
+	label.AutoLocalize = false -- rates and costs
 	label.TextScaled = true -- stud-sized label: text shrinks with distance like the board itself
 	label.TextColor3 = Theme.colors.coins
 	label.TextStrokeColor3 = Theme.colors.stroke
@@ -190,6 +191,7 @@ local function fill(slot)
 		local canBuy = slot == unlocked() + 1 and (state.Coins or 0) >= cost
 		local text = if slot == unlocked() + 1 then ("Unlock: %d Amber"):format(cost) else "Unlock the earlier plots first"
 		local button = HubMenu.button(list, text, Theme.colors.buy, 0, LAYOUT.rowPx)
+		button.AutoLocalize = false -- shows the Amber cost
 		button.Size = UDim2.new(1, 0, 0, LAYOUT.rowPx)
 		HubMenu.setEnabled(button, canBuy, Theme.colors.buy)
 		button.Activated:Connect(function()
@@ -208,6 +210,7 @@ local function fill(slot)
 	end
 	local function row(text, color, uid)
 		local button = HubMenu.button(list, text, color, 0, LAYOUT.rowPx)
+		button.AutoLocalize = false -- hero names and rates
 		button.Size = UDim2.new(1, 0, 0, LAYOUT.rowPx)
 		button.Activated:Connect(function()
 			Audio.play("plot_place")
@@ -234,6 +237,7 @@ function BasePlotsView.start(_state)
 	folder.Name = LAYOUT.folder
 	folder.Parent = Workspace
 	window = HubMenu.window("Base plot")
+	window.heading.AutoLocalize = false -- "Base plot N"
 	for slot = 1, CFG.slots do
 		buildPlot(folder, slot).Triggered:Connect(function()
 			fill(slot)

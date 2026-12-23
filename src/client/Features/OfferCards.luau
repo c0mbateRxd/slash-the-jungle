@@ -207,10 +207,12 @@ local function show(key, state)
 		x.Position = UDim2.fromScale(1, 0)
 
 		local text = HubMenu.label(panel, body(key, state))
+		text.AutoLocalize = false -- amounts, timers, prices
 		text.Position = UDim2.fromOffset(0, size + Theme.sizes.gapPx)
 
 		local half = key == "keep_loot"
 		local buyButton = HubMenu.button(panel, ("Buy · %d R$"):format(price(key)), Style.colors.primary, 0, size)
+		buyButton.AutoLocalize = false -- shows the Robux price
 		buyButton.AnchorPoint = Vector2.new(1, 1)
 		buyButton.Position = UDim2.fromScale(1, 1)
 		buyButton.Size = UDim2.new(if half then 0.5 else 1, if half then -Theme.sizes.gapPx // 2 else 0, 0, size)

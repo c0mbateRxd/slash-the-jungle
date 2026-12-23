@@ -102,7 +102,7 @@ local function refresh()
 
 	local notes = state.notes
 	notesLabel.Visible = notes ~= nil and notes.text ~= ""
-	notesLabel.Text = if notes then "Update notes\n" .. notes.text else ""
+	notesLabel.Text = if notes then Strings.update_notes:format(notes.text) else ""
 
 	local settings = state.Settings or {}
 	for _, entry in settingButtons do
@@ -168,6 +168,7 @@ local function build()
 
 	local loginRow
 	loginRow, loginLabel = row(list, nextOrder(), "")
+	loginLabel.AutoLocalize = false -- streak day numbers
 	loginLabel.Size = UDim2.new(1, -(LAYOUT.buttonWidthPx + Theme.sizes.gapPx), 1, 0)
 	claimButton = HubMenu.button(loginRow, "Claim", Style.colors.primary, LAYOUT.buttonWidthPx)
 	placeRight(claimButton, 1)
@@ -176,6 +177,7 @@ local function build()
 	end)
 
 	notesLabel = HubMenu.label(list, "")
+	notesLabel.AutoLocalize = false -- server update notes
 	notesLabel.LayoutOrder = nextOrder()
 
 	local codeRow = row(list, nextOrder(), "")
@@ -196,6 +198,7 @@ local function build()
 	redeemButton.Activated:Connect(redeem)
 
 	codeStatus = HubMenu.label(list, "", Style.colors.coins)
+	codeStatus.AutoLocalize = false -- gem count on redeem
 	codeStatus.LayoutOrder = nextOrder()
 	HubMenu.label(list, "Settings", Style.colors.text, Theme.fonts.title).LayoutOrder = nextOrder()
 
@@ -206,6 +209,7 @@ local function build()
 		for index, control in controls do
 			local key, values, format = control[1], control[2], control[3]
 			local button = HubMenu.button(frame, "", Style.colors.secondary, LAYOUT.buttonWidthPx)
+			button.AutoLocalize = false -- shows the current value (volume percent)
 			placeRight(button, #controls - index + 1)
 			button.Activated:Connect(function()
 				local settings = ClientState.get().Settings

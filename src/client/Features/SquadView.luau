@@ -119,6 +119,7 @@ local function buildButton()
 	corner:Clone().Parent = fill
 
 	label = Instance.new("TextLabel")
+	label.AutoLocalize = false -- charge percent
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.ZIndex = 2

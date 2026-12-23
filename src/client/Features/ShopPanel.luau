@@ -27,7 +27,7 @@ local SECTIONS = {
 	{ "Game passes", "passes", { "vip", "coins2x", "lucky", "extra_slot", "deep_lungs", "skip_anim" } },
 	{ Strings.crystals, "products", { "crystals_300", "crystals_900", "crystals_2000", "crystals_4500", "crystals_10000" } },
 	{ "Boosts", "products", { "luck50", "luck100", "server_luck" } },
-	{ Strings.trait_scroll .. "s", "products", { "scrolls_10", "scrolls_50" } },
+	{ Strings.trait_scrolls, "products", { "scrolls_10", "scrolls_50" } },
 }
 -- Items whose card shows the top odds with and without them.
 local LUCK_ITEMS = { vip = true, lucky = true, luck50 = true, luck100 = true, server_luck = true }
@@ -139,7 +139,7 @@ local function oddsText(state, key)
 			("%s %s → %s"):format(Strings.rarities[rarity], SummonPanel.percent(a[rarity]), SummonPanel.percent(b[rarity]))
 		)
 	end
-	return "Summon odds: " .. table.concat(parts, ", ")
+	return Strings.summon_odds:format(table.concat(parts, ", "))
 end
 
 local function clock(seconds)
@@ -192,9 +192,11 @@ local function card(order, text, buttonText, enabled, onBuy, key)
 	Style.card(frame, Theme.sizes.paddingPx)
 
 	local label = HubMenu.label(frame, text)
+	label.AutoLocalize = false -- prices, amounts and timers
 	label.Size = UDim2.new(1, -(LAYOUT.buyWidthPx + Theme.sizes.gapPx), 0, Theme.sizes.minTouchPx)
 
 	local button = HubMenu.button(frame, buttonText, Style.colors.primary, LAYOUT.buyWidthPx)
+	button.AutoLocalize = false -- shows the price
 	button.AnchorPoint = Vector2.new(1, 0)
 	button.Position = UDim2.fromScale(1, 0)
 	local pill = button:FindFirstChildOfClass("UICorner")

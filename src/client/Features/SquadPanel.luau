@@ -121,6 +121,7 @@ local function renderList(state, owned)
 		("%s: %d heroes · %s %s an hour"):format(Strings.dojo, #idle, Format.short(perHour), Strings.coins),
 		Style.colors.coins
 	)
+	dojo.AutoLocalize = false -- hero count and coins per hour
 	dojo.LayoutOrder = 0
 	if #owned == 0 then
 		local empty = HubMenu.label(list, "No heroes yet. Summon one from the menu.", Style.colors.mutedText)
@@ -179,6 +180,7 @@ local function renderList(state, owned)
 		)
 		equip.Position = UDim2.fromOffset(LAYOUT.thumbPx + gap, 0)
 		equip.Size = UDim2.new(1, -(2 * (side + gap) + LAYOUT.thumbPx + gap), 1, 0)
+		equip.AutoLocalize = false -- hero name, bonus and trait
 		equip.Font = Theme.fonts.body
 		equip.Activated:Connect(function()
 			Remotes.get("SetSquad"):FireServer(SquadPanel.toggle(squad, row.uid, size, bonusOf))
@@ -217,12 +219,13 @@ local function renderTrait(state, row)
 			Strings.traits[#Economy.traits],
 			math.max(1, Economy.trait_pity - pity.trait)
 		)
-	)
+	).AutoLocalize = false -- roll counts
 	for i, traitRow in Economy.traits do
 		local line = HubMenu.label(
 			odds,
 			("%s ×%.2f: %s"):format(Strings.traits[i], traitRow[3], SummonPanel.percent(traitRow[2]))
 		)
+		line.AutoLocalize = false -- odds
 		line.LayoutOrder = i
 	end
 
@@ -239,13 +242,14 @@ local function renderTrait(state, row)
 	end
 
 	local scrolls = state.TraitScrolls or 0
-	add(HubMenu.label(column, ("Now: %s. %s: %d"):format(traitName(row.trait), Strings.trait_scroll, scrolls)))
+	add(HubMenu.label(column, ("Now: %s. %s: %d"):format(traitName(row.trait), Strings.trait_scroll, scrolls))).AutoLocalize = false
 
 	local pending = state.PendingTrait
 	if pending and pending.uid == row.uid then
-		add(HubMenu.label(column, "Rolled: " .. traitName(pending.trait), Style.colors.coins, Theme.fonts.title))
-		for _, choice in { { "Use " .. traitName(pending.trait), true }, { "Keep " .. traitName(row.trait), false } } do
+		add(HubMenu.label(column, Strings.trait_rolled:format(traitName(pending.trait)), Style.colors.coins, Theme.fonts.title)).AutoLocalize = false
+		for _, choice in { { Strings.trait_use:format(traitName(pending.trait)), true }, { Strings.trait_keep:format(traitName(row.trait)), false } } do
 			local confirm = button(choice[1], if choice[2] then Style.colors.primary else Style.colors.secondary)
+			confirm.AutoLocalize = false -- trait names
 			confirm.Activated:Connect(function()
 				HubMenu.setEnabled(confirm, false, Style.colors.primary)
 				Remotes.get("ConfirmTrait"):FireServer(choice[2])
@@ -327,6 +331,7 @@ function SquadPanel.start(state)
 		SquadPanel.selfTest()
 	end
 	window = HubMenu.window("Squad")
+	window.heading.AutoLocalize = false -- "Squad N/M" or a hero name
 	HubMenu.register("Squad", "Squad", function()
 		open(nil)
 	end)
