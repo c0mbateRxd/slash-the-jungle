@@ -1350,7 +1350,10 @@ function Lane.onCutBatch(player, frontIndices)
 			continue
 		end
 
-		local targetIndex = rawIndex
+		-- A living column the server still holds behind the swing (its earlier cut was rejected) takes the hit first;
+		-- forward-only redirect left it alive forever and the movement cap rubber-banded the player (2026-12-23).
+		local windowStart = math.max(1, math.ceil(state.recentMinX - TOTAL_REACH_M))
+		local targetIndex = findFirstLivingColumn(state, windowStart, rawIndex, now) or rawIndex
 		if not isColumnAlive(state, targetIndex, now) then
 			local maxAdvance = math.min(maxCol, math.floor(state.serverX + REACH_M))
 			targetIndex = findFirstLivingColumn(state, targetIndex + 1, maxAdvance, now)
