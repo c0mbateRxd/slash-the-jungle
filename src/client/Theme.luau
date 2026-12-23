@@ -84,6 +84,14 @@ Theme.summon = {
 	indexBarHeightPx = 24,
 }
 
+-- Gamepad selection ring (Features/GamepadNav).
+Theme.selection = {
+	color = Theme.colors.coins,
+	strokePx = 3,
+	padPx = 3,
+	cornerPx = 14,
+}
+
 -- Shared UI chrome (HubMenu buttons, windows, dots): chunky 2-layer controls and pop animation.
 Theme.ui = {
 	buttonLipPx = 4, -- darker lip frame offset under the face
