@@ -15,6 +15,7 @@ local Audio = require(Client:WaitForChild("Audio"))
 if game:GetService("RunService"):IsStudio() then
 	require(Client:WaitForChild("MathUtil")).selfTest()
 	Input.selfTest()
+	require(Client:WaitForChild("Features"):WaitForChild("PlaytimeView")).selfTest()
 end
 
 local state = ClientState.start()

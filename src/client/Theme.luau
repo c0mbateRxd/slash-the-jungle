@@ -105,6 +105,23 @@ Theme.ui = {
 	dotPulseS = 0.6,
 }
 
+-- Playtime pill (PlaytimeView): top-left corner beside the Hud top bar, with the friend-boost chip under it.
+-- The hub menu row fills a 667 px phone from y = 72, so both end above it.
+Theme.playtime = {
+	pillWidthPx = 64, -- the room left of the centred top bar at 667 px
+	pillHeightPx = 44,
+	chipHeightPx = 18,
+	chipGapPx = 1,
+	claimWidthPx = 112,
+	dotPx = 14,
+}
+
+-- "Updating" card (SoftShutdownView), over every other gui.
+Theme.softShutdown = {
+	displayOrder = 900, -- under the loading screen (launch.load_display_order)
+	cardSize = UDim2.fromOffset(420, 120),
+}
+
 Theme.world = {
 	cameraFovDeg = 50,
 	floorBottomFrac = 0.18,
