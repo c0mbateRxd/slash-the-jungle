@@ -18,6 +18,7 @@ local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"
 local Telemetry = require(Server:WaitForChild("Telemetry"))
 local Lane = require(Server:WaitForChild("Lane"))
 local LiveOps = require(Server:WaitForChild("LiveOps"))
+local Badges = require(Server:WaitForChild("Badges"))
 local Pets = require(script.Parent:WaitForChild("Pets"))
 
 -- Step ids from GDD 06 (names in Telemetry); steps 1-6 belong to Ftue.luau.
@@ -274,6 +275,10 @@ local function roll(player, profile, source, elixir)
 		syncFtue(player)
 	end
 	announce(player, result)
+	local rarityName = Economy.odds[rarity][1]
+	if rarityName == "Mythic" or rarityName == "Secret" then
+		task.spawn(Badges.award, player, "first_" .. rarityName:lower())
+	end
 	return result
 end
 

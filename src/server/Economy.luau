@@ -13,6 +13,7 @@ local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("Remote
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local Lane = require(Server:WaitForChild("Lane"))
 local Telemetry = require(Server:WaitForChild("Telemetry"))
+local Badges = require(Server:WaitForChild("Badges"))
 
 local VALID_CARDS = {
 	blade = true,
@@ -122,6 +123,7 @@ function Economy.rebirth(player)
 	Lane.setAutoDelve(player, false) -- Rebirth turns Auto-Delve off (design item 15)
 	Lane.refreshUpgrades(player)
 	Telemetry.log(player, "rebirth", profile.Data.Rebirths)
+	task.spawn(Badges.award, player, "first_rebirth") -- spawn: AwardBadge yields
 
 	return true
 end

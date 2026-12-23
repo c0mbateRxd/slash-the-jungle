@@ -15,6 +15,7 @@ local RemoteGuard = require(Server:WaitForChild("Security"):WaitForChild("Remote
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
 local Lane = require(Server:WaitForChild("Lane"))
 local Telemetry = require(Server:WaitForChild("Telemetry"))
+local Badges = require(Server:WaitForChild("Badges"))
 
 local CFG = Economy.launch.playtime
 local CHEST = Economy.launch.group_chest
@@ -94,6 +95,9 @@ local function poll(player, s)
 	end
 	s.x = x
 	Playtime.tick(s, moved, CFG.poll_s)
+	if s.activeS >= Economy.launch.badge_session_60m_s then
+		task.spawn(Badges.award, player, "session_60m")
+	end
 	local profile = PlayerData.get(player)
 	if profile then
 		PlayerData.pushState(player, {

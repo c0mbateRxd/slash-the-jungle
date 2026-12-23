@@ -75,6 +75,12 @@ task.spawn(function()
 	end
 end)
 
+-- Public player attributes read by client chat tags.
+local function setTags(player, data)
+	player:SetAttribute("IsVip", data.Passes.vip == true)
+	player:SetAttribute("Rebirths", data.Rebirths)
+end
+
 -- Defensively reads Config/Products.luau (which may not exist in M1) and checks all 6 passes in parallel.
 local function checkGamePasses(player, profile)
 	local productsMod = Config:FindFirstChild("Products")
@@ -218,6 +224,7 @@ function PlayerData.start(player)
 	profiles[player] = profile
 	restricted[player] = isRestricted
 	stateBuffers[player] = {}
+	setTags(player, profile.Data)
 
 	onLoadedEvent:Fire(player)
 	return profile
@@ -270,6 +277,10 @@ end
 function PlayerData.pushState(player, patch)
 	if type(patch) ~= "table" or profiles[player] == nil then
 		return
+	end
+
+	if patch.Passes ~= nil or patch.Rebirths ~= nil then
+		setTags(player, profiles[player].Data) -- every pass grant and rebirth pushes one of these
 	end
 
 	local immediate = nil

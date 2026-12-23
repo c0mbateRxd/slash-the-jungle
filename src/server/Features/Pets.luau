@@ -120,6 +120,8 @@ function Pets.buy(player, petId)
 	local tier, pct = rollTierPct(rng, luckOf(player, profile))
 	table.insert(data.Pets, { uid = data.NextPetUid, petId = petId, tier = tier, pct = pct, rerolls = 0 })
 	data.NextPetUid += 1
+	-- lazy: Lane requires Pets and Badges requires Lane
+	task.spawn(require(script.Parent.Parent:WaitForChild("Badges")).award, player, "first_pet")
 	PlayerData.pushState(player, { Gems = data.Gems, Pets = data.Pets, NextPetUid = data.NextPetUid })
 	return true
 end

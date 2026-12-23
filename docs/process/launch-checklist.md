@@ -15,14 +15,17 @@ Server systems added for launch: `SoftShutdown`, `Badges`, `Features/Playtime`. 
 | Thumbnails and icon | Creator Hub | not done |
 | `dev_perf.place_id` | `Economy.json` | confirm it is the live place |
 
-## Badges that need call sites
+## Badge call sites
 
-`Badges.award(player, key)` is wired for: `first_boss`, `zone2_boss` (Lane.onBossKill) and, by a 10 s poll of saved data, `first_delve`, `depth_150`, `first_rebirth`, `first_pet`, `full_plots`, `session_60m`.
+`Badges.award(player, key)` is called where each event happens (the 10 s poll of saved data in `Badges.luau` is still there as a backstop):
 
-The lead must add calls (Lane, Summon and Combat were not edited):
-
-- `first_mythic`: in Summon, when a hero of Mythic rarity is granted: `Badges.award(player, "first_mythic")`.
-- `first_secret`: same place, for a Secret rarity hero.
+- [x] `first_delve`, `depth_150`: Lane
+- [x] `first_boss`, `zone2_boss`: Lane boss kill (also `Lane.onBossKill` in Badges)
+- [x] `first_rebirth`: Economy.rebirth
+- [x] `first_mythic`, `first_secret`: Summon roll
+- [x] `first_pet`: Pets.buy
+- [x] `full_plots`: BasePlots.place, every plot filled. The poll still awards it once every plot is only unlocked.
+- [x] `session_60m`: Playtime, active time. The poll still awards it on time since join, idle included.
 
 ## Client work still open
 

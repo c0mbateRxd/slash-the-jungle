@@ -10,6 +10,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Server = script.Parent.Parent
 local PlayerData = require(Server:WaitForChild("Data"):WaitForChild("PlayerData"))
+local Badges = require(Server:WaitForChild("Badges"))
 
 local CFG = Economy.base_plots
 
@@ -133,6 +134,9 @@ function BasePlots.place(player, slot, uid)
 	end
 	data.BasePlots[slot] = uid
 	push(player, data)
+	if not table.find(data.BasePlots, 0) then
+		task.spawn(Badges.award, player, "full_plots")
+	end
 end
 
 function BasePlots.unlock(player, slot)

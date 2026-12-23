@@ -553,6 +553,9 @@ local function updateBestDepth(player, state, profile, now, force)
 		return
 	end
 	profile.Data.BestDepth = depthInt
+	if depthInt >= Economy.launch.badge_depth_150 then
+		task.spawn(require(Server:WaitForChild("Badges")).award, player, "depth_150") -- lazy: Badges requires Lane
+	end
 	state.lastBestDepthWrite = now
 	PlayerData.pushState(player, { BestDepth = depthInt })
 end
@@ -1361,6 +1364,7 @@ function Lane.damageBoss(player, dmg, opts)
 		state.weakStartUtc = 0
 		state.lastWeakWindow = -1
 		profile.Data.ZoneCleared = zone
+		task.spawn(require(Server:WaitForChild("Badges")).award, player, if zone >= 2 then "zone2_boss" else "first_boss")
 		table.insert(state.deltaQueue, {
 			index = -zone,
 			hpFraction = 0,
@@ -1776,6 +1780,7 @@ local function stepPlayer(player, state, dt, now)
 
 	if not state.inLane and state.serverX > 0 then
 		state.inLane = true
+		task.spawn(require(Server:WaitForChild("Badges")).award, player, "first_delve")
 		state.runMaxX = state.serverX
 		state.activeAnchorX = state.serverX
 		state.lastActiveUtc = now
